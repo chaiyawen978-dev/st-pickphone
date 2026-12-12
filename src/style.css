@@ -22,11 +22,13 @@
 #pp-root .pp-minibar { display: none; }
 #pp-root.pp-mini { pointer-events: none; inset: 0; }
 #pp-root.pp-mini .pp-backdrop, #pp-root.pp-mini .pp-xbtn { display: none; }
-#pp-root.pp-mini .pp-phone { pointer-events: auto; position: fixed; inset: auto; width: 390px; height: 844px; transform-origin: 0 0; border-radius: 36px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
+#pp-root.pp-mini .pp-phone { pointer-events: auto; position: fixed; inset: auto; width: 250px; height: 470px; transform-origin: 0 0; border-radius: 22px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
 #pp-root.pp-mini .pp-status { cursor: move; touch-action: none; }
-#pp-root.pp-mini .pp-minibar { pointer-events: auto; position: fixed; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 4px; background: rgba(255, 255, 255, .95); border-radius: 13px; color: #333; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 13px; min-width: 150px; }
+#pp-root.pp-mini .pp-minibar { pointer-events: auto; position: fixed; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 4px; background: rgba(255, 255, 255, .95); border-radius: 13px; color: #333; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 13px; min-width: 90px; }
 #pp-root .pp-mb-grip { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: move; touch-action: none; }
-#pp-root .pp-mb-grip i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .7); }
+#pp-root .pp-mb-grip i { width: 4px; height: 4px; border-radius: 50%; background: rgba(0, 0, 0, .3); }
+#pp-root .pp-mini-rs { display: none; }
+#pp-root.pp-mini .pp-mini-rs { display: block; pointer-events: auto; position: fixed; width: 26px; height: 26px; z-index: 60; cursor: nwse-resize; touch-action: none; border-radius: 0 0 22px 0; background: linear-gradient(135deg, transparent 52%, rgba(0,0,0,.28) 52%, rgba(0,0,0,.28) 58%, transparent 58%, transparent 70%, rgba(0,0,0,.28) 70%, rgba(0,0,0,.28) 76%, transparent 76%); }
 #pp-root .pp-minibar button { width: 24px; height: 22px; border-radius: 11px; color: #333; font-size: 13px; }
 #pp-root .pp-status { display: none; height: 44px; flex: none; padding: 14px 28px 0 34px; font-size: 15px; font-weight: 600; justify-content: space-between; align-items: center; position: relative; z-index: 6; }
 #pp-root.pp-framed .pp-status { display: flex; }
@@ -661,7 +663,7 @@
 #pp-root .pp-gf-ic { display: block; border-radius: 50%; background-repeat: no-repeat; background-color: #f6f6f6; }
 #pp-root .pp-gf-i b { font-size: 13.5px; font-weight: 500; color: #222; margin-top: 2px; }
 #pp-root .pp-gf-i small { font-size: 11px; color: #999; }
-#pp-root .pp-mgift { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 14px 10px 10px; min-width: 150px; }
+#pp-root .pp-mgift { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 14px 10px 10px; min-width: 90px; }
 #pp-root .pp-mgift .pp-gf-ic { width: 46px; height: 46px; flex: none; }
 #pp-root .pp-mgift b { display: block; font-size: 15px; }
 #pp-root .pp-mgift small { font-size: 11.5px; color: #999; }

@@ -4,9 +4,11 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
+    '输入栏的语音按钮换成括号按钮，点一下插入（），光标落在括号中间，方便写动作',
     '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
     '聊天底部输入栏往下移，贴近屏幕底部',
     '表情包全部换成新的 45 个高清小鸡表情',
@@ -57,6 +59,8 @@ function S() {
     if (!Array.isArray(s.wi.books)) s.wi.books = [];
     if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
     if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
+    if (!Number.isFinite(s.miniW)) s.miniW = 250;
+    if (!Number.isFinite(s.miniH)) s.miniH = 470;
     if (!s.miniPos || typeof s.miniPos !== 'object') s.miniPos = { x: -1, y: -1 };
     if (!Number.isFinite(s.nContacts)) s.nContacts = 6;
     if (!Number.isFinite(s.nGroups)) s.nGroups = 2;

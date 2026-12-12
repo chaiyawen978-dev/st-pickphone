@@ -16,7 +16,7 @@ const I = {
     close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
     gift: sv('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.5S11 8 12 8zM12 8c1-3 5-4 5-1.5S13 8 12 8z"/>'),
     smile: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2"/><path d="M9 9.8h.01M15 9.8h.01" stroke-width="2.6"/>'),
-    voiceIn: sv('<circle cx="12" cy="12" r="8.5"/><path d="M10 9.5a3.5 3.5 0 0 1 0 5M13 7.5a6.3 6.3 0 0 1 0 9"/>'),
+    voiceIn: sv('<path d="M9 4.5c-2.6 2-3.8 4.6-3.8 7.5s1.2 5.5 3.8 7.5M15 4.5c2.6 2 3.8 4.6 3.8 7.5s-1.2 5.5-3.8 7.5"/>'),
     heart: sv('<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>'),
     heartF: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z" fill="currentColor"/></svg>',
     star: sv('<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>'),
@@ -98,8 +98,9 @@ function mount() {
     </div>
     <div class="pp-homebar" title="返回 / 收成小窗"><i></i></div>
   </div>
-  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="minus" title="缩小">－</button><button type="button" data-m="plus" title="放大">＋</button><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
+  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
   <button type="button" class="pp-xbtn pp-tomini" title="小窗">▣</button>
+  <div class="pp-mini-rs" title="拖动调整大小"></div>
   <button type="button" class="pp-xbtn pp-xclose" title="关闭">${I.close}</button>
 </div>`);
     document.body.appendChild(root);
@@ -112,10 +113,10 @@ function mount() {
     root.querySelectorAll('.pp-minibar button').forEach(b => b.addEventListener('click', () => {
         const m = b.dataset.m, s = S();
         if (m === 'x') close(); else if (m === 'full') setMini(false);
-        else { s.miniScale = Math.max(0.35, Math.min(1, +(s.miniScale + (m === 'plus' ? 0.08 : -0.08)).toFixed(2))); saveSettings(); fit(); }
     }));
     bindDrag(root.querySelector('.pp-mb-grip'));
     bindDrag(root.querySelector('.pp-status'));
+    bindResize(root.querySelector('.pp-mini-rs'));
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -137,6 +138,16 @@ function bindDrag(h) {
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
 }
+function bindResize(h) {
+    if (!h) return;
+    h.addEventListener('pointerdown', e => {
+        if (!root.classList.contains('pp-mini')) return;
+        e.preventDefault(); e.stopPropagation(); const s = S(); const sx = e.clientX, sy = e.clientY, ow = s.miniW, oh = s.miniH;
+        const mv = ev => { s.miniW = ow + ev.clientX - sx; s.miniH = oh + ev.clientY - sy; fit(); };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+}
 function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
@@ -144,16 +155,17 @@ function fit() {
     root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
     if (s.mini) {
         root.classList.add('pp-framed');
-        const sc = Math.min(s.miniScale, (h - 50) / 844, (w - 16) / 390); const pw = 390 * sc, phh = 844 * sc;
+        const pw = Math.round(Math.max(180, Math.min(w - 8, s.miniW))), phh = Math.round(Math.max(240, Math.min(h - 40, s.miniH))); s.miniW = pw; s.miniH = phh;
         let x = s.miniPos.x, y = s.miniPos.y;
         if (x < 0 && y < 0) { x = w - pw - 12; y = 60; }
         x = Math.max(4 - pw * 0.7, Math.min(w - pw * 0.3, x)); y = Math.max(0, Math.min(h - 40, y));
         s.miniPos = { x, y };
         bar.style.cssText = `left:${x}px;top:${y}px;width:${pw}px`;
-        ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; ph.style.transform = `scale(${sc})`;
+        ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; const z = Math.max(0.62, Math.min(1, pw / 360)); ph.style.width = (pw / z) + 'px'; ph.style.height = (phh / z) + 'px'; ph.style.transform = `scale(${z})`; ph.style.borderRadius = (22 / z) + 'px';
+        const rs = root.querySelector('.pp-mini-rs'); if (rs) rs.style.cssText = `left:${x + pw - 26}px;top:${y + 30 + phh - 26}px`;
         return;
     }
-    ph.style.left = ''; ph.style.top = '';
+    ph.style.left = ''; ph.style.top = ''; ph.style.width = ''; ph.style.height = ''; ph.style.borderRadius = '';
     const framed = w > 560;
     root.classList.toggle('pp-framed', framed);
     if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
