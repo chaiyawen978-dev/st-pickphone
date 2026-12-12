@@ -4,9 +4,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
     '聊天底部输入栏往下移，贴近屏幕底部',
     '表情包全部换成新的 45 个高清小鸡表情',
     '去掉顶部显示时间的状态栏',
