@@ -250,8 +250,12 @@ function errBox(msg, retry) {
 async function lazy(box, has, gen, draw, kind) {
     if (has()) { draw(); return; }
     box.innerHTML = skeleton(kind || 'list');
-    try { await gen(); if (box.isConnected) draw(); }
+    // 显示已等待秒数，避免看起来像卡死
+    const tip = box.querySelector('.pp-sk-tip'); const base = tip ? tip.textContent.replace(/…$/, '') : '';
+    const t0 = Date.now(); const tick = tip ? setInterval(() => { if (!tip.isConnected) return clearInterval(tick); tip.textContent = base + '… ' + Math.floor((Date.now() - t0) / 1000) + ' 秒'; }, 1000) : 0;
+    try { await gen(); if (box.isConnected) { if (has()) draw(); else { box.innerHTML = ''; box.appendChild(errBox('没有生成出内容', () => lazy(box, has, gen, draw, kind))); } } }
     catch (e) { console.warn('[捡手机]', e); if (box.isConnected) { box.innerHTML = ''; box.appendChild(errBox(e.message, () => lazy(box, has, gen, draw, kind))); } }
+    finally { if (tick) clearInterval(tick); }
 }
 
 /* ---------------- 更新说明（每个版本一次） ---------------- */

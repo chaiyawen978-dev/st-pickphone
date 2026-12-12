@@ -4,14 +4,11 @@
 
 /* ===== 00_core.js ===== */
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '新插件「捡手机」：捡到当前角色的手机，翻看 TA 的聊天记录',
-    '聊天 / 人物 / 发现 / 我的 四个页面与开屏，按 TalkMaker 的样子还原',
-    '联系人与线上聊天记录按角色卡 + 酒馆聊天记录生成，新增群聊',
-    '只生成线上消息：自动过滤动作、心理、旁白和括号描写',
-    'TA的世界、朋友圈、论坛体、空间、香香饭（捡手机文学）按需生成，每项都能重新生成',
+    '修复聊天页一直卡在「正在翻看聊天记录…」：显示已等待秒数，150 秒没返回就报错并给重试按钮',
+    '同一段聊天重复点开时会等同一次生成，不会再空白或重复生成',
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -147,7 +144,13 @@ async function quietly(fn) {
     if (t) { saved = { error: t.error, warning: t.warning }; t.error = function () { return null; }; t.warning = function () { return null; }; }
     try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
 }
-async function llm(system, user, maxTokens = 3000) {
+const LLM_TIMEOUT = 150000;
+function withTimeout(p, ms) {
+    let t; const to = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')), ms); });
+    return Promise.race([p, to]).finally(() => clearTimeout(t));
+}
+async function llm(system, user, maxTokens = 3000) { return withTimeout(llmInner(system, user, maxTokens), LLM_TIMEOUT); }
+async function llmInner(system, user, maxTokens = 3000) {
     if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
     const s = S();
     if (s.api.mode === 'custom') {
@@ -324,11 +327,13 @@ function allPeople() { return [personById('owner'), ...(D.contacts || []), ...(D
 function personByName(n) { n = String(n || '').trim(); return allPeople().find(p => p.name === n) || null; }
 
 /* ---------------- 生成器 ---------------- */
-const busy = new Set();
-async function once(key, fn) {
-    if (busy.has(key)) return null;
-    busy.add(key);
-    try { return await fn(); } finally { busy.delete(key); }
+const busy = new Map();
+// 同一项正在生成时，后来的调用等同一个结果（不再直接返回空）
+function once(key, fn) {
+    if (busy.has(key)) return busy.get(key);
+    const p = (async () => { try { return await fn(); } finally { busy.delete(key); } })();
+    busy.set(key, p);
+    return p;
 }
 function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
 
@@ -784,8 +789,12 @@ function errBox(msg, retry) {
 async function lazy(box, has, gen, draw, kind) {
     if (has()) { draw(); return; }
     box.innerHTML = skeleton(kind || 'list');
-    try { await gen(); if (box.isConnected) draw(); }
+    // 显示已等待秒数，避免看起来像卡死
+    const tip = box.querySelector('.pp-sk-tip'); const base = tip ? tip.textContent.replace(/…$/, '') : '';
+    const t0 = Date.now(); const tick = tip ? setInterval(() => { if (!tip.isConnected) return clearInterval(tick); tip.textContent = base + '… ' + Math.floor((Date.now() - t0) / 1000) + ' 秒'; }, 1000) : 0;
+    try { await gen(); if (box.isConnected) { if (has()) draw(); else { box.innerHTML = ''; box.appendChild(errBox('没有生成出内容', () => lazy(box, has, gen, draw, kind))); } } }
     catch (e) { console.warn('[捡手机]', e); if (box.isConnected) { box.innerHTML = ''; box.appendChild(errBox(e.message, () => lazy(box, has, gen, draw, kind))); } }
+    finally { if (tick) clearInterval(tick); }
 }
 
 /* ---------------- 更新说明（每个版本一次） ---------------- */

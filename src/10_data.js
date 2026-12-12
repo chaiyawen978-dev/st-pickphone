@@ -37,11 +37,13 @@ function allPeople() { return [personById('owner'), ...(D.contacts || []), ...(D
 function personByName(n) { n = String(n || '').trim(); return allPeople().find(p => p.name === n) || null; }
 
 /* ---------------- 生成器 ---------------- */
-const busy = new Set();
-async function once(key, fn) {
-    if (busy.has(key)) return null;
-    busy.add(key);
-    try { return await fn(); } finally { busy.delete(key); }
+const busy = new Map();
+// 同一项正在生成时，后来的调用等同一个结果（不再直接返回空）
+function once(key, fn) {
+    if (busy.has(key)) return busy.get(key);
+    const p = (async () => { try { return await fn(); } finally { busy.delete(key); } })();
+    busy.set(key, p);
+    return p;
 }
 function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
 
