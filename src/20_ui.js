@@ -182,15 +182,18 @@ function fit() {
     if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
     else ph.style.transform = '';
 }
-async function open() {
+async function open(opt) {
+    const fresh = !root || root.classList.contains('pp-hidden');
     mount(); fit();
     root.classList.remove('pp-hidden');
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
+    const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
     const ch = curChar();
     await loadData();
     try { await wiPreload(); } catch (e) { /* ignore */ }
+    if (lockP) await lockP;
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();
     showTabs();
@@ -208,6 +211,33 @@ window.addEventListener('popstate', () => {
     if (stack.length) { pop(); armBack(); return; }
     setMini(true);
 });
+// 锁屏：大号时间日期 + 滑块；拖动滑块或在屏幕上上滑解锁
+function lockScreen() {
+    if (screen.querySelector('.pp-lock')) return null;
+    return new Promise(res => {
+        const d = new Date();
+        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
+        screen.appendChild(lk);
+        const tk = setInterval(() => { const t = lk.querySelector('.pp-lk-t'); if (!lk.isConnected) return clearInterval(tk); t.textContent = nowHM(); }, 10000);
+        let gone = false;
+        const unlock = () => { if (gone) return; gone = true; clearInterval(tk); lk.classList.add('pp-out'); setTimeout(() => lk.remove(), 360); res(); };
+        const sl = lk.querySelector('.pp-lk-sl'), kn = lk.querySelector('.pp-lk-k'), tx = lk.querySelector('.pp-lk-tx');
+        kn.addEventListener('pointerdown', e => {
+            e.preventDefault(); e.stopPropagation(); const sx = e.clientX; const z = sl.getBoundingClientRect().width / sl.offsetWidth || 1; const max = sl.clientWidth - kn.offsetWidth - 8; let dx = 0;
+            kn.style.transition = 'none'; try { kn.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+            const mv = ev => { dx = clamp((ev.clientX - sx) / z, 0, max); kn.style.transform = `translateX(${dx}px)`; tx.style.opacity = String(1 - dx / max); };
+            const up = () => { kn.removeEventListener('pointermove', mv); kn.removeEventListener('pointerup', up); kn.removeEventListener('pointercancel', up); kn.style.transition = ''; if (dx > max * 0.75) { kn.style.transform = `translateX(${max}px)`; unlock(); } else { kn.style.transform = ''; tx.style.opacity = ''; } };
+            kn.addEventListener('pointermove', mv); kn.addEventListener('pointerup', up); kn.addEventListener('pointercancel', up);
+        });
+        lk.addEventListener('pointerdown', e => {
+            if (e.target.closest('.pp-lk-k')) return;
+            const sy = e.clientY; let dy = 0; lk.style.transition = 'none'; try { lk.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+            const mv = ev => { dy = Math.min(0, ev.clientY - sy); lk.style.transform = `translateY(${dy}px)`; };
+            const up = () => { lk.removeEventListener('pointermove', mv); lk.removeEventListener('pointerup', up); lk.removeEventListener('pointercancel', up); lk.style.transition = ''; if (dy < -90) unlock(); else lk.style.transform = ''; };
+            lk.addEventListener('pointermove', mv); lk.addEventListener('pointerup', up); lk.addEventListener('pointercancel', up);
+        });
+    });
+}
 function splash() {
     return new Promise(res => {
         const sp = el(`<div class="pp-splash"><div class="pp-splash-logo">${LOGO(120)}</div><div class="pp-splash-txt">talkmaker</div></div>`);
@@ -260,7 +290,7 @@ function bindBack(pg) { pg.querySelectorAll('.pp-back').forEach(b => b.addEventL
 
 /* ---------------- 浮层：动作面板 / 弹窗 / 提示 ---------------- */
 function layer() { return root.querySelector('.pp-layer'); }
-function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { l.innerHTML = ''; }, 220); }
+function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { k.remove(); }, 220); }
 function actionSheet(items, opt = {}) {
     const l = layer();
     const ov = el(`<div class="pp-ov"><div class="pp-sheet ${opt.noCancel ? 'pp-sheet-tall' : ''}">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}${opt.noCancel ? '' : '<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button>'}</div></div>`);
@@ -286,7 +316,7 @@ function dialog(opt) {
     // opt: {title, text, fields:[{k,label,ph,val,type}], ok, cancel}
     return new Promise(res => {
         const l = layer();
-        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
+        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
         l.innerHTML = ''; l.appendChild(ov);
         const done = v => { closeLayer(); res(v); };
         ov.querySelector('.pp-dlg-ok').addEventListener('click', () => { const o = {}; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });

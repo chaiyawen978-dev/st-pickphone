@@ -117,15 +117,17 @@ function openPersonas() {
     push(pg => {
         pg.classList.add('pp-white');
         const s = S();
+        const pav = f => f ? `/thumbnail?type=persona&file=${encodeURIComponent(f)}` : '';
         const draw = () => {
             const list = stPersonas(); const cur = personaSel();
-            const items = [{ key: '', name: '跟随酒馆当前面具', desc: '酒馆里现在用的是「' + (ctx().name1 || '用户') + '」' }, ...list];
-            pg.innerHTML = `${header('切换人设')}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择酒馆里的用户人设，每个角色单独记住</div><div class="pp-ps-list">${items.map((p, i) => `<div class="pp-ps-i ${(cur === p.key || (!cur && !p.key)) ? 'pp-on' : ''}" data-i="${i}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div><i></i></div>`).join('')}</div>${list.length ? '' : '<div class="pp-ps-tip">酒馆里还没有用户人设，请先在酒馆的「用户设定」里创建</div>'}</div>`;
+            const stName = ctx().name1 || '用户';
+            const items = [{ key: '', name: '跟随酒馆当前面具', desc: '酒馆里现在用的是「' + stName + '」', avatar: pav(personaMod && personaMod.user_avatar), av: stName }, ...list.map(p => ({ ...p, avatar: pav(p.key), av: p.name }))];
+            pg.innerHTML = `${header('切换人设')}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择酒馆里的用户人设，每个角色单独记住</div><div class="pp-ps-grid">${items.map((p, i) => `<button type="button" class="pp-ps-c ${(cur === p.key || (!cur && !p.key)) ? 'pp-on' : ''}${p.key ? '' : ' pp-ps-follow'}" data-i="${i}">${avatarHTML({ name: p.av, avatar: p.avatar }, 'pp-ps-av')}<b>${esc(p.name)}</b><small>${esc(clip(p.desc || '', 40)) || '（没有描述）'}</small><i class="pp-ps-ck">${I.verify}</i></button>`).join('')}</div>${list.length ? '' : '<div class="pp-ps-tip">酒馆里还没有用户人设，请先在酒馆的「用户设定」里创建</div>'}</div>`;
             bindBack(pg);
-            pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', () => {
+            pg.querySelectorAll('.pp-ps-c').forEach(el => el.addEventListener('click', () => {
                 const p = items[+el.dataset.i];
                 if (!p.key) delete s.personaByChar[personaKey()]; else s.personaByChar[personaKey()] = p.key;
-                saveSettings(); toast(`已切换为「${p.key ? p.name : (ctx().name1 || '酒馆人设')}」`); draw();
+                saveSettings(); toast(`已切换为「${p.key ? p.name : stName}」`); draw(); refreshTab();
             }));
         };
         draw();
@@ -177,7 +179,7 @@ function openSettings() {
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -231,6 +233,7 @@ function openSettings() {
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
+        pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
         pg.querySelector('.pp-close-phone').addEventListener('click', close);

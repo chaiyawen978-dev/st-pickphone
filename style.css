@@ -775,6 +775,55 @@
 #pp-root .pp-wi-search { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 8px 12px; border: none; border-radius: 10px; background: #f3f3f5; font-size: 13.5px; outline: none; color: #222; }
 #pp-root.pp-dark .pp-wi-search { background: #2c2c2e; color: #eee; }
 #pp-root .pp-set > .pp-wi-search { margin: 10px 0 6px; background: #fff; }
+/* v1.1.9 重回 */
+#pp-root .pp-rr { display: flex; align-items: center; gap: 2px; width: max-content; margin: -4px 0 14px 62px; background: rgba(255, 255, 255, .92); border-radius: 16px; padding: 2px 4px; box-shadow: 0 2px 10px rgba(40, 50, 60, .1); font-size: 12.5px; color: #555; }
+#pp-root .pp-rr > span { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+#pp-root .pp-rr > i { width: 1px; height: 14px; background: #e6e6e6; margin: 0 4px; }
+#pp-root .pp-rr button { height: 26px; min-width: 22px; border-radius: 13px; font-size: 17px; line-height: 1; color: #333; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+#pp-root .pp-rr button:disabled { color: #ccc; }
+#pp-root .pp-rr .pp-rr-go { font-size: 12.5px; padding: 0 8px 0 6px; }
+#pp-root .pp-rr .pp-rr-go svg { width: 14px; height: 14px; }
+#pp-root .pp-selmode .pp-rr { display: none; }
+/* 长按菜单 / 多选 */
+#pp-root .pp-chat-inner [data-i] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pp-root .pp-selmode .pp-msg { position: relative; padding-left: 44px; margin-bottom: 0; padding-bottom: 13px; cursor: pointer; }
+#pp-root .pp-selmode .pp-msg::before { content: ""; position: absolute; left: 14px; top: 9px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .95); background: rgba(255, 255, 255, .35); box-sizing: border-box; }
+#pp-root .pp-selmode .pp-msg.pp-pick::before { border-color: #f2d23a; background: #fde55b radial-gradient(circle, #222 0 3px, transparent 3.5px); }
+#pp-root .pp-selmode .pp-pick { background: rgba(255, 255, 255, .22); }
+#pp-root .pp-selmode .pp-tsep { cursor: pointer; }
+#pp-root .pp-selmode .pp-tsep.pp-pick { background: rgba(120, 134, 150, .7); }
+#pp-root .pp-selbar { display: none; height: 56px; align-items: center; justify-content: space-between; padding: 0 14px; gap: 10px; }
+#pp-root .pp-selmode .pp-selbar { display: flex; }
+#pp-root .pp-selmode .pp-ci-bar, #pp-root .pp-selmode .pp-cpanel, #pp-root .pp-selmode .pp-spanel, #pp-root .pp-selmode .pp-gpanel { display: none; }
+#pp-root .pp-selbar .pp-sb-n { font-size: 14px; color: #666; }
+#pp-root .pp-selbar button { height: 36px; border-radius: 18px; padding: 0 16px; font-size: 14.5px; color: #333; background: #f4f4f4; }
+#pp-root .pp-selbar .pp-sb-go { background: #fde55b; font-weight: 600; color: #222; box-shadow: 0 2px 8px rgba(242, 210, 58, .35); }
+#pp-root .pp-selbar .pp-sb-go:disabled { background: #f0f0f0; color: #aaa; box-shadow: none; }
+#pp-root .pp-dlg-l { font-size: 12.5px; color: #888; margin: 0 0 -6px 4px; }
+/* 锁屏 */
+#pp-root .pp-lock { position: absolute; inset: 0; z-index: 60; background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 55%, #eef1f6 100%); display: flex; flex-direction: column; align-items: center; transition: transform .35s cubic-bezier(.3, .7, .3, 1), opacity .35s; touch-action: none; -webkit-user-select: none; user-select: none; }
+#pp-root .pp-lock.pp-out { transform: translateY(-100%) !important; opacity: 0; }
+#pp-root .pp-lk-top { margin-top: 18%; text-align: center; }
+#pp-root .pp-lk-t { font-size: 76px; font-weight: 300; letter-spacing: 1px; color: #1f1f1f; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#pp-root .pp-lk-d { font-size: 16px; color: #777; margin-top: 8px; }
+#pp-root .pp-lk-up { margin-top: auto; color: #bbb; transform: rotate(90deg); animation: pp-lk-b 1.6s ease-in-out infinite; }
+#pp-root .pp-lk-up svg { width: 22px; height: 22px; }
+@keyframes pp-lk-b { 0%, 100% { translate: 0 0; opacity: .5; } 50% { translate: 0 -6px; opacity: 1; } }
+#pp-root .pp-lk-sl { position: relative; width: 264px; height: 60px; margin: 14px 0 64px; border-radius: 30px; background: #fff; box-shadow: 0 6px 24px rgba(40, 50, 60, .1), inset 0 0 0 1px rgba(0, 0, 0, .03); display: flex; align-items: center; justify-content: center; }
+#pp-root .pp-lk-tx { font-size: 16px; color: #8a8a8a; letter-spacing: 2px; padding-left: 40px; transition: opacity .2s; }
+#pp-root .pp-lk-k { position: absolute; left: 4px; top: 4px; width: 52px; height: 52px; border-radius: 50%; background: #fde55b; color: #3a3228; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(242, 210, 58, .45); cursor: grab; touch-action: none; transition: transform .25s; }
+#pp-root .pp-lk-k svg { width: 24px; height: 24px; stroke-width: 2.2; }
+/* 切换人设：头像卡片 */
+#pp-root .pp-ps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 8px 14px 20px; }
+#pp-root .pp-ps-c { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); border: 2px solid transparent; text-align: center; min-width: 0; }
+#pp-root .pp-ps-c.pp-on { border-color: #fde55b; background: #fffbe2; box-shadow: 0 4px 16px rgba(242, 210, 58, .3); }
+#pp-root .pp-ps-av { width: 72px; height: 72px; border-radius: 18px; font-size: 28px; margin-bottom: 4px; }
+#pp-root .pp-ps-follow .pp-ps-av { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #e4e4e4; }
+#pp-root .pp-ps-c b { font-size: 14px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #222; }
+#pp-root .pp-ps-c small { font-size: 11.5px; color: #999; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; word-break: break-all; }
+#pp-root .pp-ps-ck { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: #fde55b; color: #222; display: none; align-items: center; justify-content: center; }
+#pp-root .pp-ps-ck svg { width: 18px; height: 18px; }
+#pp-root .pp-ps-c.pp-on .pp-ps-ck { display: flex; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
@@ -935,6 +984,16 @@
 #pp-root.pp-dark .pp-skel i { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-wi-search { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-set > .pp-wi-search { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-rr { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-rr button { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-selbar .pp-sb-n { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-selbar button { background-color: #2a2a2c !important; background-image: none; color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-selbar .pp-sb-go:disabled { background-color: #2a2a2c !important; background-image: none; }
+#pp-root.pp-dark .pp-lk-t { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-lk-d { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-lk-sl { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-ps-c { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-ps-c b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone, #pp-root.pp-dark .pp-screen, #pp-root.pp-dark .pp-tabsview, #pp-root.pp-dark .pp-tabpage { background-color: #1c1c1e !important; color: #f2f2f2; }
 #pp-root.pp-dark .pp-ib, #pp-root.pp-dark .pp-hd, #pp-root.pp-dark .pp-hd-t, #pp-root.pp-dark .pp-tophd h1 { color: #f2f2f2; }
 #pp-root.pp-dark input, #pp-root.pp-dark textarea { color: #f2f2f2 !important; }

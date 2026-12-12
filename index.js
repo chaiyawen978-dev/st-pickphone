@@ -9,9 +9,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.8';
+const VERSION = '1.1.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
+    '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
+    '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
+    '新增锁屏：从魔棒打开手机时先显示锁屏，拖动滑块或上滑解锁；不想要可以在 我的 → 更多 → 账号管理 里关掉「锁屏」',
+    '「切换人设」改成酒馆面具选择器的样子：每个人设显示头像、名字和简介，当前选中的高亮；选中的人设头像也会用在手机里',
     '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
     '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
     '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
@@ -85,6 +90,7 @@ function S() {
     if (!Number.isFinite(s.nHistory)) s.nHistory = 20;
     if (s.strict !== 'normal' && s.strict !== 'loose') s.strict = 'strict';
     if (typeof s.splash !== 'boolean') s.splash = true;
+    if (typeof s.lock !== 'boolean') s.lock = true;
     return s;
 }
 const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
@@ -857,15 +863,18 @@ function fit() {
     if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
     else ph.style.transform = '';
 }
-async function open() {
+async function open(opt) {
+    const fresh = !root || root.classList.contains('pp-hidden');
     mount(); fit();
     root.classList.remove('pp-hidden');
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
+    const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
     const ch = curChar();
     await loadData();
     try { await wiPreload(); } catch (e) { /* ignore */ }
+    if (lockP) await lockP;
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();
     showTabs();
@@ -883,6 +892,33 @@ window.addEventListener('popstate', () => {
     if (stack.length) { pop(); armBack(); return; }
     setMini(true);
 });
+// 锁屏：大号时间日期 + 滑块；拖动滑块或在屏幕上上滑解锁
+function lockScreen() {
+    if (screen.querySelector('.pp-lock')) return null;
+    return new Promise(res => {
+        const d = new Date();
+        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
+        screen.appendChild(lk);
+        const tk = setInterval(() => { const t = lk.querySelector('.pp-lk-t'); if (!lk.isConnected) return clearInterval(tk); t.textContent = nowHM(); }, 10000);
+        let gone = false;
+        const unlock = () => { if (gone) return; gone = true; clearInterval(tk); lk.classList.add('pp-out'); setTimeout(() => lk.remove(), 360); res(); };
+        const sl = lk.querySelector('.pp-lk-sl'), kn = lk.querySelector('.pp-lk-k'), tx = lk.querySelector('.pp-lk-tx');
+        kn.addEventListener('pointerdown', e => {
+            e.preventDefault(); e.stopPropagation(); const sx = e.clientX; const z = sl.getBoundingClientRect().width / sl.offsetWidth || 1; const max = sl.clientWidth - kn.offsetWidth - 8; let dx = 0;
+            kn.style.transition = 'none'; try { kn.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+            const mv = ev => { dx = clamp((ev.clientX - sx) / z, 0, max); kn.style.transform = `translateX(${dx}px)`; tx.style.opacity = String(1 - dx / max); };
+            const up = () => { kn.removeEventListener('pointermove', mv); kn.removeEventListener('pointerup', up); kn.removeEventListener('pointercancel', up); kn.style.transition = ''; if (dx > max * 0.75) { kn.style.transform = `translateX(${max}px)`; unlock(); } else { kn.style.transform = ''; tx.style.opacity = ''; } };
+            kn.addEventListener('pointermove', mv); kn.addEventListener('pointerup', up); kn.addEventListener('pointercancel', up);
+        });
+        lk.addEventListener('pointerdown', e => {
+            if (e.target.closest('.pp-lk-k')) return;
+            const sy = e.clientY; let dy = 0; lk.style.transition = 'none'; try { lk.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+            const mv = ev => { dy = Math.min(0, ev.clientY - sy); lk.style.transform = `translateY(${dy}px)`; };
+            const up = () => { lk.removeEventListener('pointermove', mv); lk.removeEventListener('pointerup', up); lk.removeEventListener('pointercancel', up); lk.style.transition = ''; if (dy < -90) unlock(); else lk.style.transform = ''; };
+            lk.addEventListener('pointermove', mv); lk.addEventListener('pointerup', up); lk.addEventListener('pointercancel', up);
+        });
+    });
+}
 function splash() {
     return new Promise(res => {
         const sp = el(`<div class="pp-splash"><div class="pp-splash-logo">${LOGO(120)}</div><div class="pp-splash-txt">talkmaker</div></div>`);
@@ -935,7 +971,7 @@ function bindBack(pg) { pg.querySelectorAll('.pp-back').forEach(b => b.addEventL
 
 /* ---------------- 浮层：动作面板 / 弹窗 / 提示 ---------------- */
 function layer() { return root.querySelector('.pp-layer'); }
-function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { l.innerHTML = ''; }, 220); }
+function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { k.remove(); }, 220); }
 function actionSheet(items, opt = {}) {
     const l = layer();
     const ov = el(`<div class="pp-ov"><div class="pp-sheet ${opt.noCancel ? 'pp-sheet-tall' : ''}">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}${opt.noCancel ? '' : '<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button>'}</div></div>`);
@@ -961,7 +997,7 @@ function dialog(opt) {
     // opt: {title, text, fields:[{k,label,ph,val,type}], ok, cancel}
     return new Promise(res => {
         const l = layer();
-        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
+        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
         l.innerHTML = ''; l.appendChild(ov);
         const done = v => { closeLayer(); res(v); };
         ov.querySelector('.pp-dlg-ok').addEventListener('click', () => { const o = {}; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
@@ -1090,7 +1126,7 @@ function openChat(c) {
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span><button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div></div>`;
+<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -1100,12 +1136,15 @@ function openChat(c) {
             return `<div class="pp-intro">${esc(txt)}</div><div class="pp-mode-pill">聊天模式：剧情模式 <span>⇆</span></div>`;
         };
         const draw = () => {
-            body.innerHTML = intro() + stampTimes(c.log || []).map(x => bubbleHTML(x, c, { myAv: D.showMyAvatar })).join('');
-            scroller.scrollTop = scroller.scrollHeight;
+            const sel = pg._sel, st = scroller.scrollTop;
+            body.innerHTML = intro() + stampTimes(c.log || []).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar }), i, sel)).join('') + rrBarHTML(c);
+            scroller.scrollTop = sel ? st : scroller.scrollHeight;
         };
+        bindChatX(pg, c, { draw, body, scroller });
         const load = () => lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
         load();
         const regen = more => once('chat:' + c.id, async () => {
+            delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
             if (!more) { c.log = null; }
             const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成…'}</div>`);
             if (more) body.appendChild(tip); else body.innerHTML = intro() + skeleton('chat');
@@ -1123,10 +1162,11 @@ function openChat(c) {
         const inp = pg.querySelector('.pp-ci-in');
         const send = async (item) => {
             if (!c.log) c.log = [];
+            delete c.rr;
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
             const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
-            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) r.forEach(x => { x.tm = nowHM(); }); }
+            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) { r.forEach(x => { x.tm = nowHM(); }); rrSet(c, r); } }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
         };
@@ -1175,7 +1215,7 @@ function openChat(c) {
             else if (k === 'hb') { const r = await dialog({ title: '发红包', fields: [{ k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (r) send({ k: 'hb', text: r.v || '恭喜发财，大吉大利' }); }
             else if (k === 'tf') { const r = await dialog({ title: '转账', fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (r && r.a) send({ k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n }); }
             else if (k === 'loc') { const r = await dialog({ title: '发送位置', fields: [{ k: 'v', ph: '地点名称' }], ok: '发送' }); if (r && r.v) send({ k: 'loc', text: r.v }); }
-            else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); saveData(); draw(); } }
+            else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); delete c.rr; saveData(); draw(); } }
             else if (k === 'more') regen(true);
             else if (k === 'post') { toast('正在把这段聊天改写成香香饭…'); try { const p = await once('post', () => genPost(`以「${c.name}」${c.group ? '这个群' : ''}和${ownerName()}的这段聊天为素材：\n${logToText((c.log || []).slice(-30), ownerName(), c.name)}`)); if (p) { toast('发布成功', true); openPost(p); } } catch (er) { toast(er.message); } }
             else if (k === 'shot' || k === 'rec') toast('请使用手机自带的截图 / 录屏');
@@ -1185,6 +1225,287 @@ function openChat(c) {
         pg.querySelector('.pp-cplus').addEventListener('click', () => { pg.classList.remove('pp-stk-on', 'pp-gift-on'); const on = pg.classList.toggle('pp-panel-on'); pg.querySelector('.pp-cplus').classList.toggle('pp-rot', on); if (on) setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); });
         inp.addEventListener('focus', () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); });
     });
+}
+
+/* ===== 32_chatx.js ===== */
+/* ---------------- 聊天页扩展：重回 / 编辑 / 多选导出长图 ---------------- */
+const jclone = o => JSON.parse(JSON.stringify(o));
+// 重回：c.rr = { at: 这批回复在 log 里的起点, vers: [[消息…], …], i: 当前版本 }
+function rrOk(c) {
+    const r = c && c.rr; const log = (c && c.log) || [];
+    if (!r || !Array.isArray(r.vers) || !r.vers.length || !(r.at > 0) || r.at >= log.length) return false;
+    return log.slice(r.at).every(x => x.t === 'msg' && !x.me);
+}
+function rrSet(c, batch) { c.rr = { at: c.log.length - batch.length, vers: [jclone(batch)], i: 0 }; }
+function chatLast(c) {
+    const m = [...(c.log || [])].reverse().find(x => x.t === 'msg');
+    if (m) c.last = (c.group && !m.me ? m.from + '：' : '') + previewOf(m);
+}
+function rrGo(c, i) {
+    const r = c.rr; if (!rrOk(c)) return;
+    r.vers[r.i] = jclone(c.log.slice(r.at));
+    r.i = clamp(i, 0, r.vers.length - 1);
+    c.log = c.log.slice(0, r.at).concat(jclone(r.vers[r.i]));
+    chatLast(c); saveData();
+}
+function rrBarHTML(c) {
+    if (!rrOk(c)) return '';
+    const r = c.rr, n = r.vers.length;
+    return `<div class="pp-rr">${n > 1 ? `<button type="button" class="pp-rr-p" ${r.i ? '' : 'disabled'} aria-label="上一版">‹</button><span>${r.i + 1}/${n}</span><button type="button" class="pp-rr-n" ${r.i < n - 1 ? '' : 'disabled'} aria-label="下一版">›</button><i></i>` : ''}<button type="button" class="pp-rr-go">${I.refresh}<span>重回</span></button></div>`;
+}
+
+/* 绑定：长按菜单、多选、重回控件。h = { draw, body, scroller } */
+function bindChatX(pg, c, h) {
+    const { body, scroller } = h;
+    const reroll = () => once('reply:' + c.id, async () => {
+        if (!rrOk(c)) return;
+        const r = c.rr; r.vers[r.i] = jclone(c.log.slice(r.at));
+        const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
+        const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+        try {
+            const out = await genReply(c, '');
+            out.forEach(x => { x.tm = nowHM(); });
+            r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
+        } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
+        typing.remove(); saveData(); h.draw(); refreshTab();
+    });
+    // 长按
+    let lpT = 0, lpXY = null, lpFired = false;
+    const target = e => e.target.closest('.pp-chat-inner [data-i]');
+    scroller.addEventListener('pointerdown', e => {
+        lpFired = false; if (pg._sel) return;
+        const t = target(e); if (!t) return;
+        lpXY = [e.clientX, e.clientY];
+        lpT = setTimeout(() => { lpFired = true; msgMenu(+t.dataset.i); }, 480);
+    });
+    const cancel = () => { clearTimeout(lpT); lpT = 0; };
+    scroller.addEventListener('pointermove', e => { if (lpT && lpXY && Math.abs(e.clientX - lpXY[0]) + Math.abs(e.clientY - lpXY[1]) > 8) cancel(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => scroller.addEventListener(t, cancel));
+    scroller.addEventListener('scroll', cancel, { passive: true });
+    scroller.addEventListener('contextmenu', e => { const t = target(e); if (!t) return; e.preventDefault(); cancel(); if (!pg._sel && !lpFired) { lpFired = true; msgMenu(+t.dataset.i); } });
+    scroller.addEventListener('click', e => {
+        if (lpFired) { lpFired = false; e.stopPropagation(); return; }
+        const rb = e.target.closest('.pp-rr button');
+        if (rb && !rb.disabled) {
+            if (rb.classList.contains('pp-rr-go')) reroll();
+            else { rrGo(c, c.rr.i + (rb.classList.contains('pp-rr-n') ? 1 : -1)); h.draw(); refreshTab(); }
+            return;
+        }
+        if (pg._sel) { const t = target(e); if (t) pick(+t.dataset.i); }
+    }, true);
+    function msgMenu(i) {
+        const x = (c.log || [])[i]; if (!x) return;
+        const items = [];
+        if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
+        if (rrOk(c) && i >= c.rr.at) items.push({ label: '重回（重新生成这批回复）', fn: reroll });
+        items.push({ label: '多选 · 导出长图', fn: () => selMode(i) });
+        actionSheet(items);
+    }
+    async function editMsg(i) {
+        const x = c.log[i]; if (!x) return;
+        if (x.t === 'time') {
+            const r = await dialog({ title: '编辑时间', fields: [{ k: 'v', label: '显示的时间', val: x.text }], ok: '保存' });
+            if (r && r.v) { x.text = r.v; saveData(); h.draw(); }
+            return;
+        }
+        const shown = stampTimes(c.log)[i].tm || '';
+        const hasText = !['sticker', 'gift'].includes(x.k);
+        const fields = [];
+        if (hasText) fields.push({ k: 'text', label: { tf: '转账备注', img: '图片内容', voice: '语音转文字', hb: '红包祝福语', loc: '地点' }[x.k] || '消息内容', val: x.text || '', type: x.k === 'text' || !x.k ? 'textarea' : '' });
+        if (x.k === 'tf') fields.push({ k: 'amount', label: '金额', val: x.amount || '' });
+        fields.push({ k: 'tm', label: '显示时间', ph: '如 21:30，留空自动', val: shown });
+        const r = await dialog({ title: '编辑消息', fields, ok: '保存' });
+        if (!r) return;
+        if (hasText) { if (!r.text && (x.k === 'text' || !x.k)) return toast('内容不能为空'); x.text = r.text; }
+        if (x.k === 'tf') x.amount = (r.amount || '').replace(/[^\d.]/g, '') || x.amount;
+        if (r.tm) x.tm = r.tm; else delete x.tm;
+        chatLast(c); saveData(); h.draw(); refreshTab(); toast('已保存');
+    }
+    // 多选：只能选一段连续的消息
+    const selbar = pg.querySelector('.pp-selbar');
+    function selMode(i) { pg._sel = { a: i, b: i }; pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.classList.add('pp-selmode'); h.draw(); upBar(); }
+    function selExit() { pg._sel = null; pg.classList.remove('pp-selmode'); h.draw(); }
+    function pick(i) {
+        const s = pg._sel;
+        if (!s) return;
+        if (s.a < 0) { s.a = s.b = i; }
+        else if (i < s.a) s.a = i; else if (i > s.b) s.b = i;
+        else if (i === s.a) s.a++; else if (i === s.b) s.b--; else s.b = i;
+        if (s.a > s.b) s.a = s.b = -1;
+        h.draw(); upBar();
+    }
+    function upBar() { const s = pg._sel; const n = s && s.a >= 0 ? (c.log || []).slice(s.a, s.b + 1).filter(x => x.t === 'msg').length : 0; selbar.querySelector('.pp-sb-n').textContent = n ? `已选 ${n} 条` : '点消息选择一段'; selbar.querySelector('.pp-sb-go').disabled = !n; }
+    selbar.querySelector('.pp-sb-x').addEventListener('click', selExit);
+    selbar.querySelector('.pp-sb-go').addEventListener('click', async e => {
+        const s = pg._sel; if (!s || s.a < 0) return;
+        const b = e.currentTarget; b.disabled = true; b.textContent = '生成中…';
+        try { await exportLongImage(c, stampTimes(c.log).slice(s.a, s.b + 1)); toast('长图已导出', true); selExit(); }
+        catch (er) { console.warn('[捡手机]', er); toast('导出失败：' + er.message); }
+        b.disabled = false; b.textContent = '导出长图';
+    });
+    pg._selExit = selExit;
+}
+function markMsg(html, i, sel) {
+    const on = sel && sel.a >= 0 && i >= sel.a && i <= sel.b;
+    return html.replace(/^<div class="/, `<div data-i="${i}" class="${on ? 'pp-pick ' : ''}`);
+}
+
+/* ---------------- 长图：用 canvas 画出聊天界面 ---------------- */
+const LI_FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+function loadImg(src) {
+    return new Promise(res => {
+        if (!src) return res(null);
+        const im = new Image(); let done = false;
+        const fin = v => { if (!done) { done = true; res(v); } };
+        im.onload = () => fin(im.naturalWidth ? im : null); im.onerror = () => fin(null);
+        setTimeout(() => fin(null), 6000);
+        im.src = src;
+    });
+}
+function avSrc(p) { p = p || {}; return p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || ''); }
+function rrect(g, x, y, w, h, r) {
+    const [a, b, cc, d] = Array.isArray(r) ? r : [r, r, r, r];
+    g.beginPath(); g.moveTo(x + a, y); g.lineTo(x + w - b, y); g.quadraticCurveTo(x + w, y, x + w, y + b); g.lineTo(x + w, y + h - cc); g.quadraticCurveTo(x + w, y + h, x + w - cc, y + h); g.lineTo(x + d, y + h); g.quadraticCurveTo(x, y + h, x, y + h - d); g.lineTo(x, y + a); g.quadraticCurveTo(x, y, x + a, y); g.closePath();
+}
+function wrapText(g, text, maxW) {
+    const out = [];
+    String(text || '').split('\n').forEach(par => {
+        let line = '';
+        for (const ch of Array.from(par)) {
+            if (line && g.measureText(line + ch).width > maxW) { out.push(line); line = ch.trim() ? ch : ''; }
+            else line += ch;
+        }
+        out.push(line);
+    });
+    return out;
+}
+async function exportLongImage(c, items) {
+    const W = 390;
+    const personOf = x => x.me ? { owner: true, name: ownerName() } : (c.group ? personForName(x.from) : c);
+    // 预载图片
+    const srcs = new Set();
+    items.forEach(x => { if (x.t === 'msg') { const s = avSrc(personOf(x)); if (s) srcs.add(s); } });
+    const imgs = {}; await Promise.all([...srcs].map(async s => { imgs[s] = await loadImg(s); }));
+    const stk = items.some(x => x.k === 'sticker') ? await loadImg(PP_BASE + 'assets/stickers.webp') : null;
+    const gft = items.some(x => x.k === 'gift') ? await loadImg(PP_BASE + 'assets/gifts.webp') : null;
+    const bgStr = String(D.chatBg || '');
+    const bgImg = /^url\(/.test(bgStr) ? await loadImg(bgStr.replace(/^url\(["']?|["']?\)$/g, '')) : null;
+    const title = c.group ? `${c.name}(${(c.members || []).length + 1})` : c.name;
+    const myAv = !!D.showMyAvatar;
+    const big = !!D.fontBig;
+    const F = (sz, w) => `${w || 400} ${sz}px ${LI_FONT}`;
+
+    const paint = (g, real) => {
+        let y = 52 + 8;
+        const avatar = (p, x0, y0) => {
+            if (!real) return;
+            const im = imgs[avSrc(p)];
+            g.save(); rrect(g, x0, y0, 38, 38, 14.4); g.clip();
+            if (im) { const s = Math.min(im.naturalWidth, im.naturalHeight); g.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, x0, y0, 38, 38); }
+            else { g.fillStyle = colorOf(p.name || '?'); g.fillRect(x0, y0, 38, 38); g.fillStyle = '#fff'; g.font = F(16, 600); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(initialOf(p.name), x0 + 19, y0 + 20); g.textAlign = 'left'; }
+            g.restore();
+        };
+        const pill = (txt) => {
+            g.font = F(12); const tw = Math.min(W * 0.8 - 20, g.measureText(txt).width); const pw = tw + 20, ph = 20;
+            y += 10;
+            if (real) { g.fillStyle = 'rgba(120,134,150,.4)'; rrect(g, (W - pw) / 2, y, pw, ph, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(txt, W / 2, y + ph / 2 + .5, tw); g.textAlign = 'left'; }
+            y += ph + 12;
+        };
+        for (const x of items) {
+            if (x.t === 'time') { pill(String(x.text || '')); continue; }
+            if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? x.from : '对方')}撤回了一条消息`); continue; }
+            const p = personOf(x);
+            const showAv = !x.me || myAv;
+            const name = x.me ? (showAv ? ownerName() : '') : (c.group ? x.from : c.name);
+            const right = !!x.me;
+            const colX = showAv ? (right ? W - 15 - 38 - 9 : 15 + 38 + 9) : (right ? W - 17 : 15);
+            const maxW = 360 - 92;
+            const y0 = y;
+            let cy = y;
+            if (name) {
+                if (real) { g.font = F(12.5); g.fillStyle = 'rgba(40,50,60,.72)'; g.textBaseline = 'top'; g.textAlign = right ? 'right' : 'left'; g.fillText(name, colX, cy + 2, maxW); g.textAlign = 'left'; }
+                cy += 2 + 15 + 9;
+            } else cy += 2;
+            // 主体
+            let bw = 0, bh = 0;
+            const bx = w => right ? colX - w : colX;
+            const fs = big ? 17.5 : 15;
+            const drawBubble = (txt, bg) => {
+                g.font = F(fs); const lines = wrapText(g, txt, maxW - 20); const lh = fs * 1.3;
+                bw = Math.min(maxW, Math.max(...lines.map(l => g.measureText(l).width)) + 20); bh = Math.max(36, lines.length * lh + 16);
+                if (!real) return;
+                const X = bx(bw);
+                g.fillStyle = bg; rrect(g, X, cy, bw, bh, right ? [18, 6, 18, 18] : [6, 18, 18, 18]); g.fill();
+                g.beginPath(); if (right) { g.moveTo(X + bw + 3, cy - 4); g.lineTo(X + bw - 8, cy + 1); g.lineTo(X + bw - 8, cy + 6); g.lineTo(X + bw, cy + 6); } else { g.moveTo(X - 2, cy - 4); g.lineTo(X + 9, cy + 1); g.lineTo(X + 9, cy + 6); g.lineTo(X + 1, cy + 6); } g.closePath(); g.fill();
+                g.fillStyle = '#222'; g.textBaseline = 'middle';
+                const top = cy + (bh - lines.length * lh) / 2;
+                lines.forEach((l, k) => g.fillText(l, X + 10, top + lh * k + lh / 2 + .5));
+            };
+            const k = x.k || 'text';
+            if (k === 'sticker') {
+                bw = bh = 120;
+                if (real && stk) { const n = ((x.n != null ? x.n : hash(x.text || 'x')) % STK_N + STK_N) % STK_N; const cw = stk.naturalWidth / STK_C, ch = stk.naturalHeight / STK_R; g.drawImage(stk, (n % STK_C) * cw, Math.floor(n / STK_C) * ch, cw, ch, bx(120), cy, 120, 120); }
+            } else if (k === 'img') {
+                bw = 150; bh = 112;
+                if (real) { const X = bx(bw); const gr = g.createLinearGradient(X, cy, X + bw, cy + bh); gr.addColorStop(0, '#e9eef3'); gr.addColorStop(1, '#d4dde6'); g.fillStyle = gr; rrect(g, X, cy, bw, bh, 12); g.fill(); g.fillStyle = '#7a8796'; g.font = F(12); g.textBaseline = 'top'; g.fillText('[图片]', X + 10, cy + 10); wrapText(g, x.text || '图片', 130).slice(0, 4).forEach((l, j) => g.fillText(l, X + 10, cy + 30 + j * 17)); }
+            } else if (k === 'voice') {
+                const vw = Math.min(210, 76 + (x.sec || 5) * 4);
+                bw = vw; bh = 36;
+                if (real) { const X = bx(vw); g.fillStyle = right ? '#fbe54f' : '#fff'; rrect(g, X, cy, vw, 36, right ? [18, 6, 18, 18] : [6, 18, 18, 18]); g.fill(); g.fillStyle = '#222'; g.font = F(15); g.textBaseline = 'middle'; const t = `${x.sec || 5}''`; if (right) { g.textAlign = 'right'; g.fillText('))) ', X + vw - 10, cy + 18); g.fillText(t, X + vw - 36, cy + 18); g.textAlign = 'left'; } else { g.fillText('((( ', X + 10, cy + 18); g.fillText(t, X + 36, cy + 18); } }
+                if (x.text) { g.font = F(13); const ls = wrapText(g, x.text, maxW - 20); const tw = Math.min(maxW, Math.max(...ls.map(l => g.measureText(l).width)) + 20), th = ls.length * 19.5 + 12; if (real) { const X = bx(tw); g.fillStyle = 'rgba(255,255,255,.7)'; rrect(g, X, cy + 41, tw, th, 10); g.fill(); g.fillStyle = '#555'; g.textBaseline = 'middle'; ls.forEach((l, j) => g.fillText(l, X + 10, cy + 41 + 6 + j * 19.5 + 10)); } bh = 41 + th; bw = Math.max(bw, tw); }
+            } else if (k === 'hb' || k === 'tf') {
+                bw = 218; bh = 82;
+                if (real) {
+                    const X = bx(bw); g.fillStyle = '#f79e3d'; rrect(g, X, cy, bw, bh, 10); g.fill();
+                    if (k === 'hb') { g.fillStyle = '#f15a3b'; rrect(g, X + 12, cy + 12, 30, 36, 4); g.fill(); g.fillStyle = '#fcd26b'; g.beginPath(); g.arc(X + 27, cy + 30, 5.5, 0, 7); g.fill(); }
+                    else { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X + 29, cy + 30, 16, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = F(15, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¥', X + 29, cy + 31); g.textAlign = 'left'; }
+                    g.fillStyle = '#fff'; g.textBaseline = 'middle';
+                    if (k === 'hb') { g.font = F(15, 500); g.fillText(x.text || '恭喜发财，大吉大利', X + 52, cy + 30, 155); }
+                    else { g.font = F(15, 500); g.fillText('¥' + (x.amount || '0'), X + 56, cy + (x.text ? 22 : 30), 150); if (x.text) { g.font = F(12); g.fillText(x.text, X + 56, cy + 40, 150); } }
+                    g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(X, cy + 60, bw, 1); g.fillStyle = 'rgba(255,255,255,.85)'; g.font = F(11); g.fillText(k === 'hb' ? '红包' : '转账', X + 12, cy + 71);
+                }
+            } else if (k === 'loc') {
+                bw = 210; bh = 104;
+                if (real) { const X = bx(bw); g.save(); rrect(g, X, cy, bw, bh, 12); g.clip(); g.fillStyle = '#fff'; g.fillRect(X, cy, bw, bh); g.fillStyle = '#eaf0f1'; g.fillRect(X, cy + 34, bw, 70); g.restore(); g.fillStyle = '#222'; g.font = F(14, 600); g.textBaseline = 'middle'; g.fillText(x.text || '位置', X + 12, cy + 18, bw - 24); g.fillStyle = '#e75a4a'; g.beginPath(); g.arc(X + bw / 2, cy + 64, 7, 0, 7); g.fill(); }
+            } else if (k === 'gift') {
+                g.font = F(15, 600); const t1 = g.measureText(x.text || '').width; g.font = F(11.5); const sub = `${x.me ? '送出' : '收到'}礼物 · ${x.price || 0}金币`; const t2 = g.measureText(sub).width;
+                g.font = F(13); const wl = x.words ? wrapText(g, x.words, 150) : [];
+                bw = Math.min(maxW, 10 + 46 + 10 + Math.max(t1, t2, ...wl.map(l => g.measureText(l).width)) + 14); bh = Math.max(66, 20 + 20 + 16 + wl.length * 18);
+                if (real) { const X = bx(bw); g.fillStyle = '#fff'; rrect(g, X, cy, bw, bh, 14); g.fill(); if (gft) { const n = x.n || 0; const cw = gft.naturalWidth / 8, ch = gft.naturalHeight / 12; g.drawImage(gft, (n % 8) * cw, Math.floor(n / 8) * ch, cw, ch, X + 10, cy + (bh - 46) / 2, 46, 46); } g.textBaseline = 'top'; g.fillStyle = '#222'; g.font = F(15, 600); g.fillText(x.text || '', X + 66, cy + 10); g.fillStyle = '#999'; g.font = F(11.5); g.fillText(sub, X + 66, cy + 31); g.fillStyle = '#444'; g.font = F(13); wl.forEach((l, j) => g.fillText(l, X + 66, cy + 50 + j * 18)); }
+            } else drawBubble(x.text || '', right ? '#fbe54f' : '#fff');
+            // 时间
+            if (x.tm && real) { g.font = F(10); g.fillStyle = 'rgba(40,50,60,.5)'; g.textBaseline = 'alphabetic'; g.textAlign = right ? 'right' : 'left'; g.fillText(x.tm, right ? bx(bw) - 6 : colX + bw + 6, cy + bh - 1); g.textAlign = 'left'; }
+            if (showAv) avatar(p, right ? W - 15 - 38 : 15, y0);
+            y = Math.max(cy + bh, showAv ? y0 + 38 : 0) + 13;
+        }
+        return y + 10;
+    };
+    const m = document.createElement('canvas').getContext('2d');
+    const H = Math.ceil(paint(m, false));
+    const sc = Math.max(1, Math.min(2, 30000 / H));
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    const g = cv.getContext('2d'); g.scale(sc, sc);
+    // 背景
+    if (bgImg) { const r = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight); g.drawImage(bgImg, (W - bgImg.naturalWidth * r) / 2, 0, bgImg.naturalWidth * r, bgImg.naturalHeight * r); }
+    else {
+        const cols = bgStr.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) || ['#b2c3d3'];
+        if (cols.length > 1 && /gradient/.test(bgStr)) { const gr = g.createLinearGradient(0, 0, 0, Math.min(H, 844)); cols.forEach((cc, i) => gr.addColorStop(i / (cols.length - 1), cc)); g.fillStyle = gr; } else g.fillStyle = cols[0];
+        g.fillRect(0, 0, W, H);
+        if (cols.length > 1 && H > 844) { g.fillStyle = cols[cols.length - 1]; g.fillRect(0, 844, W, H - 844); }
+    }
+    // 顶栏
+    g.strokeStyle = '#222'; g.lineWidth = 1.7; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(26, 16); g.lineTo(18, 26); g.lineTo(26, 36); g.stroke();
+    g.fillStyle = '#222'; g.font = F(17, 600); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, W / 2, 26, W - 140);
+    g.fillStyle = 'rgba(40,50,60,.45)'; g.font = F(11); g.textAlign = 'right'; g.fillText('内容由AI生成', W - 14, 26); g.textAlign = 'left';
+    paint(g, true);
+    let blob;
+    try { blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('图片太大')), 'image/png')); }
+    catch (e) { throw new Error(/secur|taint/i.test(e.message) ? '头像图片跨域，无法导出' : e.message); }
+    const a = document.createElement('a'); const url = URL.createObjectURL(blob);
+    a.href = url; a.download = `${String(c.name || '聊天').replace(/[\\/:*?"<>|]/g, '')}-聊天记录.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return blob;
 }
 
 /* ===== 35_stickers.js ===== */
@@ -1875,15 +2196,17 @@ function openPersonas() {
     push(pg => {
         pg.classList.add('pp-white');
         const s = S();
+        const pav = f => f ? `/thumbnail?type=persona&file=${encodeURIComponent(f)}` : '';
         const draw = () => {
             const list = stPersonas(); const cur = personaSel();
-            const items = [{ key: '', name: '跟随酒馆当前面具', desc: '酒馆里现在用的是「' + (ctx().name1 || '用户') + '」' }, ...list];
-            pg.innerHTML = `${header('切换人设')}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择酒馆里的用户人设，每个角色单独记住</div><div class="pp-ps-list">${items.map((p, i) => `<div class="pp-ps-i ${(cur === p.key || (!cur && !p.key)) ? 'pp-on' : ''}" data-i="${i}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div><i></i></div>`).join('')}</div>${list.length ? '' : '<div class="pp-ps-tip">酒馆里还没有用户人设，请先在酒馆的「用户设定」里创建</div>'}</div>`;
+            const stName = ctx().name1 || '用户';
+            const items = [{ key: '', name: '跟随酒馆当前面具', desc: '酒馆里现在用的是「' + stName + '」', avatar: pav(personaMod && personaMod.user_avatar), av: stName }, ...list.map(p => ({ ...p, avatar: pav(p.key), av: p.name }))];
+            pg.innerHTML = `${header('切换人设')}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择酒馆里的用户人设，每个角色单独记住</div><div class="pp-ps-grid">${items.map((p, i) => `<button type="button" class="pp-ps-c ${(cur === p.key || (!cur && !p.key)) ? 'pp-on' : ''}${p.key ? '' : ' pp-ps-follow'}" data-i="${i}">${avatarHTML({ name: p.av, avatar: p.avatar }, 'pp-ps-av')}<b>${esc(p.name)}</b><small>${esc(clip(p.desc || '', 40)) || '（没有描述）'}</small><i class="pp-ps-ck">${I.verify}</i></button>`).join('')}</div>${list.length ? '' : '<div class="pp-ps-tip">酒馆里还没有用户人设，请先在酒馆的「用户设定」里创建</div>'}</div>`;
             bindBack(pg);
-            pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', () => {
+            pg.querySelectorAll('.pp-ps-c').forEach(el => el.addEventListener('click', () => {
                 const p = items[+el.dataset.i];
                 if (!p.key) delete s.personaByChar[personaKey()]; else s.personaByChar[personaKey()] = p.key;
-                saveSettings(); toast(`已切换为「${p.key ? p.name : (ctx().name1 || '酒馆人设')}」`); draw();
+                saveSettings(); toast(`已切换为「${p.key ? p.name : stName}」`); draw(); refreshTab();
             }));
         };
         draw();
@@ -1935,7 +2258,7 @@ function openSettings() {
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -1989,6 +2312,7 @@ function openSettings() {
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
+        pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
@@ -2025,14 +2349,14 @@ function addWandItem() {
     if (document.getElementById('pp-wand')) return;
     const menu = document.getElementById('extensionsMenu'); if (!menu) return;
     const it = el('<div id="pp-wand" class="list-group-item flex-container flexGap5 interactable" tabindex="0" title="捡手机"><div class="fa-solid fa-mobile-screen-button extensionsMenuExtensionButton"></div><span>捡手机</span></div>');
-    it.addEventListener('click', () => { try { document.getElementById('extensionsMenu').style.display = 'none'; } catch (e) { /* ignore */ } open(); });
+    it.addEventListener('click', () => { try { document.getElementById('extensionsMenu').style.display = 'none'; } catch (e) { /* ignore */ } open({ lock: true }); });
     menu.appendChild(it);
 }
 function addSettingsPanel() {
     if (document.getElementById('pp-settings')) return;
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings'); if (!host) return;
     const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div></div></div>`);
-    box.querySelector('.pp-st-open').addEventListener('click', open);
+    box.querySelector('.pp-st-open').addEventListener('click', () => open({ lock: true }));
     host.appendChild(box);
 }
 // 切换聊天时不再关闭手机；只有换了角色才换手机

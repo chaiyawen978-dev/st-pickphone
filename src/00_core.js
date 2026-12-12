@@ -4,9 +4,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.8';
+const VERSION = '1.1.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
+    '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
+    '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
+    '新增锁屏：从魔棒打开手机时先显示锁屏，拖动滑块或上滑解锁；不想要可以在 我的 → 更多 → 账号管理 里关掉「锁屏」',
+    '「切换人设」改成酒馆面具选择器的样子：每个人设显示头像、名字和简介，当前选中的高亮；选中的人设头像也会用在手机里',
     '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
     '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
     '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
@@ -80,6 +85,7 @@ function S() {
     if (!Number.isFinite(s.nHistory)) s.nHistory = 20;
     if (s.strict !== 'normal' && s.strict !== 'loose') s.strict = 'strict';
     if (typeof s.splash !== 'boolean') s.splash = true;
+    if (typeof s.lock !== 'boolean') s.lock = true;
     return s;
 }
 const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
