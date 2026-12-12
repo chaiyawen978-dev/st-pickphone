@@ -47,7 +47,7 @@ function openPerson(id) {
     push((pg) => {
         pg.classList.add('pp-white');
         let tab = 'world';
-        const intimacy = 50 + hash(p.name) % 900;
+        const intimacy = 50 + hash(p.name) % 900 + ((D.intim || {})[p.id] || 0);
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
 <div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><div class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimacy}</span></div><em>亲密度</em></div></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;

@@ -4,27 +4,134 @@ function tabMe(page) {
     const heat = (D.posts || []).reduce((a, p) => a + p.likes, 0);
     page.innerHTML = `<div class="pp-tophd"><h1>我的</h1><div class="pp-tophd-r"><span class="pp-coin-pill pp-coin-g">${coinSvg()}<b>${D.coins}</b></span><button type="button" class="pp-ib pp-moon" aria-label="夜间">${I.moon}</button></div></div>
 <div class="pp-me"><div class="pp-me-top">${avatarHTML({ owner: true, name: ch.name }, 'pp-av74')}<div class="pp-me-info"><b>${esc(ownerName())}</b><span>ID:${ownerId()} <button type="button" class="pp-ib pp-me-cp">${I.copy}</button></span></div><button type="button" class="pp-opill pp-me-gift">${giftColor()}</button><button type="button" class="pp-opill pp-me-edit">编辑资料</button></div>
-<div class="pp-stats"><div><b>${(D.posts || []).length}</b><span>香香饭</span></div><div><b>${heat}</b><span>热度</span></div><div><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div><b>${(D.extra || []).length}</b><span>关注</span></div></div>
+<div class="pp-stats"><div class="pp-st-go" data-t="0"><b>${(D.posts || []).length}</b><span>香香饭</span></div><div><b>${heat}</b><span>热度</span></div><div class="pp-st-go" data-t="2"><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div class="pp-st-go" data-t="1"><b>${(D.extra || []).length}</b><span>关注</span></div></div>
 <button type="button" class="pp-vip"><span class="pp-crown"><svg viewBox="0 0 40 30"><path d="M3 8l9 7 8-12 8 12 9-7-3 19H6z" fill="#3a2424"/></svg></span><b>年度会员限时优惠</b><span class="pp-chev">${I.chevR}</span></button>
 <div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
-    page.querySelector('.pp-me-cp').addEventListener('click', () => copyText(ownerId()));
+    page.querySelector('.pp-me-cp').addEventListener('click', e => { e.stopPropagation(); copyText(ownerId()); });
+    page.querySelector('.pp-me-top .pp-av').addEventListener('click', openMyHome);
+    page.querySelector('.pp-me-info b').addEventListener('click', openMyHome);
+    page.querySelectorAll('.pp-st-go').forEach(b => b.addEventListener('click', () => b.dataset.t === '0' ? openMyHome() : openFollow(+b.dataset.t)));
     page.querySelector('.pp-me-edit').addEventListener('click', openEditProfile);
     page.querySelector('.pp-me-gift').addEventListener('click', openWelfare);
     page.querySelector('.pp-moon').addEventListener('click', () => setDark(!S().dark));
     page.querySelector('.pp-vip').addEventListener('click', () => toast('这不是你的手机，就别帮TA充会员啦'));
     page.querySelectorAll('.pp-gi').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
-        if (k === 'persona') openPerson('owner');
-        else if (k === 'bg') pickBg();
-        else if (k === 'more') openSettings();
-        else if (k === 'sos') { const u = (D.contacts || []).find(c => c.isUser); toast(u ? `紧急联系人：${u.name}` : '没有设置紧急联系人'); }
-        else toast({ fb: '感谢你的反馈', vf: '已实名认证', teen: '青少年模式未开启' }[k]);
+        ({ persona: openPersonas, bg: pickBg, more: openMore, sos: openSos, fb: openFeedback, vf: openVerify, teen: openTeen })[k]();
     }));
 }
 function giftColor() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="4" rx="1" fill="#f0584a"/><rect x="5" y="13" width="14" height="7.5" rx="1" fill="#f0584a"/><rect x="11" y="9" width="2" height="11.5" fill="#ffc94a"/><path d="M12 9c-1-3-5-4-5-1.5S11 9 12 9zm0 0c1-3 5-4 5-1.5S13 9 12 9z" fill="#ffc94a"/></svg>'; }
+const BGS = [
+    ['', '#aebfd1'], ['', '#c9c9c9'], ['限免', 'linear-gradient(#cfe6f7,#eaf4fb 60%,#fff)'],
+    ['限免', 'linear-gradient(#fff6c4,#fbe89a 70%,#f7df84)'], ['限免', 'linear-gradient(#dbeaf3 0 45%,#cfe6c4 45%,#a8cf8e)'], ['vip', 'linear-gradient(#fbe1e4,#f4c9cf)'],
+    ['vip', 'linear-gradient(135deg,#f6e3a1,#bfe0ef 60%,#e9f3f6)'], ['vip', 'linear-gradient(#a6c98a,#7aa75f)'], ['vip', 'linear-gradient(#e7ebe6,#dfe5dd)'],
+    ['vip', 'linear-gradient(#cdd8ee 0 60%,#e9eef6)'],
+];
 function pickBg() {
-    const opts = [['默认', ''], ['雾霭蓝', '#b2c3d3'], ['奶油黄', '#f3e8c8'], ['樱花粉', '#f2d4da'], ['薄荷绿', '#cfe5d6'], ['夜空灰', '#5d6470']];
-    actionSheet(opts.map(([n, v]) => ({ label: n, fn: () => { D.chatBg = v; saveData(); toast('聊天背景已更换'); } })));
+    push(pg => {
+        pg.classList.add('pp-white');
+        const draw = () => {
+            pg.innerHTML = `${header('修改背景')}<div class="pp-scroll"><div class="pp-bggrid">${BGS.map(([t, v], i) => `<button type="button" class="pp-bg-i ${D.chatBg === v ? 'pp-on' : ''}" data-i="${i}" style="background:${v}">${t === 'vip' ? '<i class="pp-bg-vip">♛</i>' : t ? `<i>${t}</i>` : ''}</button>`).join('')}${D.chatBg && D.chatBg.startsWith('url') ? `<button type="button" class="pp-bg-i pp-on" style="background:${D.chatBg} center/cover"></button>` : ''}<label class="pp-bg-i pp-bg-add">${I.plus}<input type="file" accept="image/*" hidden></label></div></div>`;
+            bindBack(pg);
+            pg.querySelectorAll('button.pp-bg-i[data-i]').forEach(b => b.addEventListener('click', () => { D.chatBg = BGS[+b.dataset.i][1]; saveData(); toast('聊天背景已更换'); draw(); }));
+            const fi = pg.querySelector('input[type=file]');
+            fi.addEventListener('change', () => readImg(fi.files[0], 900).then(d => { D.chatBg = `url(${d})`; saveData(); toast('聊天背景已更换'); draw(); }).catch(() => toast('图片读取失败')));
+        };
+        draw();
+    });
+}
+function simplePage(title, html, bind, cls = 'pp-white') { push(pg => { pg.classList.add(cls); pg.innerHTML = `${header(title)}<div class="pp-scroll">${html}</div>`; bindBack(pg); if (bind) bind(pg); }); }
+function openVerify() {
+    simplePage('', `<div class="pp-form2"><h2>实名认证</h2><p>应政策要求，18周岁以上用户需进行实名认证</p><input class="pp-in2" placeholder="请输入姓名" maxlength="20"><input class="pp-in2" placeholder="请输入身份证号" maxlength="18"><button type="button" class="pp-btn2 pp-black">立即认证</button></div>`,
+        pg => pg.querySelector('.pp-btn2').addEventListener('click', () => toast('这不是你的手机，就别帮TA认证啦')));
+}
+function openSos() {
+    simplePage('', `<div class="pp-form2"><h2>填写紧急联系人</h2><p>依据相关法规要求，填写紧急联系人用于安全应急干预。仅在识别到生命安全、重大财产等高风险情形时才会联系，日常不推送消息，号码加密保存</p><div class="pp-in2 pp-in2-ph"><span>+86</span><input placeholder="请输入手机号码" inputmode="tel" maxlength="11" value="${esc(D.sos || '')}"></div><button type="button" class="pp-btn2 pp-grayb">保存</button></div>`,
+        pg => { const i = pg.querySelector('input'), b = pg.querySelector('.pp-btn2'); const up = () => b.classList.toggle('pp-black', /^1\d{10}$/.test(i.value)); i.addEventListener('input', up); up(); b.addEventListener('click', () => { if (!/^1\d{10}$/.test(i.value)) return toast('请输入正确的手机号'); D.sos = i.value; saveData(); toast('保存成功', true); pop(); }); });
+}
+function openTeen() {
+    simplePage('青少年模式', `<div class="pp-teen"><svg viewBox="0 0 80 90" class="pp-shield"><path d="M40 6l30 11v24c0 21-13 36-30 43C23 77 10 62 10 41V17z" fill="none" stroke="#fbe14b" stroke-width="7" stroke-linejoin="round"/><path d="M27 45l10 10 17-19" fill="none" stroke="#fbe14b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><ul><li>每日累计使用时间不超过40分钟</li><li>每日晚10:00至次日早6:00限制使用</li><li>创建人物、发朋友圈功能不可用，并关闭充值功能</li></ul></div><div class="pp-teen-b"><button type="button" class="pp-btn2 pp-yellow">${D.teen ? '关闭青少年模式' : '开启青少年模式'}</button><small>未成年人隐私政策</small></div>`,
+        pg => pg.querySelector('.pp-btn2').addEventListener('click', () => { D.teen = !D.teen; saveData(); toast(D.teen ? '已开启青少年模式' : '已关闭青少年模式', true); pop(); }), 'pp-gray');
+}
+function openFeedback() {
+    simplePage('问题反馈', `<div class="pp-fb"><button type="button" class="pp-fb-faq"><span>常见问题</span><em>点击查看</em><span class="pp-chev">${I.chevR}</span></button><textarea class="pp-fb-ta" placeholder="写下你想说的话" maxlength="500"></textarea><input class="pp-fb-in" placeholder="联系方式（可选）"><button type="button" class="pp-btn2 pp-fb-sub">提交</button></div>`,
+        pg => {
+            const ta = pg.querySelector('.pp-fb-ta'), b = pg.querySelector('.pp-fb-sub');
+            ta.addEventListener('input', () => b.classList.toggle('pp-black', !!ta.value.trim()));
+            pg.querySelector('.pp-fb-faq').addEventListener('click', openFaq);
+            b.addEventListener('click', () => { if (!ta.value.trim()) return toast('请先写点什么'); toast('感谢你的反馈', true); pop(); });
+        });
+}
+function openFaq() {
+    simplePage('常见问题', `<div class="pp-card pp-st-text">捡到的手机内容从哪来？\n根据当前酒馆角色卡和聊天记录生成。\n\n生成很慢或失败？\n在「更多 → 账号管理」里换用自定义 API，或检查酒馆的连接。\n\n怎么换成我自己的手机？\n「更多 → 账号管理 → 登录账号」选「我自己的号」。</div>`, null, 'pp-gray');
+}
+function openMore() {
+    const L = [['share', '分享给朋友', I.shareBox], ['star', '五星好评', I.star || I.heart], ['faq', '常见问题', I.feedback], ['tos', '用户协议', I.idcard], ['pri', '隐私政策', I.verify], ['acct', '账号管理', I.sos], ['about', '关于我们', I.more]];
+    simplePage('更多', `<div class="pp-morelist">${L.map(([k, n, ic]) => `<button type="button" class="pp-ml-i" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div>`, pg => pg.querySelectorAll('.pp-ml-i').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.k;
+        if (k === 'acct') openSettings();
+        else if (k === 'faq') openFaq();
+        else if (k === 'share') copyText('https://github.com/xingxingxingxiao44-create/st-pickphone');
+        else if (k === 'about') toast(`捡手机 v${VERSION}`);
+        else if (k === 'star') toast('谢谢你的好评', true);
+        else simplePage(b.querySelector('span').textContent, `<div class="pp-card pp-st-text">${k === 'tos' ? '本插件仅供娱乐，手机里的一切内容均由AI根据角色卡生成，与现实无关。' : '本插件不收集任何个人信息，所有数据只保存在你的浏览器本地。'}</div>`, null, 'pp-gray');
+    })));
+}
+function openFollow(t) {
+    push(pg => {
+        pg.classList.add('pp-white');
+        const lists = [[], D.extra || [], D.contacts || []];
+        const draw = () => {
+            const l = lists[t];
+            pg.innerHTML = `<header class="pp-hd"><button type="button" class="pp-ib pp-back" aria-label="返回">${I.back}</button><div class="pp-fl-tabs">${['互关', '关注', '粉丝'].map((n, i) => `<button type="button" data-t="${i}" class="${i === t ? 'pp-on' : ''}">${n}</button>`).join('')}</div><div class="pp-hd-r"></div></header><div class="pp-scroll">${l.length ? `<div class="pp-mplist">${l.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(x.name)}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div>` : '<div class="pp-empty2">暂无用户</div>'}</div>`;
+            bindBack(pg);
+            pg.querySelectorAll('.pp-fl-tabs button').forEach(b => b.addEventListener('click', () => { t = +b.dataset.t; draw(); }));
+            pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
+        };
+        draw();
+    });
+}
+function openMyHome() {
+    push(pg => {
+        pg.classList.add('pp-white');
+        let tab = 1;
+        const draw = () => {
+            const pf = D.profile || {}; const heat = (D.posts || []).reduce((a, p) => a + p.likes, 0);
+            const av = avatarHTML({ owner: true, name: ownerName() }, 'pp-av96 pp-round');
+            const posts = D.posts || [];
+            pg.innerHTML = `<div class="pp-scroll pp-mh"><div class="pp-mh-cover">${av}<button type="button" class="pp-ib pp-back pp-mh-b" aria-label="返回">${I.back}</button><button type="button" class="pp-ib pp-mh-m" aria-label="菜单">${I.menu}</button></div>
+<div class="pp-mh-top"><div class="pp-mh-av">${av}</div><div class="pp-mh-row"><div><b>${esc(ownerName())}</b><span>ID: ${ownerId()}</span></div><div class="pp-mh-st"><div><b>${heat}</b><span>热度</span></div><div data-t="2"><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div data-t="1"><b>${(D.extra || []).length}</b><span>关注</span></div></div></div><p class="pp-mh-intro">${esc(pf.intro || '点击这里，填写简介')}</p></div>
+<div class="pp-mh-tabs">${['扩列角色', '香香饭', '收藏'].map((n, i) => `<button type="button" data-i="${i}" class="${i === tab ? 'pp-on' : ''}">${n}</button>`).join('')}</div>
+<div class="pp-mh-body">${tab === 1 && posts.length ? posts.map((p, i) => `<button type="button" class="pp-mh-post" data-p="${i}"><b>${esc(p.title || '')}</b><span>${esc(clip(p.text || p.body || '', 60))}</span></button>`).join('') : '<div class="pp-empty2">暂无内容</div>'}</div></div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-mh-intro').addEventListener('click', openEditProfile);
+            pg.querySelector('.pp-mh-m').addEventListener('click', () => actionSheet([{ label: '编辑资料', fn: openEditProfile }, { label: '分享主页', fn: () => copyText(ownerId()) }]));
+            pg.querySelectorAll('.pp-mh-st [data-t]').forEach(b => b.addEventListener('click', () => openFollow(+b.dataset.t)));
+            pg.querySelectorAll('.pp-mh-tabs button').forEach(b => b.addEventListener('click', () => { tab = +b.dataset.i; draw(); }));
+            pg.querySelectorAll('.pp-mh-post').forEach(b => b.addEventListener('click', () => openPost(posts[+b.dataset.p])));
+        };
+        draw();
+    });
+}
+function openPersonas() {
+    push(pg => {
+        pg.classList.add('pp-white');
+        const s = S();
+        const draw = () => {
+            pg.innerHTML = `${header('切换人设', { right: '<button type="button" class="pp-hd-txt pp-ps-add">添加</button>' })}<div class="pp-scroll"><div class="pp-ps-tip">可以添加不同的人设跟AI聊天哦</div><div class="pp-ps-list">${[{ name: ctx().name1 || '酒馆人设', desc: '使用酒馆当前的用户人设' }, ...s.personas].map((p, i) => `<div class="pp-ps-i ${s.personaSel === i - 1 ? 'pp-on' : ''}" data-i="${i - 1}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div>${i ? '<button type="button" class="pp-ps-del">删除</button>' : ''}<i></i></div>`).join('')}</div></div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-ps-add').addEventListener('click', async () => {
+                const r = await dialog({ title: '添加人设', fields: [{ k: 'n', ph: '名字' }, { k: 'd', ph: '人设简介（性格、身份、和TA的关系）' }], ok: '添加' });
+                if (!r || !r.n) return; s.personas.push({ name: r.n.trim(), desc: (r.d || '').trim() }); saveSettings(); draw();
+            });
+            pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', e => {
+                const i = +el.dataset.i;
+                if (e.target.closest('.pp-ps-del')) { s.personas.splice(i, 1); if (s.personaSel === i) s.personaSel = -1; else if (s.personaSel > i) s.personaSel--; saveSettings(); return draw(); }
+                s.personaSel = i; saveSettings(); toast(`已切换为「${i < 0 ? (ctx().name1 || '酒馆人设') : s.personas[i].name}」`); draw();
+            }));
+        };
+        draw();
+    });
 }
 function openEditProfile() {
     push((pg) => {

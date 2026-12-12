@@ -42,7 +42,8 @@ function bubbleHTML(x, c, opt = {}) {
     let inner = '';
     switch (x.k) {
         case 'img': inner = `<div class="pp-mimg"><div class="pp-mimg-in">${I.photo}<span>${esc(x.text || '图片')}</span></div></div>`; break;
-        case 'sticker': inner = `<div class="pp-mstk"><div class="pp-mstk-face">${stickerFace(x.text)}</div><span>${esc(x.text || '表情')}</span></div>`; break;
+        case 'sticker': inner = `<div class="pp-mstk2" style="${stkStyle(x.n != null ? x.n : hash(x.text || 'x'))}" title="${esc(x.text || '表情')}"></div>`; break;
+        case 'gift': inner = `<div class="pp-mgift"><span class="pp-gf-ic" style="${giftStyle(x.n || 0)}"></span><div><b>${esc(x.text)}</b><small>${x.me ? '送出' : '收到'}礼物 · ${x.price || 0}金币</small>${x.words ? `<p>${esc(x.words)}</p>` : ''}</div></div>`; break;
         case 'voice': inner = `<div class="pp-bb pp-mvoice" style="width:${Math.min(210, 76 + x.sec * 4)}px"><span class="pp-wave"><i></i><i></i><i></i></span><span>${x.sec}''</span></div>${x.text ? `<div class="pp-mv-txt">${esc(x.text)}</div>` : ''}`; break;
         case 'hb': inner = `<div class="pp-mpay pp-hb"><div class="pp-mpay-t"><span class="pp-hb-ic"></span><b>${esc(x.text || '恭喜发财，大吉大利')}</b></div><div class="pp-mpay-b">红包</div></div>`; break;
         case 'tf': inner = `<div class="pp-mpay pp-tf"><div class="pp-mpay-t"><span class="pp-tf-ic">¥</span><div><b>¥${esc(x.amount || '0')}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></div><div class="pp-mpay-b">转账</div></div>`; break;
@@ -75,7 +76,7 @@ function openChat(c) {
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span><button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="语音">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div></div>`;
+<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="语音">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -111,15 +112,33 @@ function openChat(c) {
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
             const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
-            try { const r = await once('reply:' + c.id, () => genReply(c, item.text || '')); if (r) r.forEach(x => { x.tm = nowHM(); }); }
+            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) r.forEach(x => { x.tm = nowHM(); }); }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
         };
         const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; send({ k: 'text', text: v }); };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
-        pg.querySelector('.pp-ci-send').addEventListener('click', () => { if (inp.value.trim()) doSend(); else toast('表情包功能需要先输入文字哦'); });
+        const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
+        const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
+        const openP = cls => { const on = !pg.classList.contains(cls); closeAll(); if (on) { pg.classList.add(cls); inp.blur(); setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); } };
+        pg.querySelector('.pp-ci-send').addEventListener('click', () => { if (inp.value.trim()) return doSend(); if (!spanel.firstChild) spanel.innerHTML = stickerPanelHTML(); openP('pp-stk-on'); });
+        spanel.addEventListener('click', e => { const b = e.target.closest('.pp-stk-i'); if (b) send({ k: 'sticker', n: +b.dataset.i, text: '表情包' }); });
+        const drawGift = () => { gpanel.innerHTML = giftPanelHTML(); };
+        gpanel.addEventListener('click', e => {
+            if (e.target.closest('.pp-gf-coin')) return openBuyCoins(drawGift);
+            const b = e.target.closest('.pp-gf-i'); if (!b) return;
+            const g = GIFTS[+b.dataset.i];
+            const add = g.p * 5;
+            dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
+                if (!r) return;
+                if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
+                D.coins -= g.p; D.intim = D.intim || {}; D.intim[c.id] = (D.intim[c.id] || 0) + add; saveData(); drawGift(); closeAll();
+                send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
+            });
+        });
+        scroller.addEventListener('click', () => { if (pg.classList.contains('pp-gift-on') || pg.classList.contains('pp-stk-on')) closeAll(); });
         pg.querySelector('.pp-ci-v').addEventListener('click', () => inp.focus());
-        pg.querySelector('.pp-ci-gift').addEventListener('click', () => send({ k: 'hb', text: '送你的小礼物' }));
+        pg.querySelector('.pp-ci-gift').addEventListener('click', () => { drawGift(); openP('pp-gift-on'); });
         // 加号面板
         const panel = pg.querySelector('.pp-cpanel');
         let pidx = 0;
@@ -149,7 +168,7 @@ function openChat(c) {
             else if (k === 'font') { D.fontBig = !D.fontBig; saveData(); pg.querySelector('.pp-chat-body').classList.toggle('pp-big', D.fontBig); toast(D.fontBig ? '已切换为大字体' : '已切换为标准字体'); }
             else if (k === 'av') { D.showMyAvatar = !D.showMyAvatar; saveData(); draw(); toast(D.showMyAvatar ? '已显示我的头像' : '已隐藏我的头像'); }
         });
-        pg.querySelector('.pp-cplus').addEventListener('click', () => { const on = pg.classList.toggle('pp-panel-on'); pg.querySelector('.pp-cplus').classList.toggle('pp-rot', on); if (on) setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); });
-        inp.addEventListener('focus', () => { pg.classList.remove('pp-panel-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); });
+        pg.querySelector('.pp-cplus').addEventListener('click', () => { pg.classList.remove('pp-stk-on', 'pp-gift-on'); const on = pg.classList.toggle('pp-panel-on'); pg.querySelector('.pp-cplus').classList.toggle('pp-rot', on); if (on) setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); });
+        inp.addEventListener('focus', () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); });
     });
 }

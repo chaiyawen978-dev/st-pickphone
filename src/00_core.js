@@ -1,12 +1,18 @@
+const PP_BASE = (() => {
+    const cs = document.currentScript && document.currentScript.src;
+    const t = [...document.querySelectorAll('script[src*="pickphone"],link[href*="pickphone"]')].map(x => x.src || x.href)[0] || cs;
+    return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
+})();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '设置里新增「登录账号」：可以登角色的号（捡到TA的手机）、登自己的号，或任选一个角色的号',
-    '人物页「TA的设定」按 TalkMaker 重做：基础设定 / 进阶设定 / 其他设置，可查看人物设定、对话设定、记忆库、事件、自设等',
-    '聊天页加号旁边的按钮进入「我的人物」列表',
-    '新增日间 / 夜间模式：「我的」右上角月亮一键切换，设置里也能开关',
-    '人物页右上角和 ☰ 菜单按原样：分享 + 菜单，菜单带 👍点赞 / 🦶踩一下 / 删除人物',
+    '新增表情包（64个）和礼物（96个）：聊天输入框可发表情、送礼物，送礼加亲密度；金币不够可以买（模拟，不扣真钱）',
+    '「我的」页面补全：修改背景、切换人设、紧急联系人、青少年模式、实名认证、问题反馈、关注列表、我的主页、更多',
+    '夜间模式重做：深灰底，聊天区也变暗',
+    '修复：登录账号列表头像被拉成椭圆，现在是正常圆头像',
+    '修复：世界书条目点选后页面跳空白',
+    '去掉底部那条横杠',
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +39,8 @@ function S() {
     if (typeof a.stream !== 'boolean') a.stream = false;
     if (typeof s.mini !== 'boolean') s.mini = false;
     if (typeof s.dark !== 'boolean') s.dark = false;
+    if (!Array.isArray(s.personas)) s.personas = [];
+    if (typeof s.personaSel !== 'number') s.personaSel = -1;
     if (!s.account || typeof s.account !== 'object') s.account = {};
     if (!['char', 'user', 'other'].includes(s.account.mode)) s.account.mode = 'char';
     s.account.avatar = s.account.avatar || '';
@@ -118,7 +126,8 @@ function rawChar() {
     return ch || null;
 }
 function isUserAcct() { try { return S().account.mode === 'user'; } catch (e) { return false; } }
-function realUserName() { return ctx().name1 || '你'; }
+function selPersona() { const s = S(); return (s.personas || [])[s.personaSel] || null; }
+function realUserName() { const p = selPersona(); return (p && p.name) || ctx().name1 || '你'; }
 // 登自己的号时，手机主人是用户，“对方”是角色
 function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
 function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, realUserName()); }
@@ -160,6 +169,7 @@ function realUser() {
     const c = ctx();
     let desc = '';
     try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
+    const sp = selPersona(); if (sp) desc = sp.desc || '';
     return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800) };
 }
 function recentHistory(n) {

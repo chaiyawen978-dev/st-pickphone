@@ -9,5 +9,7 @@ with open(os.path.join(d, 'index.js'), 'w', encoding='utf-8') as f:
         f.write('\n/* ===== ' + os.path.basename(p) + ' ===== */\n')
         f.write(open(p, encoding='utf-8').read())
     f.write('\n})();\n')
-shutil.copy(os.path.join(d, 'src', 'style.css'), os.path.join(d, 'style.css'))
+import sys; sys.path.insert(0, d); from dark import dark_css
+css = open(os.path.join(d, 'src', 'style.css'), encoding='utf-8').read()
+open(os.path.join(d, 'style.css'), 'w', encoding='utf-8').write(css + dark_css(css))
 print('built', len(js), 'js')
