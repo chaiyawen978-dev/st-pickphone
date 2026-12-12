@@ -753,8 +753,6 @@
 /* 不要底部横条（小窗模式在 更多 → 账号管理 里开） */
 #pp-root .pp-homebar { display: none !important; }
 #pp-root .pp-acct-i > .pp-av { flex: 0 0 40px !important; width: 40px !important; height: 40px !important; min-width: 40px; border-radius: 50% !important; }
-/* 手机上：右侧小圆钮一键收成小窗，边玩酒馆边用 */
-#pp-root:not(.pp-framed):not(.pp-mini) .pp-tomini { display: flex; position: fixed; right: 6px; top: 46%; width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .32); color: #fff; z-index: 60; align-items: center; justify-content: center; font-size: 16px; }
 
 /* 骨架屏不再逐条刷新动画（低端手机会卡），整体轻微呼吸 */
 #pp-root .pp-skel i { animation: none !important; background: #efefef !important; }
@@ -762,3 +760,6 @@
 @keyframes pp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 #pp-root .pp-skel .pp-sk-tip { text-align: center; font-size: 12.5px; color: #999; margin-top: 14px; }
 #pp-root .pp-tabpage, #pp-root .pp-page { contain: layout paint; }
+
+/* 不显示顶部时间状态栏 */
+#pp-root .pp-status, #pp-root.pp-framed .pp-status { display: none !important; }

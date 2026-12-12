@@ -126,7 +126,7 @@ function mount() {
 }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
-function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) root.focus({ preventScroll: true }); }
+function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
 function bindDrag(h) {
     if (!h) return;
     h.addEventListener('pointerdown', e => {
@@ -162,7 +162,7 @@ function fit() {
 async function open() {
     mount(); fit();
     root.classList.remove('pp-hidden');
-    root.setAttribute('tabindex', '-1'); if (!S().mini) root.focus({ preventScroll: true });
+    root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
     const ch = curChar();
@@ -174,7 +174,17 @@ async function open() {
     switchTab('chat');
     setTimeout(showChangelog, 200);
 }
-function close() { if (root) root.classList.add('pp-hidden'); closeLayer(); }
+function close() { if (root) root.classList.add('pp-hidden'); closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
+// 全屏时按手机的「返回」：先关弹层 / 返回上一页；已在首页就退出全屏，收成小窗
+let histArmed = false;
+function armBack() { if (histArmed) return; try { history.pushState({ ppPhone: 1 }, ''); histArmed = true; } catch (e) { /* ignore */ } }
+window.addEventListener('popstate', () => {
+    if (!histArmed) return; histArmed = false;
+    if (!root || root.classList.contains('pp-hidden') || S().mini) return;
+    const l = layer(); if (l && l.firstElementChild) { closeLayer(); armBack(); return; }
+    if (stack.length) { pop(); armBack(); return; }
+    setMini(true);
+});
 function splash() {
     return new Promise(res => {
         const sp = el(`<div class="pp-splash"><div class="pp-splash-logo">${LOGO(120)}</div><div class="pp-splash-txt">talkmaker</div></div>`);
