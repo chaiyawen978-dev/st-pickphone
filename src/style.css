@@ -223,7 +223,10 @@
 #pp-root .pp-dlg { width: 300px; background: #fff; border-radius: 20px; padding: 22px 20px 16px; display: flex; flex-direction: column; gap: 12px; transform: scale(.94); opacity: 0; transition: all .18s; }
 #pp-root .pp-ov.pp-in .pp-dlg { transform: none; opacity: 1; }
 #pp-root .pp-dlg-t { font-size: 17px; text-align: center; }
-#pp-root .pp-dlg-x { font-size: 14px; color: #666; line-height: 1.6; }
+#pp-root .pp-dlg-x { font-size: 14px; color: #666; line-height: 1.6; overflow-y: auto; min-height: 0; flex: 0 1 auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+#pp-root .pp-dlg { max-height: calc(100% - 48px); }
+#pp-root .pp-dlg-b { flex: none; }
+#pp-root.pp-mini .pp-mb-grip { cursor: pointer; }
 #pp-root .pp-dlg .pp-in { background: #f5f5f5; border-radius: 12px; padding: 10px 12px; font-size: 15px; width: 100%; color: #222; }
 #pp-root .pp-dlg textarea.pp-in { height: 90px; resize: none; }
 #pp-root .pp-dlg-b { display: flex; gap: 10px; margin-top: 4px; }

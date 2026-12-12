@@ -9,12 +9,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.5';
+const VERSION = '1.1.6';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
+    '修复：「此次更新了什么」等弹窗内容太长时滑不动，现在可以上下滑',
     '人设（面具）按角色分开记：每个角色卡单独选自己的人设，换角色自动换；没选过的角色跟随酒馆当前面具',
     '修复：打开「我的人设」等页面时报错的问题',
-    '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，双击它回到全屏；两指捏合或拖右下角调大小',
+    '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，点它回到全屏；两指捏合或拖右下角调大小',
     '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
     '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
     '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
@@ -749,7 +751,6 @@ function mount() {
         if (m === 'x') close(); else if (m === 'full') setMini(false);
     }));
     bindDrag(root.querySelector('.pp-mb-grip'));
-    root.querySelector('.pp-mb-grip').addEventListener('dblclick', () => setMini(false));
     bindDrag(root.querySelector('.pp-status'));
     bindResize(root.querySelector('.pp-mini-rs'));
     bindPinch(root.querySelector('.pp-phone'));
@@ -769,8 +770,9 @@ function bindDrag(h) {
     h.addEventListener('pointerdown', e => {
         if (!root.classList.contains('pp-mini') || e.target.closest('button')) return;
         e.preventDefault(); const s = S(); const sx = e.clientX, sy = e.clientY, ox = s.miniPos.x, oy = s.miniPos.y;
-        const mv = ev => { s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
-        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); };
+        let moved = false;
+        const mv = ev => { if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) moved = true; s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
+        const up = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); if (!moved && ev.type === 'pointerup' && h.classList.contains('pp-mb-grip')) setMini(false); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
 }

@@ -115,7 +115,6 @@ function mount() {
         if (m === 'x') close(); else if (m === 'full') setMini(false);
     }));
     bindDrag(root.querySelector('.pp-mb-grip'));
-    root.querySelector('.pp-mb-grip').addEventListener('dblclick', () => setMini(false));
     bindDrag(root.querySelector('.pp-status'));
     bindResize(root.querySelector('.pp-mini-rs'));
     bindPinch(root.querySelector('.pp-phone'));
@@ -135,8 +134,9 @@ function bindDrag(h) {
     h.addEventListener('pointerdown', e => {
         if (!root.classList.contains('pp-mini') || e.target.closest('button')) return;
         e.preventDefault(); const s = S(); const sx = e.clientX, sy = e.clientY, ox = s.miniPos.x, oy = s.miniPos.y;
-        const mv = ev => { s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
-        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); };
+        let moved = false;
+        const mv = ev => { if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) moved = true; s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
+        const up = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); if (!moved && ev.type === 'pointerup' && h.classList.contains('pp-mb-grip')) setMini(false); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
 }
