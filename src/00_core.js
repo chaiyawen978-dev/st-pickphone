@@ -4,9 +4,11 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.7';
+const VERSION = '1.1.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
+    '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
     '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
     '预设里的思维链、状态栏、小剧场、总结等条目自动跳过，输出里的思考过程和状态栏也会被删掉，不会出现在手机里',
     '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
@@ -149,8 +151,14 @@ function rawChar() {
 }
 function isUserAcct() { try { return S().account.mode === 'user'; } catch (e) { return false; } }
 function personaKey() { const ch = rawChar(); return ch ? (ch.avatar || ch.name || '_') : '_'; }
-function personaIdx() { const s = S(); const v = (s.personaByChar || {})[personaKey()]; return typeof v === 'number' && v >= 0 && v < (s.personas || []).length ? v : -1; }
-function selPersona() { const s = S(); return (s.personas || [])[personaIdx()] || null; }
+function stPersonas() {
+    try {
+        const pu = ctx().powerUserSettings || {}; const ds = pu.persona_descriptions || {};
+        return Object.entries(pu.personas || {}).map(([key, name]) => ({ key, name: String(name || key), desc: (ds[key] && ds[key].description) || '' }));
+    } catch (e) { return []; }
+}
+function personaSel() { const v = (S().personaByChar || {})[personaKey()]; return typeof v === 'string' ? v : ''; }
+function selPersona() { const k = personaSel(); return k ? (stPersonas().find(p => p.key === k) || null) : null; }
 function realUserName() { const p = selPersona(); return (p && p.name) || ctx().name1 || '你'; }
 // 登自己的号时，手机主人是用户，“对方”是角色
 function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
@@ -184,7 +192,8 @@ function curUser() {
 }
 function realUser() {
     let avatar = '';
-    const f = personaMod && personaMod.user_avatar;
+    const sp0 = selPersona();
+    const f = (sp0 && sp0.key) || (personaMod && personaMod.user_avatar);
     if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
     else {
         const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');

@@ -9,9 +9,11 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.7';
+const VERSION = '1.1.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
+    '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
     '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
     '预设里的思维链、状态栏、小剧场、总结等条目自动跳过，输出里的思考过程和状态栏也会被删掉，不会出现在手机里',
     '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
@@ -154,8 +156,14 @@ function rawChar() {
 }
 function isUserAcct() { try { return S().account.mode === 'user'; } catch (e) { return false; } }
 function personaKey() { const ch = rawChar(); return ch ? (ch.avatar || ch.name || '_') : '_'; }
-function personaIdx() { const s = S(); const v = (s.personaByChar || {})[personaKey()]; return typeof v === 'number' && v >= 0 && v < (s.personas || []).length ? v : -1; }
-function selPersona() { const s = S(); return (s.personas || [])[personaIdx()] || null; }
+function stPersonas() {
+    try {
+        const pu = ctx().powerUserSettings || {}; const ds = pu.persona_descriptions || {};
+        return Object.entries(pu.personas || {}).map(([key, name]) => ({ key, name: String(name || key), desc: (ds[key] && ds[key].description) || '' }));
+    } catch (e) { return []; }
+}
+function personaSel() { const v = (S().personaByChar || {})[personaKey()]; return typeof v === 'string' ? v : ''; }
+function selPersona() { const k = personaSel(); return k ? (stPersonas().find(p => p.key === k) || null) : null; }
 function realUserName() { const p = selPersona(); return (p && p.name) || ctx().name1 || '你'; }
 // 登自己的号时，手机主人是用户，“对方”是角色
 function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
@@ -189,7 +197,8 @@ function curUser() {
 }
 function realUser() {
     let avatar = '';
-    const f = personaMod && personaMod.user_avatar;
+    const sp0 = selPersona();
+    const f = (sp0 && sp0.key) || (personaMod && personaMod.user_avatar);
     if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
     else {
         const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');
@@ -1867,16 +1876,14 @@ function openPersonas() {
         pg.classList.add('pp-white');
         const s = S();
         const draw = () => {
-            pg.innerHTML = `${header('切换人设', { right: '<button type="button" class="pp-hd-txt pp-ps-add">添加</button>' })}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择人设，每个角色单独记住</div><div class="pp-ps-list">${[{ name: ctx().name1 || '酒馆人设', desc: '跟随酒馆当前面具（酒馆里给这个角色锁定的面具也会生效）' }, ...s.personas].map((p, i) => `<div class="pp-ps-i ${personaIdx() === i - 1 ? 'pp-on' : ''}" data-i="${i - 1}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div>${i ? '<button type="button" class="pp-ps-del">删除</button>' : ''}<i></i></div>`).join('')}</div></div>`;
+            const list = stPersonas(); const cur = personaSel();
+            const items = [{ key: '', name: '跟随酒馆当前面具', desc: '酒馆里现在用的是「' + (ctx().name1 || '用户') + '」' }, ...list];
+            pg.innerHTML = `${header('切换人设')}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择酒馆里的用户人设，每个角色单独记住</div><div class="pp-ps-list">${items.map((p, i) => `<div class="pp-ps-i ${(cur === p.key || (!cur && !p.key)) ? 'pp-on' : ''}" data-i="${i}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div><i></i></div>`).join('')}</div>${list.length ? '' : '<div class="pp-ps-tip">酒馆里还没有用户人设，请先在酒馆的「用户设定」里创建</div>'}</div>`;
             bindBack(pg);
-            pg.querySelector('.pp-ps-add').addEventListener('click', async () => {
-                const r = await dialog({ title: '添加人设', fields: [{ k: 'n', ph: '名字' }, { k: 'd', ph: '人设简介（性格、身份、和TA的关系）' }], ok: '添加' });
-                if (!r || !r.n) return; s.personas.push({ name: r.n.trim(), desc: (r.d || '').trim() }); saveSettings(); draw();
-            });
-            pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', e => {
-                const i = +el.dataset.i;
-                if (e.target.closest('.pp-ps-del')) { s.personas.splice(i, 1); for (const k of Object.keys(s.personaByChar)) { const v = s.personaByChar[k]; if (v === i) delete s.personaByChar[k]; else if (v > i) s.personaByChar[k] = v - 1; } saveSettings(); return draw(); }
-                if (i < 0) delete s.personaByChar[personaKey()]; else s.personaByChar[personaKey()] = i; saveSettings(); toast(`已切换为「${i < 0 ? (ctx().name1 || '酒馆人设') : s.personas[i].name}」`); draw();
+            pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', () => {
+                const p = items[+el.dataset.i];
+                if (!p.key) delete s.personaByChar[personaKey()]; else s.personaByChar[personaKey()] = p.key;
+                saveSettings(); toast(`已切换为「${p.key ? p.name : (ctx().name1 || '酒馆人设')}」`); draw();
             }));
         };
         draw();

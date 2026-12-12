@@ -51,6 +51,8 @@
 /* 底部栏 */
 #pp-root .pp-tabbar { flex: none; display: flex; background: #f7f7f7; height: calc(68px + 22px); padding-bottom: 22px; }
 #pp-root .pp-tab { flex: 1; flex-direction: column; gap: 2px; color: #c2c2c2; padding-top: 9px; }
+#pp-root .pp-tab, #pp-root .pp-tab * { text-decoration: none !important; border-bottom: 0 !important; }
+#pp-root.pp-mini .pp-mini-rs { background: transparent !important; box-shadow: none !important; }
 #pp-root .pp-tab svg { width: 26px; height: 26px; }
 #pp-root .pp-tab span { font-size: 11.5px; font-weight: 600; color: #5a5a5a; }
 #pp-root .pp-tab.pp-on { color: #111; }
