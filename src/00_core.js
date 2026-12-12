@@ -1,9 +1,12 @@
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.1';
+const VERSION = '1.0.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '修复聊天页一直卡在「正在翻看聊天记录…」：显示已等待秒数，150 秒没返回就报错并给重试按钮',
-    '同一段聊天重复点开时会等同一次生成，不会再空白或重复生成',
+    '聊天气泡按 TalkMaker 重做：顶角小尖、名字在气泡上方、时间在气泡外侧；+ 面板「头像显示」切换我的消息带不带头像',
+    '新增小窗模式：手机变成可拖动的小窗，后面酒馆照常聊；小窗上可放大、缩小、回全屏、关闭',
+    '不再自己退出：点遮罩、切换聊天都不会关掉手机；底部横条改为返回上一页 / 收成小窗',
+    '自定义 API 可选流式或非流式输出',
+    '设置里可以使用世界书：勾选要用的世界书，还能逐条选择条目',
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,6 +30,14 @@ function S() {
     a.url = a.url || ''; a.key = a.key || ''; a.model = a.model || '';
     if (typeof a.temp !== 'number') a.temp = 0.9;
     if (!Array.isArray(a.models)) a.models = [];
+    if (typeof a.stream !== 'boolean') a.stream = false;
+    if (typeof s.mini !== 'boolean') s.mini = false;
+    if (!s.wi || typeof s.wi !== 'object') s.wi = {};
+    if (typeof s.wi.on !== 'boolean') s.wi.on = false;
+    if (!Array.isArray(s.wi.books)) s.wi.books = [];
+    if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
+    if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
+    if (!s.miniPos || typeof s.miniPos !== 'object') s.miniPos = { x: -1, y: -1 };
     if (!Number.isFinite(s.nContacts)) s.nContacts = 6;
     if (!Number.isFinite(s.nGroups)) s.nGroups = 2;
     if (!Number.isFinite(s.nMsgs)) s.nMsgs = 30;
@@ -69,6 +80,25 @@ const KV = {
 };
 
 /* ---------------- 角色 / 用户 ---------------- */
+let wiMod = null;
+try { import('/scripts/world-info.js').then(m => { wiMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+function wiNames() { try { const n = (wiMod && wiMod.world_names) || ctx().worldNames || []; return Array.isArray(n) ? [...n] : []; } catch (e) { return []; } }
+const wiCache = {};
+async function wiEntries(book, force) {
+    if (wiCache[book] && !force) return wiCache[book];
+    const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
+    if (!f) return [];
+    let d = null; try { d = await f(book); } catch (e) { d = null; }
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), content: e.content, disable: !!e.disable })) : [];
+    wiCache[book] = arr; return arr;
+}
+async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
+function wiText(cn) {
+    const w = S().wi; if (!w.on) return '';
+    const out = [];
+    for (const b of w.books) { const off = w.off[b] || []; (wiCache[b] || []).forEach(e => { if (!off.includes(e.uid) && !e.disable) out.push(sub(e.content, cn)); }); }
+    return clip(out.join('\n'), 5000);
+}
 let personaMod = null;
 try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
 function rawChar() {
@@ -153,9 +183,23 @@ async function llmInner(system, user, maxTokens = 3000) {
         const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
-            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: false, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: !!s.api.stream, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
         });
         if (!r.ok) throw new Error('API 返回 ' + r.status);
+        if (s.api.stream && r.body && r.body.getReader) {
+            const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '', acc = '';
+            for (;;) {
+                const { done, value } = await rd.read(); if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const lines = buf.split('\n'); buf = lines.pop();
+                for (const ln of lines) {
+                    const L = ln.trim(); if (!L.startsWith('data:')) continue;
+                    const d = L.slice(5).trim(); if (!d || d === '[DONE]') continue;
+                    try { const j = JSON.parse(d); const ch0 = j.choices && j.choices[0]; acc += (ch0 && ((ch0.delta && ch0.delta.content) || ch0.text)) || ''; } catch (e) { /* ignore */ }
+                }
+            }
+            const out = cleanAI(acc); if (!out) throw new Error('API 没有返回内容'); return out;
+        }
         const j = await r.json();
         const out = cleanAI(j && j.choices && j.choices[0] && ((j.choices[0].message && j.choices[0].message.content) || j.choices[0].text));
         if (!out) throw new Error('API 没有返回内容');
@@ -213,6 +257,7 @@ function baseSystem() {
         `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
+        (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,

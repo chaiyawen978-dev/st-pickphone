@@ -50,8 +50,8 @@ function bubbleHTML(x, c, opt = {}) {
         default: inner = `<div class="pp-bb">${esc(x.text)}</div>`;
     }
     const showAv = !x.me || opt.myAv;
-    const nm = (!x.me && (c.group || opt.story)) || (x.me && opt.story) ? `<div class="pp-mn">${esc(x.from === '我' ? ownerName() : x.from)}</div>` : (!x.me ? `<div class="pp-mn">${esc(c.name)}</div>` : '');
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+    const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
 }
 function stickerFace(t) {
     const h = hash(t || 'x') % 4;

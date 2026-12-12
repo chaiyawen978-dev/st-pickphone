@@ -95,16 +95,26 @@ function mount() {
       <div class="pp-stack"></div>
       <div class="pp-layer"></div>
     </div>
-    <div class="pp-homebar" title="收起手机"><i></i></div>
+    <div class="pp-homebar" title="返回 / 收成小窗"><i></i></div>
   </div>
-  <button type="button" class="pp-xbtn" title="关闭">${I.close}</button>
+  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="minus" title="缩小">－</button><button type="button" data-m="plus" title="放大">＋</button><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
+  <button type="button" class="pp-xbtn pp-tomini" title="小窗">▣</button>
+  <button type="button" class="pp-xbtn pp-xclose" title="关闭">${I.close}</button>
 </div>`);
     document.body.appendChild(root);
     screen = root.querySelector('.pp-screen');
     stackEl = root.querySelector('.pp-stack');
-    root.querySelector('.pp-homebar').addEventListener('click', close);
-    root.querySelector('.pp-xbtn').addEventListener('click', close);
-    root.querySelector('.pp-backdrop').addEventListener('click', close);
+    // 底部横条：有二级页就返回，否则收成小窗（不再直接关闭）；点遮罩不关闭
+    root.querySelector('.pp-homebar').addEventListener('click', () => { if (stack.length) pop(); else setMini(true); });
+    root.querySelector('.pp-xclose').addEventListener('click', close);
+    root.querySelector('.pp-tomini').addEventListener('click', () => setMini(true));
+    root.querySelectorAll('.pp-minibar button').forEach(b => b.addEventListener('click', () => {
+        const m = b.dataset.m, s = S();
+        if (m === 'x') close(); else if (m === 'full') setMini(false);
+        else { s.miniScale = Math.max(0.35, Math.min(1, +(s.miniScale + (m === 'plus' ? 0.08 : -0.08)).toFixed(2))); saveSettings(); fit(); }
+    }));
+    bindDrag(root.querySelector('.pp-mb-grip'));
+    bindDrag(root.querySelector('.pp-status'));
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -113,23 +123,48 @@ function mount() {
     window.addEventListener('resize', fit);
     return root;
 }
+function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) root.focus({ preventScroll: true }); }
+function bindDrag(h) {
+    if (!h) return;
+    h.addEventListener('pointerdown', e => {
+        if (!root.classList.contains('pp-mini') || e.target.closest('button')) return;
+        e.preventDefault(); const s = S(); const sx = e.clientX, sy = e.clientY, ox = s.miniPos.x, oy = s.miniPos.y;
+        const mv = ev => { s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+}
 function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
+    const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
+    root.classList.toggle('pp-mini', !!s.mini);
+    if (s.mini) {
+        root.classList.add('pp-framed');
+        const sc = Math.min(s.miniScale, (h - 50) / 844, (w - 16) / 390); const pw = 390 * sc, phh = 844 * sc;
+        let x = s.miniPos.x, y = s.miniPos.y;
+        if (x < 0 && y < 0) { x = w - pw - 12; y = 60; }
+        x = Math.max(4 - pw * 0.7, Math.min(w - pw * 0.3, x)); y = Math.max(0, Math.min(h - 40, y));
+        s.miniPos = { x, y };
+        bar.style.cssText = `left:${x}px;top:${y}px;width:${pw}px`;
+        ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; ph.style.transform = `scale(${sc})`;
+        return;
+    }
+    ph.style.left = ''; ph.style.top = '';
     const framed = w > 560;
     root.classList.toggle('pp-framed', framed);
-    const ph = root.querySelector('.pp-phone');
     if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
     else ph.style.transform = '';
 }
 async function open() {
     mount(); fit();
     root.classList.remove('pp-hidden');
-    root.setAttribute('tabindex', '-1'); root.focus({ preventScroll: true });
+    root.setAttribute('tabindex', '-1'); if (!S().mini) root.focus({ preventScroll: true });
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
     const ch = curChar();
     await loadData();
+    try { await wiPreload(); } catch (e) { /* ignore */ }
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();
     showTabs();

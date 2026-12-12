@@ -4,11 +4,14 @@
 
 /* ===== 00_core.js ===== */
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.1';
+const VERSION = '1.0.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '修复聊天页一直卡在「正在翻看聊天记录…」：显示已等待秒数，150 秒没返回就报错并给重试按钮',
-    '同一段聊天重复点开时会等同一次生成，不会再空白或重复生成',
+    '聊天气泡按 TalkMaker 重做：顶角小尖、名字在气泡上方、时间在气泡外侧；+ 面板「头像显示」切换我的消息带不带头像',
+    '新增小窗模式：手机变成可拖动的小窗，后面酒馆照常聊；小窗上可放大、缩小、回全屏、关闭',
+    '不再自己退出：点遮罩、切换聊天都不会关掉手机；底部横条改为返回上一页 / 收成小窗',
+    '自定义 API 可选流式或非流式输出',
+    '设置里可以使用世界书：勾选要用的世界书，还能逐条选择条目',
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,6 +35,14 @@ function S() {
     a.url = a.url || ''; a.key = a.key || ''; a.model = a.model || '';
     if (typeof a.temp !== 'number') a.temp = 0.9;
     if (!Array.isArray(a.models)) a.models = [];
+    if (typeof a.stream !== 'boolean') a.stream = false;
+    if (typeof s.mini !== 'boolean') s.mini = false;
+    if (!s.wi || typeof s.wi !== 'object') s.wi = {};
+    if (typeof s.wi.on !== 'boolean') s.wi.on = false;
+    if (!Array.isArray(s.wi.books)) s.wi.books = [];
+    if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
+    if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
+    if (!s.miniPos || typeof s.miniPos !== 'object') s.miniPos = { x: -1, y: -1 };
     if (!Number.isFinite(s.nContacts)) s.nContacts = 6;
     if (!Number.isFinite(s.nGroups)) s.nGroups = 2;
     if (!Number.isFinite(s.nMsgs)) s.nMsgs = 30;
@@ -74,6 +85,25 @@ const KV = {
 };
 
 /* ---------------- 角色 / 用户 ---------------- */
+let wiMod = null;
+try { import('/scripts/world-info.js').then(m => { wiMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+function wiNames() { try { const n = (wiMod && wiMod.world_names) || ctx().worldNames || []; return Array.isArray(n) ? [...n] : []; } catch (e) { return []; } }
+const wiCache = {};
+async function wiEntries(book, force) {
+    if (wiCache[book] && !force) return wiCache[book];
+    const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
+    if (!f) return [];
+    let d = null; try { d = await f(book); } catch (e) { d = null; }
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), content: e.content, disable: !!e.disable })) : [];
+    wiCache[book] = arr; return arr;
+}
+async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
+function wiText(cn) {
+    const w = S().wi; if (!w.on) return '';
+    const out = [];
+    for (const b of w.books) { const off = w.off[b] || []; (wiCache[b] || []).forEach(e => { if (!off.includes(e.uid) && !e.disable) out.push(sub(e.content, cn)); }); }
+    return clip(out.join('\n'), 5000);
+}
 let personaMod = null;
 try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
 function rawChar() {
@@ -158,9 +188,23 @@ async function llmInner(system, user, maxTokens = 3000) {
         const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
-            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: false, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: !!s.api.stream, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
         });
         if (!r.ok) throw new Error('API 返回 ' + r.status);
+        if (s.api.stream && r.body && r.body.getReader) {
+            const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '', acc = '';
+            for (;;) {
+                const { done, value } = await rd.read(); if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const lines = buf.split('\n'); buf = lines.pop();
+                for (const ln of lines) {
+                    const L = ln.trim(); if (!L.startsWith('data:')) continue;
+                    const d = L.slice(5).trim(); if (!d || d === '[DONE]') continue;
+                    try { const j = JSON.parse(d); const ch0 = j.choices && j.choices[0]; acc += (ch0 && ((ch0.delta && ch0.delta.content) || ch0.text)) || ''; } catch (e) { /* ignore */ }
+                }
+            }
+            const out = cleanAI(acc); if (!out) throw new Error('API 没有返回内容'); return out;
+        }
         const j = await r.json();
         const out = cleanAI(j && j.choices && j.choices[0] && ((j.choices[0].message && j.choices[0].message.content) || j.choices[0].text));
         if (!out) throw new Error('API 没有返回内容');
@@ -218,6 +262,7 @@ function baseSystem() {
         `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
+        (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
@@ -634,16 +679,26 @@ function mount() {
       <div class="pp-stack"></div>
       <div class="pp-layer"></div>
     </div>
-    <div class="pp-homebar" title="收起手机"><i></i></div>
+    <div class="pp-homebar" title="返回 / 收成小窗"><i></i></div>
   </div>
-  <button type="button" class="pp-xbtn" title="关闭">${I.close}</button>
+  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="minus" title="缩小">－</button><button type="button" data-m="plus" title="放大">＋</button><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
+  <button type="button" class="pp-xbtn pp-tomini" title="小窗">▣</button>
+  <button type="button" class="pp-xbtn pp-xclose" title="关闭">${I.close}</button>
 </div>`);
     document.body.appendChild(root);
     screen = root.querySelector('.pp-screen');
     stackEl = root.querySelector('.pp-stack');
-    root.querySelector('.pp-homebar').addEventListener('click', close);
-    root.querySelector('.pp-xbtn').addEventListener('click', close);
-    root.querySelector('.pp-backdrop').addEventListener('click', close);
+    // 底部横条：有二级页就返回，否则收成小窗（不再直接关闭）；点遮罩不关闭
+    root.querySelector('.pp-homebar').addEventListener('click', () => { if (stack.length) pop(); else setMini(true); });
+    root.querySelector('.pp-xclose').addEventListener('click', close);
+    root.querySelector('.pp-tomini').addEventListener('click', () => setMini(true));
+    root.querySelectorAll('.pp-minibar button').forEach(b => b.addEventListener('click', () => {
+        const m = b.dataset.m, s = S();
+        if (m === 'x') close(); else if (m === 'full') setMini(false);
+        else { s.miniScale = Math.max(0.35, Math.min(1, +(s.miniScale + (m === 'plus' ? 0.08 : -0.08)).toFixed(2))); saveSettings(); fit(); }
+    }));
+    bindDrag(root.querySelector('.pp-mb-grip'));
+    bindDrag(root.querySelector('.pp-status'));
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -652,23 +707,48 @@ function mount() {
     window.addEventListener('resize', fit);
     return root;
 }
+function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) root.focus({ preventScroll: true }); }
+function bindDrag(h) {
+    if (!h) return;
+    h.addEventListener('pointerdown', e => {
+        if (!root.classList.contains('pp-mini') || e.target.closest('button')) return;
+        e.preventDefault(); const s = S(); const sx = e.clientX, sy = e.clientY, ox = s.miniPos.x, oy = s.miniPos.y;
+        const mv = ev => { s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+}
 function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
+    const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
+    root.classList.toggle('pp-mini', !!s.mini);
+    if (s.mini) {
+        root.classList.add('pp-framed');
+        const sc = Math.min(s.miniScale, (h - 50) / 844, (w - 16) / 390); const pw = 390 * sc, phh = 844 * sc;
+        let x = s.miniPos.x, y = s.miniPos.y;
+        if (x < 0 && y < 0) { x = w - pw - 12; y = 60; }
+        x = Math.max(4 - pw * 0.7, Math.min(w - pw * 0.3, x)); y = Math.max(0, Math.min(h - 40, y));
+        s.miniPos = { x, y };
+        bar.style.cssText = `left:${x}px;top:${y}px;width:${pw}px`;
+        ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; ph.style.transform = `scale(${sc})`;
+        return;
+    }
+    ph.style.left = ''; ph.style.top = '';
     const framed = w > 560;
     root.classList.toggle('pp-framed', framed);
-    const ph = root.querySelector('.pp-phone');
     if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
     else ph.style.transform = '';
 }
 async function open() {
     mount(); fit();
     root.classList.remove('pp-hidden');
-    root.setAttribute('tabindex', '-1'); root.focus({ preventScroll: true });
+    root.setAttribute('tabindex', '-1'); if (!S().mini) root.focus({ preventScroll: true });
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
     const ch = curChar();
     await loadData();
+    try { await wiPreload(); } catch (e) { /* ignore */ }
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();
     showTabs();
@@ -857,8 +937,8 @@ function bubbleHTML(x, c, opt = {}) {
         default: inner = `<div class="pp-bb">${esc(x.text)}</div>`;
     }
     const showAv = !x.me || opt.myAv;
-    const nm = (!x.me && (c.group || opt.story)) || (x.me && opt.story) ? `<div class="pp-mn">${esc(x.from === '我' ? ownerName() : x.from)}</div>` : (!x.me ? `<div class="pp-mn">${esc(c.name)}</div>` : '');
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+    const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
 }
 function stickerFace(t) {
     const h = hash(t || 'x') % 4;
@@ -1521,13 +1601,15 @@ function openSettings() {
         pg.innerHTML = `${header('设置')}<div class="pp-scroll pp-set">
 <div class="pp-set-h">生成用的 API</div>
 <div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div>
-<div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label></div></div>
+<div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
+<div class="pp-set-h">世界书</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-list ${s.wi.on ? '' : 'pp-hide'}"></div></div>
 <div class="pp-set-h">条数</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -1545,9 +1627,45 @@ function openSettings() {
             const k = sg.dataset.k; s[k] = k === 'strict' ? b.dataset.v : +b.dataset.v; saveSettings();
             sg.querySelectorAll('button').forEach(x => x.classList.toggle('pp-on', x === b));
         })));
+        pg.querySelectorAll('.pp-stream-seg button').forEach(b => b.addEventListener('click', () => { ap.stream = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-stream-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
+        const wl = pg.querySelector('.pp-wi-list');
+        const drawWI = () => {
+            const names = wiNames();
+            if (!names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有找到世界书（请先在酒馆里创建或导入）</p>'; return; }
+            wl.innerHTML = names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${off ? '已关 ' + off + ' 条' : '全部条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('');
+            wl.querySelectorAll('.pp-wi-row').forEach(r => {
+                const b = r.dataset.b;
+                r.querySelector('input').addEventListener('change', async e => { if (e.target.checked) { if (!s.wi.books.includes(b)) s.wi.books.push(b); await wiEntries(b); } else s.wi.books = s.wi.books.filter(x => x !== b); saveSettings(); drawWI(); });
+                const eb = r.querySelector('.pp-wi-ent'); if (eb) eb.addEventListener('click', () => openWIEntries(b, drawWI));
+            });
+        };
+        drawWI();
+        pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); wl.classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
+        pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
+    });
+}
+
+/* 世界书条目选择 */
+function openWIEntries(book, onDone) {
+    push(async (pg, entry) => {
+        pg.classList.add('pp-gray');
+        entry.onPop = onDone;
+        const s = S();
+        pg.innerHTML = `${header(book)}<div class="pp-scroll pp-set"><div class="pp-set-card"><p class="pp-wi-empty">读取中…</p></div></div>`;
+        bindBack(pg);
+        const list = await wiEntries(book, true);
+        const card = pg.querySelector('.pp-set-card');
+        const draw = () => {
+            const off = s.wi.off[book] || [];
+            if (!list.length) { card.innerHTML = '<p class="pp-wi-empty">这本世界书没有条目</p>'; return; }
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + list.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 60))}</small></span></label>`).join('');
+            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = new Set(s.wi.off[book] || []); if (i.checked) o.delete(i.dataset.u); else o.add(i.dataset.u); s.wi.off[book] = [...o]; saveSettings(); draw(); }));
+            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
+        };
+        draw();
     });
 }
 
@@ -1567,9 +1685,12 @@ function addSettingsPanel() {
     box.querySelector('.pp-st-open').addEventListener('click', open);
     host.appendChild(box);
 }
+// 切换聊天时不再关闭手机；只有换了角色才换手机
 function onCharChanged() {
+    const ch = curChar(); const key = 'phone:' + (ch ? ch.key : '_none');
+    if (key === DKEY) return;
     D = null; DKEY = '';
-    if (root && !root.classList.contains('pp-hidden')) close();
+    if (root && !root.classList.contains('pp-hidden')) open();
 }
 function init() {
     S();

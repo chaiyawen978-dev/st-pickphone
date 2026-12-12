@@ -5,11 +5,12 @@
 <div id="extensionsMenu"></div><div id="extensions_settings"></div>
 <script>
 const AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#2d3550"/><circle cx="50" cy="40" r="20" fill="#e9c9b0"/><rect x="22" y="64" width="56" height="40" rx="20" fill="#111"/></svg>');
-window.SillyTavern={getContext:()=>({
+const __ES={};window.SillyTavern={getContext:()=>({
   characterId:0, name1:'林夏',
   characters:[{name:'沈砚',avatar:'shenyan.png',description:'沈砚，28岁，刑警队长，话少嘴硬，对{{user}}格外上心。',personality:'冷淡、可靠',scenario:'',data:{character_book:{entries:[{content:'城南分局刑侦支队',enabled:true}]}}}],
   chat:[{is_user:true,name:'林夏',mes:'你今天又加班？'},{is_user:false,name:'沈砚',mes:'*揉了揉眉心* 嗯，案子还没结。'}],
-  extensionSettings:{}, saveSettingsDebounced(){}, powerUserSettings:{persona_description:'林夏，法医。'},
+  worldNames:['城南分局','日常'], loadWorldInfo:async n=>({entries:{0:{uid:0,comment:'刑侦支队',key:['支队'],content:'城南分局刑侦支队共12人'},1:{uid:1,comment:'',key:['老周'],content:'老周是副队长，爱喝茶'}}}),
+  extensionSettings:__ES, saveSettingsDebounced(){}, powerUserSettings:{persona_description:'林夏，法医。'},
 })};
 // 头像：把 /thumbnail 指向内联图片
 const _src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');

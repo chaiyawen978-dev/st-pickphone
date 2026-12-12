@@ -13,9 +13,12 @@ function addSettingsPanel() {
     box.querySelector('.pp-st-open').addEventListener('click', open);
     host.appendChild(box);
 }
+// 切换聊天时不再关闭手机；只有换了角色才换手机
 function onCharChanged() {
+    const ch = curChar(); const key = 'phone:' + (ch ? ch.key : '_none');
+    if (key === DKEY) return;
     D = null; DKEY = '';
-    if (root && !root.classList.contains('pp-hidden')) close();
+    if (root && !root.classList.contains('pp-hidden')) open();
 }
 function init() {
     S();
