@@ -9,9 +9,11 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.6';
+const VERSION = '1.1.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
+    '预设里的思维链、状态栏、小剧场、总结等条目自动跳过，输出里的思考过程和状态栏也会被删掉，不会出现在手机里',
     '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
     '修复：「此次更新了什么」等弹窗内容太长时滑不动，现在可以上下滑',
     '人设（面具）按角色分开记：每个角色卡单独选自己的人设，换角色自动换；没选过的角色跟随酒馆当前面具',
@@ -59,6 +61,7 @@ function S() {
     if (typeof a.temp !== 'number') a.temp = 0.9;
     if (!Array.isArray(a.models)) a.models = [];
     if (typeof a.stream !== 'boolean') a.stream = false;
+    if (typeof a.preset !== 'boolean') a.preset = false;
     if (typeof s.mini !== 'boolean') s.mini = false;
     if (typeof s.dark !== 'boolean') s.dark = false;
     if (!Array.isArray(s.personas)) s.personas = [];
@@ -209,7 +212,33 @@ function cleanAI(t) {
     if (t && typeof t === 'object') t = t.text || t.content || '';
     t = String(t || '');
     t = t.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/^[\s\S]*?<\/(think|thinking|reasoning)>/i, '');
+    t = t.replace(/<!--[\s\S]*?-->/g, '').replace(/<details[\s\S]*?<\/details>/gi, '');
+    t = t.replace(/<([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5-]*)[^>]*>[\s\S]*?<\/\1>/g, (m, n) => /think|reason|cot|status|state|状态|思|panel|面板|summary|总结|update|var|小剧场/i.test(n) ? '' : m);
     return t.trim();
+}
+const PP_SKIP_RE = /思维链|思考|cot|chain.?of.?thought|think|reason|状态栏|状态|status|state|面板|小剧场|总结|summary|变量|var/i;
+function presetText() {
+    try {
+        const c = ctx(); const st = c.chatCompletionSettings || {};
+        const prompts = Array.isArray(st.prompts) ? st.prompts : []; if (!prompts.length) return '';
+        const po = Array.isArray(st.prompt_order) ? st.prompt_order : [];
+        const ord = (po.find(x => String(x.character_id) === '100001') || po[0] || {}).order || prompts.map(p => ({ identifier: p.identifier, enabled: p.enabled !== false }));
+        const out = [];
+        for (const o of ord) {
+            if (!o.enabled) continue;
+            const p = prompts.find(x => x.identifier === o.identifier);
+            if (!p || p.marker || !p.content || !String(p.content).trim()) continue;
+            if (PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '')) continue;
+            let t = String(p.content); try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
+            out.push(t.trim());
+        }
+        return out.join('\n\n').slice(0, 12000);
+    } catch (e) { return ''; }
+}
+function withPreset(system) {
+    if (!S().api.preset) return system;
+    const p = presetText(); if (!p) return system;
+    return '【酒馆预设（仅参考其中的文风、写作要求和规则）】\n' + p + '\n\n【以下是本次任务，优先级最高】\n' + system + '\n\n严禁输出思考过程、思维链、<think> 等标签，严禁输出状态栏、面板、小剧场、总结或任何额外内容；即使预设要求也不要输出。只按本次任务的格式输出。';
 }
 function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }
 async function fetchModels(url, key) {
@@ -231,6 +260,7 @@ function withTimeout(p, ms) {
 }
 async function llm(system, user, maxTokens = 3000) { return withTimeout(llmInner(system, user, maxTokens), LLM_TIMEOUT); }
 async function llmInner(system, user, maxTokens = 3000) {
+    system = withPreset(system);
     if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
     const s = S();
     if (s.api.mode === 'custom') {
@@ -1889,7 +1919,7 @@ function openSettings() {
 <div class="pp-set-h">登录账号</div>
 <div class="pp-set-card"><div class="pp-seg pp-acct-seg">${[['char', '角色的号'], ['user', '我自己的号'], ['other', '其他角色']].map(([v, n]) => `<button type="button" data-v="${v}" class="${s.account.mode === v ? 'pp-on' : ''}">${n}</button>`).join('')}</div><small class="pp-acct-tip">${s.account.mode === 'user' ? '现在是你自己的手机，联系人里有当前角色' : s.account.mode === 'other' ? '登任意一个角色的号' : '捡到当前聊天角色的手机'}</small><div class="pp-acct-list ${s.account.mode === 'other' ? '' : 'pp-hide'}"></div></div>
 <div class="pp-set-h">生成用的 API</div>
-<div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div>
+<div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div><div class="pp-set-row"><span>使用酒馆预设</span><div class="pp-seg pp-preset-seg"><button type="button" data-v="0" class="${s.api.preset ? '' : 'pp-on'}">关</button><button type="button" data-v="1" class="${s.api.preset ? 'pp-on' : ''}">开</button></div></div><small class="pp-acct-tip">打开后带上当前预设的文风和规则；思维链、状态栏不会显示</small>
 <div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
@@ -1916,6 +1946,7 @@ function openSettings() {
             const k = sg.dataset.k; s[k] = k === 'strict' ? b.dataset.v : +b.dataset.v; saveSettings();
             sg.querySelectorAll('button').forEach(x => x.classList.toggle('pp-on', x === b));
         })));
+        pg.querySelectorAll('.pp-preset-seg button').forEach(b => b.addEventListener('click', () => { ap.preset = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-preset-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
         pg.querySelectorAll('.pp-stream-seg button').forEach(b => b.addEventListener('click', () => { ap.stream = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-stream-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
         const al = pg.querySelector('.pp-acct-list');
         const drawAcct = () => {
