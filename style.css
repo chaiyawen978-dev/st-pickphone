@@ -652,7 +652,7 @@
 #pp-root .pp-stk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; padding: 6px 12px 16px; }
 #pp-root .pp-stk-i { aspect-ratio: 1; width: 100%; border-radius: 10px; background-color: #fff; background-repeat: no-repeat; }
 #pp-root .pp-stk-i:active { background-color: #f2f2f2; }
-#pp-root .pp-mstk2 { width: 120px; height: 120px; border-radius: 0; background-color: transparent; mix-blend-mode: multiply; background-repeat: no-repeat; }
+#pp-root .pp-mstk2 { width: 120px; height: 120px; border-radius: 0; background-color: transparent; mix-blend-mode: normal; background-repeat: no-repeat; }
 #pp-root .pp-gf-hd { position: sticky; top: 0; z-index: 1; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
 #pp-root .pp-gf-hd > b { font-size: 16px; font-weight: 700; }
 #pp-root .pp-gf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; padding: 4px 8px 20px; }
