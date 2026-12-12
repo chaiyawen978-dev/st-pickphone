@@ -1,0 +1,4 @@
+ref/
+tests/shots/
+tests/m*.png
+node_modules/

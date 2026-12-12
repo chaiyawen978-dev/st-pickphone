@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../style.css">
+<style>body{margin:0;font-family:serif;background:#333;color:#eee} button{background:red;color:yellow;font-size:30px;border:3px solid lime} *{letter-spacing:3px}</style>
+</head><body>
+<div id="extensionsMenu"></div><div id="extensions_settings"></div>
+<script>
+const AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#2d3550"/><circle cx="50" cy="40" r="20" fill="#e9c9b0"/><rect x="22" y="64" width="56" height="40" rx="20" fill="#111"/></svg>');
+window.SillyTavern={getContext:()=>({
+  characterId:0, name1:'林夏',
+  characters:[{name:'沈砚',avatar:'shenyan.png',description:'沈砚，28岁，刑警队长，话少嘴硬，对{{user}}格外上心。',personality:'冷淡、可靠',scenario:'',data:{character_book:{entries:[{content:'城南分局刑侦支队',enabled:true}]}}}],
+  chat:[{is_user:true,name:'林夏',mes:'你今天又加班？'},{is_user:false,name:'沈砚',mes:'*揉了揉眉心* 嗯，案子还没结。'}],
+  extensionSettings:{}, saveSettingsDebounced(){}, powerUserSettings:{persona_description:'林夏，法医。'},
+})};
+// 头像：把 /thumbnail 指向内联图片
+const _src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+Object.defineProperty(HTMLImageElement.prototype,'src',{set(v){ if(String(v).startsWith('/thumbnail')) v=AV; _src.set.call(this,v);}, get(){return _src.get.call(this);}});
+window.__calls=[];
+window.__ppMock=async(sys,u)=>{ __calls.push(u.slice(0,60)); await new Promise(r=>setTimeout(r,120));
+ if(/联系人和群聊/.test(u)) return JSON.stringify({contacts:[{name:'小夏',isUser:true,gender:'女',relation:'女朋友（暧昧中）',intro:'法医，嘴上不饶人',last:'早点睡',time:'23:41'},{name:'老周',gender:'男',relation:'副队长',intro:'队里的老油条',last:'沈队，报告我放你桌上了',time:'21:03'},{name:'妈',gender:'女',relation:'母亲',intro:'催婚专业户',last:'[语音]',time:'昨天'},{name:'陈法医',gender:'男',relation:'同事',intro:'林夏的师兄',last:'收到',time:'09-01'}],groups:[{name:'城南刑侦一组',members:['老周','小李','王姐','陈法医'],last:'小李：外卖到了！',time:'22:10'}]});
+ if(/线上聊天记录/.test(u)) return `#时间 昨天 21:03\n我：到家了吗\n小夏：（她打开手机看了一眼）刚到\n小夏：你呢 *打了个哈欠*\n此时沈砚拿着手机沉默了很久\n我：还在队里\n旁白：夜深了\n[图片]解剖台旁边的一杯冷掉的咖啡\n小夏：[图片]解剖台旁边的一杯冷掉的咖啡\n小夏：[语音]6|你别又熬到三点啊\n我：[表情包]一只点头的猫\n#时间 23:41\n我：[转账]520|夜宵\n小夏：？？？\n小夏：[撤回]\n小夏：你钱多是吧\n老周：沈队，在吗\n我：[红包]辛苦了\n我：早点睡`;
+ if(/接下来的回复/.test(u)) return '小夏：你今天怎么怪怪的\n小夏：（皱眉）说话';
+ if(/朋友圈/.test(u)) return JSON.stringify([{author:'沈砚',text:'结案。',image:'凌晨四点的警局走廊',time:'12-12 04:10',likes:['老周','小夏'],comments:[{from:'老周',to:'',text:'沈队牛'},{from:'小夏',to:'',text:'睡觉'},{from:'沈砚',to:'小夏',text:'嗯'}]},{author:'妈',text:'今天包了饺子，有人回来吃吗',image:'',time:'12-11 18:20',likes:[],comments:[]}]);
+ if(/捡手机文学”短篇/.test(u)) return '标题：他的备忘录里只有我\n作者：今天也在嗑\n主角：沈砚、小夏\n=== 第1页\n小夏：你备忘录里那条是什么\n沈砚：什么\n小夏：“她不吃香菜”\n=== 第2页\n沈砚：随手记的\n小夏：哦～随手';
+ if(/论坛帖子/.test(u)) return JSON.stringify({title:'男朋友是刑警是什么体验',author:'沈砚',content:'如题，不是我，是朋友。',replies:[{nick:'吃瓜群众',text:'朋友=你自己'},{nick:'匿名',text:'刑警真的很忙'}]});
+ if(/空间”App/.test(u)) return '#嘴硬 #靠谱 #不会说话\n她很吵。\n但没她不行。';
+ if(/角色扩列/.test(u)) return JSON.stringify([{name:'顾北',gender:'男',tags:['毒舌','律师'],intro:'沈砚的大学室友'}]);
+ if(/陪伴模式/.test(u)) return '老周：沈队加油\n老周：（拍肩）冲';
+ if(/JSON 数组/.test(u)) return JSON.stringify([{title:'如何哄生气的女朋友',item:'便利店 关东煮',amount:'-18.50',place:'城南分局',note:'停留3小时',content:'她不吃香菜',from:'10086',subject:'话费提醒',mood:'烦',score:72,text:'案子卡住了',time:'12-12 02:13'},{title:'法医 下班时间',item:'转账给 小夏',amount:'-520.00',place:'市第一医院',time:'12-11 23:41',mood:'还行',score:40}]);
+ return '好';
+};
+</script>
+<script src="../index.js"></script>
+</body></html>

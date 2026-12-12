@@ -1,0 +1,245 @@
+/* ---------------- 每个角色一部手机的数据 ---------------- */
+let D = null;          // 当前手机的数据
+let DKEY = '';
+function blankData(ch) {
+    return {
+        v: 1, owner: ch ? ch.name : 'TA',
+        contacts: null, groups: null,   // null = 还没生成
+        world: {},                      // personId -> { card -> items }
+        moments: null, forum: [], space: {}, posts: [], extra: [],
+        profile: { nick: '', gender: '无', intro: '', avatar: '' },
+        coins: 6, checkin: { days: 0, last: '' }, chatBg: '', fontBig: false, showMyAvatar: false,
+        createdAt: Date.now(),
+    };
+}
+async function loadData() {
+    const ch = curChar();
+    const key = 'phone:' + (ch ? ch.key : '_none');
+    if (D && DKEY === key) return D;
+    let d = await KV.get(key);
+    if (!d || typeof d !== 'object') d = blankData(ch);
+    const b = blankData(ch);
+    for (const k in b) if (d[k] === undefined) d[k] = b[k];
+    D = d; DKEY = key;
+    return D;
+}
+let saveT = 0;
+function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveT = setTimeout(() => { if (d && k) KV.set(k, JSON.parse(JSON.stringify(d))); }, 250); }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
+function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }
+function ownerId() { return String(10000000 + (hash((curChar() || {}).key || 'x') % 89999999)); }
+function personById(id) {
+    if (id === 'owner') { const ch = curChar() || {}; return { id: 'owner', name: ch.name || 'TA', avatar: ownerAvatar(), relation: '手机的主人', intro: clip(ch.desc, 60), gender: '', owner: true }; }
+    return (D.contacts || []).find(c => c.id === id) || (D.extra || []).find(c => c.id === id) || null;
+}
+function allPeople() { return [personById('owner'), ...(D.contacts || []), ...(D.extra || [])]; }
+function personByName(n) { n = String(n || '').trim(); return allPeople().find(p => p.name === n) || null; }
+
+/* ---------------- 生成器 ---------------- */
+const busy = new Set();
+async function once(key, fn) {
+    if (busy.has(key)) return null;
+    busy.add(key);
+    try { return await fn(); } finally { busy.delete(key); }
+}
+function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
+
+async function genContacts() {
+    const s = S(); const ch = curChar() || { name: 'TA' }; const u = curUser();
+    const j = await llmJSON(baseSystem(), `请列出「${ch.name}」手机聊天 App 里的联系人和群聊。
+要求：
+- 联系人 ${s.nContacts} 个，必须包含「${u.name}」本人（isUser 设为 true，name 用「${ch.name}」给TA存的备注名，要符合两人关系）；其余是人设和剧情里出现过的人，不够再补充符合人设的人（家人、朋友、同事、对头、外卖小哥等）。
+- 群聊 ${s.nGroups} 个，每个群 3-8 个成员（不含「${ch.name}」本人），成员名可以和联系人重名。
+- 按最近聊天时间从新到旧排序。
+JSON 格式：
+{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm"}],
+"groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
+    const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
+        id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
+        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+    }));
+    if (!cs.some(c => c.isUser)) cs.unshift({ id: uid(), name: u.name, isUser: true, gender: '', relation: '', intro: '', last: '', time: '', log: null });
+    const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
+        id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
+        last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+    }));
+    D.contacts = cs; D.groups = gs; saveData();
+    return D;
+}
+async function genOneGroup() {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `「${ch.name}」手机里还有一个群聊。已有联系人：${names}。请再给出 1 个新的群聊（不要和已有群重名），3-8 个成员（不含「${ch.name}」）。
+JSON：{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
+    const g = Array.isArray(j) ? j[0] : j;
+    if (!g || !g.name) throw new Error('没有生成出群聊');
+    const it = { id: uid(), group: true, name: clip(stripNarr(g.name), 16), members: (g.members || []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12), last: stripNarr(g.last || ''), time: normTime(g.time), log: null };
+    D.groups = [it, ...(D.groups || [])]; saveData();
+    return it;
+}
+function chatTarget(c) {
+    const ch = curChar() || { name: 'TA' };
+    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${c.members.join('、')}。说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
+    const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
+    return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
+}
+async function genChat(c, more) {
+    const s = S(); const ch = curChar() || { name: 'TA' };
+    const prev = more && c.log && c.log.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(c.log.slice(-24), ch.name, c.name)}\n` : '';
+    const t = await llm(baseSystem(), `写出${chatTarget(c)}
+这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
+${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
+可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
+${LOG_FORMAT}`, 3500);
+    const log = parseLog(t, [ch.name]);
+    if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
+    c.log = more && c.log ? [...c.log, ...log] : log;
+    const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
+    if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
+    saveData();
+    return c;
+}
+async function genReply(c, text) {
+    const ch = curChar() || { name: 'TA' };
+    const t = await llm(baseSystem(), `${chatTarget(c)}
+下面是最近的聊天记录。最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。
+${logToText(c.log.slice(-30), ch.name, c.name)}
+请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
+${LOG_FORMAT}`, 1200);
+    const log = parseLog(t, [ch.name]).filter(x => x.t === 'msg' && !x.me);
+    if (!log.length) throw new Error('对方没有回复');
+    c.log.push(...log);
+    const lastMsg = log[log.length - 1];
+    c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
+    c.time = nowHM();
+    saveData();
+    return log;
+}
+function previewOf(x) {
+    if (!x) return '';
+    return { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
+}
+function nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+/* TA的世界 */
+const WORLD_CARDS = [
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"搜索或浏览的内容","time":"时间"}]，8-12 条，像真实的搜索框和网页记录' },
+    { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
+    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
+    { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
+    { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
+    { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
+];
+function personBrief(p) {
+    const ch = curChar() || { name: 'TA' };
+    if (!p || p.owner) return `「${ch.name}」本人`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}）`;
+}
+async function genWorld(p, card) {
+    const def = WORLD_CARDS.find(x => x.k === card);
+    const j = await llmJSON(baseSystem(), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、处境和与别人的关系，最好藏一些耐人寻味的细节。
+JSON 数组：${def.fmt}`, 2000);
+    const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
+    if (!arr.length) throw new Error('没有生成出内容');
+    if (!D.world[p.id]) D.world[p.id] = {};
+    D.world[p.id][card] = arr; saveData();
+    return arr;
+}
+
+/* 朋友圈 */
+async function genMoments() {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `生成「${ch.name}」手机里朋友圈能看到的 6 条动态：其中 2-3 条是「${ch.name}」自己发的，其余是联系人（${names}）发的。每条带点赞的人和评论（评论是线上文字，可以互相回复）。
+JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
+    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => ({ id: uid(), author: stripNarr(x.author), text: stripNarr(x.text), image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text) }));
+    if (!arr.length) throw new Error('没有生成出朋友圈');
+    D.moments = arr; saveData();
+    return arr;
+}
+async function genMomentReplies(post) {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：
+“${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
+请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
+JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
+    post.likes = (j.likes || []).map(stripNarr).filter(Boolean);
+    post.comments = (j.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text);
+    saveData();
+}
+
+/* 论坛体 */
+async function genForum(opt) {
+    const ch = curChar() || { name: 'TA' };
+    const who = opt && opt.author ? opt.author : ch.name;
+    const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
+    const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
+${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
+JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","text":"回复"}]}`, 2200);
+    const p = { id: uid(), title: stripNarr(j.title || (opt && opt.title) || '无题'), author: stripNarr(j.author || who), content: stripNarr(j.content || (opt && opt.content) || ''), replies: (j.replies || []).map(r => ({ nick: stripNarr(r.nick || '匿名'), text: stripNarr(r.text || '') })).filter(r => r.text), time: nowHM() };
+    D.forum = [p, ...(D.forum || [])]; saveData();
+    return p;
+}
+
+/* 空间 */
+const SPACE_ROWS = [
+    { k: 'letter', name: 'TA写的信', sub: 'TA会给你写什么样的信', ask: `「${'{C}'}」写给{U}的一封信（300-500字，信件正文，第一人称，有称呼和落款）` },
+    { k: 'impress', name: '好友印象', sub: 'TA对你的印象是什么样的', ask: '「{C}」对{U}的好友印象：先写 4-6 个印象标签（用 # 开头，一行），再写一段 150 字左右的评价，第一人称' },
+    { k: 'diary', name: 'TA的日记', sub: 'TA会在日记里写什么', ask: '「{C}」最近的 3 篇日记，每篇以“日期 天气”开头一行，正文 120-220 字，第一人称，写真实的想法（日记本身是文字，允许写心情）' },
+    { k: 'whisper', name: '想对你说的悄悄话', sub: 'TA想对你说的悄悄话', ask: '「{C}」想对{U}说、但当面说不出口的 5 句悄悄话，每句一行' },
+    { k: 'praise', name: 'TA的夸夸', sub: 'TA会如何夸奖你？', ask: '「{C}」夸{U}的 5 句话，符合性格（嘴硬的就别扭地夸），每句一行' },
+    { k: 'mood', name: '情绪状态', sub: 'TA此刻有着什么样的情绪', ask: '「{C}」此刻的情绪状态：第一行写“情绪：xx”和“指数：0-100”，然后写一段 100-180 字的第一人称心情签名' },
+    { k: 'memory', name: '回忆', sub: 'TA会如何回忆你们', ask: '「{C}」回忆和{U}之间的 4 个片段，每段以“· 时间/地点”开头一行，接 60-120 字第一人称回忆' },
+];
+async function genSpace(k) {
+    const row = SPACE_ROWS.find(x => x.k === k);
+    const ch = curChar() || { name: 'TA' };
+    const ask = row.ask.replace(/\{C\}/g, ch.name).replace(/\{U\}/g, userName());
+    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。`, 1800);
+    const text = t.split(/\r?\n/).map(l => stripNarr(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) throw new Error('没有生成出内容');
+    D.space[k] = { text, at: Date.now() }; saveData();
+    return text;
+}
+
+/* 香香饭（捡手机文学） */
+async function genPost(seed) {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const t = await llm(baseSystem(), `写一篇“捡手机文学”短篇：故事完全由「${ch.name}」手机里的聊天记录构成，没有任何叙述。主角是「${ch.name}」和联系人中的 1-2 人（可选：${names}）。${seed ? '素材：' + seed : '要有起承转合和反转，让读者看完聊天记录自己拼出故事。'}
+共 4-6 页，每页 10-18 条消息，页与页之间时间推进。
+格式：第一行写“标题：xxx”，第二行写“作者：一个网友昵称”，第三行写“主角：名字1、名字2”，然后每页以一行“=== 第N页”开始，页内按下面的聊天格式写；「${ch.name}」的消息说话人写“${ch.name}”。
+${LOG_FORMAT}`, 4000);
+    const title = (t.match(/标题[:：]\s*(.+)/) || [])[1] || '';
+    const author = (t.match(/作者[:：]\s*(.+)/) || [])[1] || '';
+    const cast = ((t.match(/主角[:：]\s*(.+)/) || [])[1] || '').split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
+    const body = t.replace(/^.*(标题|作者|主角)[:：].*$/gm, '');
+    const pages = body.split(/^[ \t]*={2,}[^\n]*$/m).map(p => parseLog(p, [])).filter(p => p.some(x => x.t === 'msg'));
+    if (!pages.length) throw new Error('没有生成出故事，请重试');
+    const speakers = []; pages.flat().forEach(x => { if (x.t === 'msg' && !speakers.includes(x.from)) speakers.push(x.from); });
+    const right = speakers.includes(ch.name) ? ch.name : speakers[0];
+    pages.forEach(pg => pg.forEach(x => { if (x.t === 'msg') x.me = x.from === right; }));
+    const p = { id: uid(), title: stripNarr(title) || '无题', author: stripNarr(author) || '匿名太太', cast: cast.length ? cast : speakers.slice(0, 3), right, pages, likes: 20 + hash(title) % 900, fav: false, liked: false, time: Date.now() };
+    D.posts = [p, ...(D.posts || [])]; saveData();
+    return p;
+}
+
+/* 扩列 */
+async function genMatches() {
+    const ch = curChar() || { name: 'TA' };
+    const j = await llmJSON(baseSystem(), `「${ch.name}」在聊天 App 的“角色扩列”里寻找同频角色。请给出 3 个和${ch.name}气场相投或者有戏剧性火花的新角色（不在现有联系人里）。
+JSON 数组：[{"name":"昵称","gender":"男或女","tags":["标签1","标签2","标签3"],"intro":"一句话介绍，30字内"}]`, 1200);
+    return (Array.isArray(j) ? j : []).filter(x => x && x.name).slice(0, 3).map(x => ({ id: uid(), name: clip(stripNarr(x.name), 12), gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '', tags: (x.tags || []).map(stripNarr).slice(0, 4), intro: stripNarr(x.intro || ''), relation: '扩列好友', log: null }));
+}
+
+/* 陪伴模式 */
+async function genCompany(p, act) {
+    const ch = curChar() || { name: 'TA' };
+    const who = p.owner ? ch.name : p.name;
+    const t = await llm(baseSystem(), `陪伴模式：「${who}」在线上陪「${ch.name}」${p.owner ? '（这里是陪手机的使用者）' : ''}一起${act}。请写出「${who}」发来的 3-5 条鼓励消息，符合TA的性格。
+${LOG_FORMAT}
+说话人写“${who}”。`, 800);
+    return parseLog(t, []).filter(x => x.t === 'msg').map(x => ({ ...x, from: who, me: false }));
+}

@@ -1,0 +1,280 @@
+/* ---------------- 基础 ---------------- */
+const VERSION = '1.0.0';
+const MODULE = 'st_pickphone';
+const CHANGELOG = [
+    '新插件「捡手机」：捡到当前角色的手机，翻看 TA 的聊天记录',
+    '聊天 / 人物 / 发现 / 我的 四个页面与开屏，按 TalkMaker 的样子还原',
+    '联系人与线上聊天记录按角色卡 + 酒馆聊天记录生成，新增群聊',
+    '只生成线上消息：自动过滤动作、心理、旁白和括号描写',
+    'TA的世界、朋友圈、论坛体、空间、香香饭（捡手机文学）按需生成，每项都能重新生成',
+];
+const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const el = html => { const t = document.createElement('template'); t.innerHTML = String(html).trim(); return t.content.firstElementChild; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function hash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const PALETTE = ['#6aa9b8', '#e8a37c', '#8fb27a', '#b39ddb', '#f0b65e', '#7fa7d9', '#e58f9e', '#7cbfa8', '#c9a27e', '#9aa7c4'];
+const colorOf = name => PALETTE[hash(name) % PALETTE.length];
+const initialOf = name => { const t = String(name || '?').trim(); return t ? Array.from(t)[0].toUpperCase() : '?'; };
+
+/* ---------------- 设置 ---------------- */
+function S() {
+    const c = ctx();
+    const all = c.extensionSettings || (window.__ppSettings = window.__ppSettings || {});
+    if (!all[MODULE] || typeof all[MODULE] !== 'object') all[MODULE] = {};
+    const s = all[MODULE];
+    if (!s.api || typeof s.api !== 'object') s.api = {};
+    const a = s.api;
+    if (a.mode !== 'custom') a.mode = 'st';
+    a.url = a.url || ''; a.key = a.key || ''; a.model = a.model || '';
+    if (typeof a.temp !== 'number') a.temp = 0.9;
+    if (!Array.isArray(a.models)) a.models = [];
+    if (!Number.isFinite(s.nContacts)) s.nContacts = 6;
+    if (!Number.isFinite(s.nGroups)) s.nGroups = 2;
+    if (!Number.isFinite(s.nMsgs)) s.nMsgs = 30;
+    if (!Number.isFinite(s.nHistory)) s.nHistory = 20;
+    if (s.strict !== 'normal' && s.strict !== 'loose') s.strict = 'strict';
+    if (typeof s.splash !== 'boolean') s.splash = true;
+    return s;
+}
+const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
+
+/* ---------------- 存储（IndexedDB，失败退回 localStorage） ---------------- */
+const KV = {
+    db: null,
+    open() {
+        if (this.db) return Promise.resolve(this.db);
+        return new Promise((res, rej) => {
+            if (!window.indexedDB) return rej(new Error('no idb'));
+            const r = indexedDB.open('st_pickphone', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('kv');
+            r.onsuccess = () => { this.db = r.result; res(this.db); };
+            r.onerror = () => rej(r.error);
+        });
+    },
+    async get(k) {
+        try {
+            const db = await this.open();
+            return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+        } catch (e) { try { const v = localStorage.getItem('pp:' + k); return v ? JSON.parse(v) : undefined; } catch (e2) { return undefined; } }
+    },
+    async set(k, v) {
+        try {
+            const db = await this.open();
+            await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
+        } catch (e) { try { localStorage.setItem('pp:' + k, JSON.stringify(v)); } catch (e2) { /* ignore */ } }
+    },
+    async del(k) {
+        try { const db = await this.open(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ }
+        try { localStorage.removeItem('pp:' + k); } catch (e) { /* ignore */ }
+    },
+};
+
+/* ---------------- 角色 / 用户 ---------------- */
+let personaMod = null;
+try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+function rawChar() {
+    const c = ctx();
+    let ch = null;
+    if (c.characterId !== undefined && c.characterId !== null && c.characters) ch = c.characters[c.characterId];
+    if (!ch && c.groupId && c.groups && c.characters) {
+        const g = c.groups.find(x => x.id === c.groupId);
+        const av = g && g.members && g.members[0];
+        if (av) ch = c.characters.find(x => x.avatar === av);
+    }
+    return ch || null;
+}
+function userName() { return ctx().name1 || '你'; }
+function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, userName()); }
+function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
+function curChar() {
+    const ch = rawChar();
+    if (!ch) return null;
+    const name = ch.name || 'TA';
+    const d = ch.data || {};
+    const avatar = ch.avatar && ch.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
+    const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
+    return {
+        key: ch.avatar || name, name, avatar,
+        desc: clip(sub(ch.description || d.description, name), 2400),
+        personality: clip(sub(ch.personality || d.personality, name), 500),
+        scenario: clip(sub(ch.scenario || d.scenario, name), 500),
+        world: clip(book.join('\n'), 1600),
+    };
+}
+function curUser() {
+    let avatar = '';
+    const f = personaMod && personaMod.user_avatar;
+    if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
+    else {
+        const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');
+        if (img && img.getAttribute('src')) avatar = img.getAttribute('src');
+    }
+    const c = ctx();
+    let desc = '';
+    try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
+    return { name: userName(), avatar, desc: clip(sub(desc), 800) };
+}
+function recentHistory(n) {
+    const c = ctx(); const chat = Array.isArray(c.chat) ? c.chat : [];
+    const ch = rawChar(); const cn = ch ? ch.name : 'TA';
+    return chat.filter(m => m && !m.is_system && m.mes).slice(-n).map(m => `${m.is_user ? (m.name || userName()) : (m.name || cn)}：${clip(String(m.mes).replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), 260)}`).join('\n');
+}
+
+/* ---------------- AI ---------------- */
+function cleanAI(t) {
+    if (t && typeof t === 'object') t = t.text || t.content || '';
+    t = String(t || '');
+    t = t.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/^[\s\S]*?<\/(think|thinking|reasoning)>/i, '');
+    return t.trim();
+}
+function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }
+async function fetchModels(url, key) {
+    const r = await fetch(apiBase(url) + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
+    if (!r.ok) throw new Error('返回 ' + r.status);
+    const j = await r.json();
+    const arr = Array.isArray(j) ? j : (j.data || j.models || []);
+    return arr.map(m => typeof m === 'string' ? m : (m.id || m.name)).filter(Boolean).sort();
+}
+async function quietly(fn) {
+    const t = window.toastr; let saved = null;
+    if (t) { saved = { error: t.error, warning: t.warning }; t.error = function () { return null; }; t.warning = function () { return null; }; }
+    try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
+}
+async function llm(system, user, maxTokens = 3000) {
+    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
+    const s = S();
+    if (s.api.mode === 'custom') {
+        if (!s.api.url || !s.api.model) throw new Error('自定义 API 还没填好（地址和模型）');
+        const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
+            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: false, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        });
+        if (!r.ok) throw new Error('API 返回 ' + r.status);
+        const j = await r.json();
+        const out = cleanAI(j && j.choices && j.choices[0] && ((j.choices[0].message && j.choices[0].message.content) || j.choices[0].text));
+        if (!out) throw new Error('API 没有返回内容');
+        return out;
+    }
+    const c = ctx();
+    let out = '';
+    if (typeof c.generateRaw === 'function') {
+        out = cleanAI(await quietly(() => c.generateRaw.length === 0
+            ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
+            : c.generateRaw(user, null, false, false, system, maxTokens)));
+    } else if (typeof c.generateQuietPrompt === 'function') {
+        const q = system + '\n\n' + user;
+        out = cleanAI(await quietly(() => c.generateQuietPrompt.length === 0
+            ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
+            : c.generateQuietPrompt(q, false, true)));
+    } else throw new Error('当前酒馆版本不支持后台生成');
+    if (!out) throw new Error('API 没有返回内容（请确认酒馆已连接 API）');
+    return out;
+}
+function parseJSON(t) {
+    t = String(t || '').replace(/```(json)?/gi, '');
+    const a = t.indexOf('{'), b = t.indexOf('[');
+    const st = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    if (st < 0) return null;
+    const open = t[st], close = open === '{' ? '}' : ']';
+    const en = t.lastIndexOf(close);
+    if (en <= st) return null;
+    const body = t.slice(st, en + 1);
+    try { return JSON.parse(body); } catch (e) {
+        try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); } catch (e2) { return null; }
+    }
+}
+async function llmJSON(system, user, maxTokens) {
+    let last = null;
+    for (let i = 0; i < 2; i++) {
+        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens);
+        const j = parseJSON(t);
+        if (j) return j;
+        last = t;
+    }
+    console.warn('[捡手机] JSON 解析失败', last);
+    throw new Error('生成的内容格式不对，请重试');
+}
+
+/* ---------------- 提示词 ---------------- */
+const NO_NARR = '绝对禁止：动作描写、神态描写、心理描写、环境描写、旁白和任何叙述句；禁止括号里的内容，如（笑）(叹气) *看着你* 【动作】；禁止“此时某某拿着……”“他盯着屏幕……”这类句子。手机屏幕上看得到的只有文字消息本身。';
+function baseSystem() {
+    const ch = curChar() || { name: 'TA', desc: '', personality: '', scenario: '', world: '' };
+    const u = curUser();
+    const s = S();
+    const hist = recentHistory(s.nHistory);
+    const strict = s.strict === 'strict' ? '\n如果写出了任何动作、心理或旁白，整段输出作废，请严格只写消息文字。' : s.strict === 'loose' ? '' : '\n请尽量只写消息文字。';
+    return [
+        `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
+        `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
+        ch.world ? `【世界设定】\n${ch.world}` : '',
+        `【${u.name}】${u.desc || '（无详细设定）'}`,
+        hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+    ].filter(Boolean).join('\n\n');
+}
+const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
+#时间 时间点（如：昨天 23:41、3月2日 晚上9:14，按需插入，用来分隔不同时段）
+说话人：消息文字
+特殊消息写在冒号后面，格式：
+[图片]图片里拍的是什么
+[语音]秒数|这段语音转成的文字
+[表情包]表情包的描述
+[红包]红包上的祝福语
+[转账]金额|转账备注
+[位置]地点名称
+[撤回]`;
+
+/* ---------------- 聊天记录解析：去掉一切叙述 ---------------- */
+const NARR_RE = /（[^（）]*）|\([^()]*\)|\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g;
+const NARR_LINE = /^(此时|这时|与此同时|随后|片刻后|过了(一会|许久|很久)|[^\s：:]{1,6}(拿着|握着|盯着|看着|放下|拿起|叹了口气|皱起眉|笑了笑|沉默了|愣了一下|心想|心里想|暗自))/;
+function stripNarr(t) {
+    let s = String(t || '');
+    for (let i = 0; i < 3; i++) s = s.replace(NARR_RE, '');
+    s = s.replace(/[（(][^）)]*$/, '').replace(/^[^（(]*[）)]/, m => /[（(]/.test(m) ? m : '');
+    return s.replace(/\s{2,}/g, ' ').trim();
+}
+const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall' };
+function parseLog(text, meNames) {
+    const out = [];
+    const me = new Set(['我', ...(meNames || [])].filter(Boolean));
+    const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
+    for (let raw of lines) {
+        let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
+        if (!line) continue;
+        let m = line.match(/^#\s*时间\s*[:：]?\s*(.+)$/) || line.match(/^[—\-=]{2,}\s*(.+?)\s*[—\-=]{2,}$/);
+        if (m) { out.push({ t: 'time', text: stripNarr(m[1]) }); continue; }
+        m = line.match(/^([^：:\[\]（）()]{1,18}?)\s*[：:]\s*(.*)$/);
+        if (!m) continue; // 没有说话人的句子一律当旁白丢掉
+        const who = m[1].replace(/^["“「『]|["”」』]$/g, '').trim();
+        if (/^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i.test(who)) continue;
+        let body = m[2].trim();
+        const item = { t: 'msg', from: who, me: me.has(who) };
+        const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
+        if (sm && SPECIAL[sm[1]]) {
+            item.k = SPECIAL[sm[1]];
+            const rest = stripNarr(sm[2]);
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); item.sec = clamp(parseInt(p[0], 10) || 5, 1, 60); item.text = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); }
+            else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
+            else item.text = rest;
+            out.push(item); continue;
+        }
+        body = stripNarr(body.replace(/^["“「](.*)["”」]$/, '$1'));
+        if (!body) continue;
+        if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
+        item.k = 'text'; item.text = body;
+        out.push(item);
+    }
+    return out;
+}
+function logToText(log, meName, otherName) {
+    return (log || []).map(x => {
+        if (x.t === 'time') return `#时间 ${x.text}`;
+        const who = x.me ? '我' : (x.from || otherName);
+        const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
+        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '');
+        return `${who}：${tag}${body}`;
+    }).join('\n');
+}

@@ -1,0 +1,1582 @@
+// 捡手机 · SillyTavern 扩展（由 build.py 生成，改 src/ 里的文件）
+(function () {
+'use strict';
+
+/* ===== 00_core.js ===== */
+/* ---------------- 基础 ---------------- */
+const VERSION = '1.0.0';
+const MODULE = 'st_pickphone';
+const CHANGELOG = [
+    '新插件「捡手机」：捡到当前角色的手机，翻看 TA 的聊天记录',
+    '聊天 / 人物 / 发现 / 我的 四个页面与开屏，按 TalkMaker 的样子还原',
+    '联系人与线上聊天记录按角色卡 + 酒馆聊天记录生成，新增群聊',
+    '只生成线上消息：自动过滤动作、心理、旁白和括号描写',
+    'TA的世界、朋友圈、论坛体、空间、香香饭（捡手机文学）按需生成，每项都能重新生成',
+];
+const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const el = html => { const t = document.createElement('template'); t.innerHTML = String(html).trim(); return t.content.firstElementChild; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function hash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const PALETTE = ['#6aa9b8', '#e8a37c', '#8fb27a', '#b39ddb', '#f0b65e', '#7fa7d9', '#e58f9e', '#7cbfa8', '#c9a27e', '#9aa7c4'];
+const colorOf = name => PALETTE[hash(name) % PALETTE.length];
+const initialOf = name => { const t = String(name || '?').trim(); return t ? Array.from(t)[0].toUpperCase() : '?'; };
+
+/* ---------------- 设置 ---------------- */
+function S() {
+    const c = ctx();
+    const all = c.extensionSettings || (window.__ppSettings = window.__ppSettings || {});
+    if (!all[MODULE] || typeof all[MODULE] !== 'object') all[MODULE] = {};
+    const s = all[MODULE];
+    if (!s.api || typeof s.api !== 'object') s.api = {};
+    const a = s.api;
+    if (a.mode !== 'custom') a.mode = 'st';
+    a.url = a.url || ''; a.key = a.key || ''; a.model = a.model || '';
+    if (typeof a.temp !== 'number') a.temp = 0.9;
+    if (!Array.isArray(a.models)) a.models = [];
+    if (!Number.isFinite(s.nContacts)) s.nContacts = 6;
+    if (!Number.isFinite(s.nGroups)) s.nGroups = 2;
+    if (!Number.isFinite(s.nMsgs)) s.nMsgs = 30;
+    if (!Number.isFinite(s.nHistory)) s.nHistory = 20;
+    if (s.strict !== 'normal' && s.strict !== 'loose') s.strict = 'strict';
+    if (typeof s.splash !== 'boolean') s.splash = true;
+    return s;
+}
+const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
+
+/* ---------------- 存储（IndexedDB，失败退回 localStorage） ---------------- */
+const KV = {
+    db: null,
+    open() {
+        if (this.db) return Promise.resolve(this.db);
+        return new Promise((res, rej) => {
+            if (!window.indexedDB) return rej(new Error('no idb'));
+            const r = indexedDB.open('st_pickphone', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('kv');
+            r.onsuccess = () => { this.db = r.result; res(this.db); };
+            r.onerror = () => rej(r.error);
+        });
+    },
+    async get(k) {
+        try {
+            const db = await this.open();
+            return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+        } catch (e) { try { const v = localStorage.getItem('pp:' + k); return v ? JSON.parse(v) : undefined; } catch (e2) { return undefined; } }
+    },
+    async set(k, v) {
+        try {
+            const db = await this.open();
+            await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
+        } catch (e) { try { localStorage.setItem('pp:' + k, JSON.stringify(v)); } catch (e2) { /* ignore */ } }
+    },
+    async del(k) {
+        try { const db = await this.open(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ }
+        try { localStorage.removeItem('pp:' + k); } catch (e) { /* ignore */ }
+    },
+};
+
+/* ---------------- 角色 / 用户 ---------------- */
+let personaMod = null;
+try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+function rawChar() {
+    const c = ctx();
+    let ch = null;
+    if (c.characterId !== undefined && c.characterId !== null && c.characters) ch = c.characters[c.characterId];
+    if (!ch && c.groupId && c.groups && c.characters) {
+        const g = c.groups.find(x => x.id === c.groupId);
+        const av = g && g.members && g.members[0];
+        if (av) ch = c.characters.find(x => x.avatar === av);
+    }
+    return ch || null;
+}
+function userName() { return ctx().name1 || '你'; }
+function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, userName()); }
+function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
+function curChar() {
+    const ch = rawChar();
+    if (!ch) return null;
+    const name = ch.name || 'TA';
+    const d = ch.data || {};
+    const avatar = ch.avatar && ch.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
+    const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
+    return {
+        key: ch.avatar || name, name, avatar,
+        desc: clip(sub(ch.description || d.description, name), 2400),
+        personality: clip(sub(ch.personality || d.personality, name), 500),
+        scenario: clip(sub(ch.scenario || d.scenario, name), 500),
+        world: clip(book.join('\n'), 1600),
+    };
+}
+function curUser() {
+    let avatar = '';
+    const f = personaMod && personaMod.user_avatar;
+    if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
+    else {
+        const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');
+        if (img && img.getAttribute('src')) avatar = img.getAttribute('src');
+    }
+    const c = ctx();
+    let desc = '';
+    try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
+    return { name: userName(), avatar, desc: clip(sub(desc), 800) };
+}
+function recentHistory(n) {
+    const c = ctx(); const chat = Array.isArray(c.chat) ? c.chat : [];
+    const ch = rawChar(); const cn = ch ? ch.name : 'TA';
+    return chat.filter(m => m && !m.is_system && m.mes).slice(-n).map(m => `${m.is_user ? (m.name || userName()) : (m.name || cn)}：${clip(String(m.mes).replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), 260)}`).join('\n');
+}
+
+/* ---------------- AI ---------------- */
+function cleanAI(t) {
+    if (t && typeof t === 'object') t = t.text || t.content || '';
+    t = String(t || '');
+    t = t.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/^[\s\S]*?<\/(think|thinking|reasoning)>/i, '');
+    return t.trim();
+}
+function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }
+async function fetchModels(url, key) {
+    const r = await fetch(apiBase(url) + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
+    if (!r.ok) throw new Error('返回 ' + r.status);
+    const j = await r.json();
+    const arr = Array.isArray(j) ? j : (j.data || j.models || []);
+    return arr.map(m => typeof m === 'string' ? m : (m.id || m.name)).filter(Boolean).sort();
+}
+async function quietly(fn) {
+    const t = window.toastr; let saved = null;
+    if (t) { saved = { error: t.error, warning: t.warning }; t.error = function () { return null; }; t.warning = function () { return null; }; }
+    try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
+}
+async function llm(system, user, maxTokens = 3000) {
+    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
+    const s = S();
+    if (s.api.mode === 'custom') {
+        if (!s.api.url || !s.api.model) throw new Error('自定义 API 还没填好（地址和模型）');
+        const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
+            body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: false, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        });
+        if (!r.ok) throw new Error('API 返回 ' + r.status);
+        const j = await r.json();
+        const out = cleanAI(j && j.choices && j.choices[0] && ((j.choices[0].message && j.choices[0].message.content) || j.choices[0].text));
+        if (!out) throw new Error('API 没有返回内容');
+        return out;
+    }
+    const c = ctx();
+    let out = '';
+    if (typeof c.generateRaw === 'function') {
+        out = cleanAI(await quietly(() => c.generateRaw.length === 0
+            ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
+            : c.generateRaw(user, null, false, false, system, maxTokens)));
+    } else if (typeof c.generateQuietPrompt === 'function') {
+        const q = system + '\n\n' + user;
+        out = cleanAI(await quietly(() => c.generateQuietPrompt.length === 0
+            ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
+            : c.generateQuietPrompt(q, false, true)));
+    } else throw new Error('当前酒馆版本不支持后台生成');
+    if (!out) throw new Error('API 没有返回内容（请确认酒馆已连接 API）');
+    return out;
+}
+function parseJSON(t) {
+    t = String(t || '').replace(/```(json)?/gi, '');
+    const a = t.indexOf('{'), b = t.indexOf('[');
+    const st = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    if (st < 0) return null;
+    const open = t[st], close = open === '{' ? '}' : ']';
+    const en = t.lastIndexOf(close);
+    if (en <= st) return null;
+    const body = t.slice(st, en + 1);
+    try { return JSON.parse(body); } catch (e) {
+        try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); } catch (e2) { return null; }
+    }
+}
+async function llmJSON(system, user, maxTokens) {
+    let last = null;
+    for (let i = 0; i < 2; i++) {
+        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens);
+        const j = parseJSON(t);
+        if (j) return j;
+        last = t;
+    }
+    console.warn('[捡手机] JSON 解析失败', last);
+    throw new Error('生成的内容格式不对，请重试');
+}
+
+/* ---------------- 提示词 ---------------- */
+const NO_NARR = '绝对禁止：动作描写、神态描写、心理描写、环境描写、旁白和任何叙述句；禁止括号里的内容，如（笑）(叹气) *看着你* 【动作】；禁止“此时某某拿着……”“他盯着屏幕……”这类句子。手机屏幕上看得到的只有文字消息本身。';
+function baseSystem() {
+    const ch = curChar() || { name: 'TA', desc: '', personality: '', scenario: '', world: '' };
+    const u = curUser();
+    const s = S();
+    const hist = recentHistory(s.nHistory);
+    const strict = s.strict === 'strict' ? '\n如果写出了任何动作、心理或旁白，整段输出作废，请严格只写消息文字。' : s.strict === 'loose' ? '' : '\n请尽量只写消息文字。';
+    return [
+        `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
+        `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
+        ch.world ? `【世界设定】\n${ch.world}` : '',
+        `【${u.name}】${u.desc || '（无详细设定）'}`,
+        hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+    ].filter(Boolean).join('\n\n');
+}
+const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
+#时间 时间点（如：昨天 23:41、3月2日 晚上9:14，按需插入，用来分隔不同时段）
+说话人：消息文字
+特殊消息写在冒号后面，格式：
+[图片]图片里拍的是什么
+[语音]秒数|这段语音转成的文字
+[表情包]表情包的描述
+[红包]红包上的祝福语
+[转账]金额|转账备注
+[位置]地点名称
+[撤回]`;
+
+/* ---------------- 聊天记录解析：去掉一切叙述 ---------------- */
+const NARR_RE = /（[^（）]*）|\([^()]*\)|\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g;
+const NARR_LINE = /^(此时|这时|与此同时|随后|片刻后|过了(一会|许久|很久)|[^\s：:]{1,6}(拿着|握着|盯着|看着|放下|拿起|叹了口气|皱起眉|笑了笑|沉默了|愣了一下|心想|心里想|暗自))/;
+function stripNarr(t) {
+    let s = String(t || '');
+    for (let i = 0; i < 3; i++) s = s.replace(NARR_RE, '');
+    s = s.replace(/[（(][^）)]*$/, '').replace(/^[^（(]*[）)]/, m => /[（(]/.test(m) ? m : '');
+    return s.replace(/\s{2,}/g, ' ').trim();
+}
+const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall' };
+function parseLog(text, meNames) {
+    const out = [];
+    const me = new Set(['我', ...(meNames || [])].filter(Boolean));
+    const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
+    for (let raw of lines) {
+        let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
+        if (!line) continue;
+        let m = line.match(/^#\s*时间\s*[:：]?\s*(.+)$/) || line.match(/^[—\-=]{2,}\s*(.+?)\s*[—\-=]{2,}$/);
+        if (m) { out.push({ t: 'time', text: stripNarr(m[1]) }); continue; }
+        m = line.match(/^([^：:\[\]（）()]{1,18}?)\s*[：:]\s*(.*)$/);
+        if (!m) continue; // 没有说话人的句子一律当旁白丢掉
+        const who = m[1].replace(/^["“「『]|["”」』]$/g, '').trim();
+        if (/^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i.test(who)) continue;
+        let body = m[2].trim();
+        const item = { t: 'msg', from: who, me: me.has(who) };
+        const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
+        if (sm && SPECIAL[sm[1]]) {
+            item.k = SPECIAL[sm[1]];
+            const rest = stripNarr(sm[2]);
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); item.sec = clamp(parseInt(p[0], 10) || 5, 1, 60); item.text = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); }
+            else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
+            else item.text = rest;
+            out.push(item); continue;
+        }
+        body = stripNarr(body.replace(/^["“「](.*)["”」]$/, '$1'));
+        if (!body) continue;
+        if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
+        item.k = 'text'; item.text = body;
+        out.push(item);
+    }
+    return out;
+}
+function logToText(log, meName, otherName) {
+    return (log || []).map(x => {
+        if (x.t === 'time') return `#时间 ${x.text}`;
+        const who = x.me ? '我' : (x.from || otherName);
+        const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
+        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '');
+        return `${who}：${tag}${body}`;
+    }).join('\n');
+}
+
+/* ===== 10_data.js ===== */
+/* ---------------- 每个角色一部手机的数据 ---------------- */
+let D = null;          // 当前手机的数据
+let DKEY = '';
+function blankData(ch) {
+    return {
+        v: 1, owner: ch ? ch.name : 'TA',
+        contacts: null, groups: null,   // null = 还没生成
+        world: {},                      // personId -> { card -> items }
+        moments: null, forum: [], space: {}, posts: [], extra: [],
+        profile: { nick: '', gender: '无', intro: '', avatar: '' },
+        coins: 6, checkin: { days: 0, last: '' }, chatBg: '', fontBig: false, showMyAvatar: false,
+        createdAt: Date.now(),
+    };
+}
+async function loadData() {
+    const ch = curChar();
+    const key = 'phone:' + (ch ? ch.key : '_none');
+    if (D && DKEY === key) return D;
+    let d = await KV.get(key);
+    if (!d || typeof d !== 'object') d = blankData(ch);
+    const b = blankData(ch);
+    for (const k in b) if (d[k] === undefined) d[k] = b[k];
+    D = d; DKEY = key;
+    return D;
+}
+let saveT = 0;
+function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveT = setTimeout(() => { if (d && k) KV.set(k, JSON.parse(JSON.stringify(d))); }, 250); }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
+function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }
+function ownerId() { return String(10000000 + (hash((curChar() || {}).key || 'x') % 89999999)); }
+function personById(id) {
+    if (id === 'owner') { const ch = curChar() || {}; return { id: 'owner', name: ch.name || 'TA', avatar: ownerAvatar(), relation: '手机的主人', intro: clip(ch.desc, 60), gender: '', owner: true }; }
+    return (D.contacts || []).find(c => c.id === id) || (D.extra || []).find(c => c.id === id) || null;
+}
+function allPeople() { return [personById('owner'), ...(D.contacts || []), ...(D.extra || [])]; }
+function personByName(n) { n = String(n || '').trim(); return allPeople().find(p => p.name === n) || null; }
+
+/* ---------------- 生成器 ---------------- */
+const busy = new Set();
+async function once(key, fn) {
+    if (busy.has(key)) return null;
+    busy.add(key);
+    try { return await fn(); } finally { busy.delete(key); }
+}
+function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
+
+async function genContacts() {
+    const s = S(); const ch = curChar() || { name: 'TA' }; const u = curUser();
+    const j = await llmJSON(baseSystem(), `请列出「${ch.name}」手机聊天 App 里的联系人和群聊。
+要求：
+- 联系人 ${s.nContacts} 个，必须包含「${u.name}」本人（isUser 设为 true，name 用「${ch.name}」给TA存的备注名，要符合两人关系）；其余是人设和剧情里出现过的人，不够再补充符合人设的人（家人、朋友、同事、对头、外卖小哥等）。
+- 群聊 ${s.nGroups} 个，每个群 3-8 个成员（不含「${ch.name}」本人），成员名可以和联系人重名。
+- 按最近聊天时间从新到旧排序。
+JSON 格式：
+{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm"}],
+"groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
+    const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
+        id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
+        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+    }));
+    if (!cs.some(c => c.isUser)) cs.unshift({ id: uid(), name: u.name, isUser: true, gender: '', relation: '', intro: '', last: '', time: '', log: null });
+    const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
+        id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
+        last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+    }));
+    D.contacts = cs; D.groups = gs; saveData();
+    return D;
+}
+async function genOneGroup() {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `「${ch.name}」手机里还有一个群聊。已有联系人：${names}。请再给出 1 个新的群聊（不要和已有群重名），3-8 个成员（不含「${ch.name}」）。
+JSON：{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
+    const g = Array.isArray(j) ? j[0] : j;
+    if (!g || !g.name) throw new Error('没有生成出群聊');
+    const it = { id: uid(), group: true, name: clip(stripNarr(g.name), 16), members: (g.members || []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12), last: stripNarr(g.last || ''), time: normTime(g.time), log: null };
+    D.groups = [it, ...(D.groups || [])]; saveData();
+    return it;
+}
+function chatTarget(c) {
+    const ch = curChar() || { name: 'TA' };
+    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${c.members.join('、')}。说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
+    const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
+    return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
+}
+async function genChat(c, more) {
+    const s = S(); const ch = curChar() || { name: 'TA' };
+    const prev = more && c.log && c.log.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(c.log.slice(-24), ch.name, c.name)}\n` : '';
+    const t = await llm(baseSystem(), `写出${chatTarget(c)}
+这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
+${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
+可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
+${LOG_FORMAT}`, 3500);
+    const log = parseLog(t, [ch.name]);
+    if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
+    c.log = more && c.log ? [...c.log, ...log] : log;
+    const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
+    if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
+    saveData();
+    return c;
+}
+async function genReply(c, text) {
+    const ch = curChar() || { name: 'TA' };
+    const t = await llm(baseSystem(), `${chatTarget(c)}
+下面是最近的聊天记录。最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。
+${logToText(c.log.slice(-30), ch.name, c.name)}
+请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
+${LOG_FORMAT}`, 1200);
+    const log = parseLog(t, [ch.name]).filter(x => x.t === 'msg' && !x.me);
+    if (!log.length) throw new Error('对方没有回复');
+    c.log.push(...log);
+    const lastMsg = log[log.length - 1];
+    c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
+    c.time = nowHM();
+    saveData();
+    return log;
+}
+function previewOf(x) {
+    if (!x) return '';
+    return { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
+}
+function nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+/* TA的世界 */
+const WORLD_CARDS = [
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"搜索或浏览的内容","time":"时间"}]，8-12 条，像真实的搜索框和网页记录' },
+    { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
+    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
+    { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
+    { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
+    { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
+];
+function personBrief(p) {
+    const ch = curChar() || { name: 'TA' };
+    if (!p || p.owner) return `「${ch.name}」本人`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}）`;
+}
+async function genWorld(p, card) {
+    const def = WORLD_CARDS.find(x => x.k === card);
+    const j = await llmJSON(baseSystem(), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、处境和与别人的关系，最好藏一些耐人寻味的细节。
+JSON 数组：${def.fmt}`, 2000);
+    const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
+    if (!arr.length) throw new Error('没有生成出内容');
+    if (!D.world[p.id]) D.world[p.id] = {};
+    D.world[p.id][card] = arr; saveData();
+    return arr;
+}
+
+/* 朋友圈 */
+async function genMoments() {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `生成「${ch.name}」手机里朋友圈能看到的 6 条动态：其中 2-3 条是「${ch.name}」自己发的，其余是联系人（${names}）发的。每条带点赞的人和评论（评论是线上文字，可以互相回复）。
+JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
+    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => ({ id: uid(), author: stripNarr(x.author), text: stripNarr(x.text), image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text) }));
+    if (!arr.length) throw new Error('没有生成出朋友圈');
+    D.moments = arr; saveData();
+    return arr;
+}
+async function genMomentReplies(post) {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const j = await llmJSON(baseSystem(), `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：
+“${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
+请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
+JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
+    post.likes = (j.likes || []).map(stripNarr).filter(Boolean);
+    post.comments = (j.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text);
+    saveData();
+}
+
+/* 论坛体 */
+async function genForum(opt) {
+    const ch = curChar() || { name: 'TA' };
+    const who = opt && opt.author ? opt.author : ch.name;
+    const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
+    const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
+${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
+JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","text":"回复"}]}`, 2200);
+    const p = { id: uid(), title: stripNarr(j.title || (opt && opt.title) || '无题'), author: stripNarr(j.author || who), content: stripNarr(j.content || (opt && opt.content) || ''), replies: (j.replies || []).map(r => ({ nick: stripNarr(r.nick || '匿名'), text: stripNarr(r.text || '') })).filter(r => r.text), time: nowHM() };
+    D.forum = [p, ...(D.forum || [])]; saveData();
+    return p;
+}
+
+/* 空间 */
+const SPACE_ROWS = [
+    { k: 'letter', name: 'TA写的信', sub: 'TA会给你写什么样的信', ask: `「${'{C}'}」写给{U}的一封信（300-500字，信件正文，第一人称，有称呼和落款）` },
+    { k: 'impress', name: '好友印象', sub: 'TA对你的印象是什么样的', ask: '「{C}」对{U}的好友印象：先写 4-6 个印象标签（用 # 开头，一行），再写一段 150 字左右的评价，第一人称' },
+    { k: 'diary', name: 'TA的日记', sub: 'TA会在日记里写什么', ask: '「{C}」最近的 3 篇日记，每篇以“日期 天气”开头一行，正文 120-220 字，第一人称，写真实的想法（日记本身是文字，允许写心情）' },
+    { k: 'whisper', name: '想对你说的悄悄话', sub: 'TA想对你说的悄悄话', ask: '「{C}」想对{U}说、但当面说不出口的 5 句悄悄话，每句一行' },
+    { k: 'praise', name: 'TA的夸夸', sub: 'TA会如何夸奖你？', ask: '「{C}」夸{U}的 5 句话，符合性格（嘴硬的就别扭地夸），每句一行' },
+    { k: 'mood', name: '情绪状态', sub: 'TA此刻有着什么样的情绪', ask: '「{C}」此刻的情绪状态：第一行写“情绪：xx”和“指数：0-100”，然后写一段 100-180 字的第一人称心情签名' },
+    { k: 'memory', name: '回忆', sub: 'TA会如何回忆你们', ask: '「{C}」回忆和{U}之间的 4 个片段，每段以“· 时间/地点”开头一行，接 60-120 字第一人称回忆' },
+];
+async function genSpace(k) {
+    const row = SPACE_ROWS.find(x => x.k === k);
+    const ch = curChar() || { name: 'TA' };
+    const ask = row.ask.replace(/\{C\}/g, ch.name).replace(/\{U\}/g, userName());
+    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。`, 1800);
+    const text = t.split(/\r?\n/).map(l => stripNarr(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) throw new Error('没有生成出内容');
+    D.space[k] = { text, at: Date.now() }; saveData();
+    return text;
+}
+
+/* 香香饭（捡手机文学） */
+async function genPost(seed) {
+    const ch = curChar() || { name: 'TA' };
+    const names = (D.contacts || []).map(c => c.name).join('、');
+    const t = await llm(baseSystem(), `写一篇“捡手机文学”短篇：故事完全由「${ch.name}」手机里的聊天记录构成，没有任何叙述。主角是「${ch.name}」和联系人中的 1-2 人（可选：${names}）。${seed ? '素材：' + seed : '要有起承转合和反转，让读者看完聊天记录自己拼出故事。'}
+共 4-6 页，每页 10-18 条消息，页与页之间时间推进。
+格式：第一行写“标题：xxx”，第二行写“作者：一个网友昵称”，第三行写“主角：名字1、名字2”，然后每页以一行“=== 第N页”开始，页内按下面的聊天格式写；「${ch.name}」的消息说话人写“${ch.name}”。
+${LOG_FORMAT}`, 4000);
+    const title = (t.match(/标题[:：]\s*(.+)/) || [])[1] || '';
+    const author = (t.match(/作者[:：]\s*(.+)/) || [])[1] || '';
+    const cast = ((t.match(/主角[:：]\s*(.+)/) || [])[1] || '').split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
+    const body = t.replace(/^.*(标题|作者|主角)[:：].*$/gm, '');
+    const pages = body.split(/^[ \t]*={2,}[^\n]*$/m).map(p => parseLog(p, [])).filter(p => p.some(x => x.t === 'msg'));
+    if (!pages.length) throw new Error('没有生成出故事，请重试');
+    const speakers = []; pages.flat().forEach(x => { if (x.t === 'msg' && !speakers.includes(x.from)) speakers.push(x.from); });
+    const right = speakers.includes(ch.name) ? ch.name : speakers[0];
+    pages.forEach(pg => pg.forEach(x => { if (x.t === 'msg') x.me = x.from === right; }));
+    const p = { id: uid(), title: stripNarr(title) || '无题', author: stripNarr(author) || '匿名太太', cast: cast.length ? cast : speakers.slice(0, 3), right, pages, likes: 20 + hash(title) % 900, fav: false, liked: false, time: Date.now() };
+    D.posts = [p, ...(D.posts || [])]; saveData();
+    return p;
+}
+
+/* 扩列 */
+async function genMatches() {
+    const ch = curChar() || { name: 'TA' };
+    const j = await llmJSON(baseSystem(), `「${ch.name}」在聊天 App 的“角色扩列”里寻找同频角色。请给出 3 个和${ch.name}气场相投或者有戏剧性火花的新角色（不在现有联系人里）。
+JSON 数组：[{"name":"昵称","gender":"男或女","tags":["标签1","标签2","标签3"],"intro":"一句话介绍，30字内"}]`, 1200);
+    return (Array.isArray(j) ? j : []).filter(x => x && x.name).slice(0, 3).map(x => ({ id: uid(), name: clip(stripNarr(x.name), 12), gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '', tags: (x.tags || []).map(stripNarr).slice(0, 4), intro: stripNarr(x.intro || ''), relation: '扩列好友', log: null }));
+}
+
+/* 陪伴模式 */
+async function genCompany(p, act) {
+    const ch = curChar() || { name: 'TA' };
+    const who = p.owner ? ch.name : p.name;
+    const t = await llm(baseSystem(), `陪伴模式：「${who}」在线上陪「${ch.name}」${p.owner ? '（这里是陪手机的使用者）' : ''}一起${act}。请写出「${who}」发来的 3-5 条鼓励消息，符合TA的性格。
+${LOG_FORMAT}
+说话人写“${who}”。`, 800);
+    return parseLog(t, []).filter(x => x.t === 'msg').map(x => ({ ...x, from: who, me: false }));
+}
+
+/* ===== 20_ui.js ===== */
+/* ---------------- 图标（内联 SVG） ---------------- */
+const sv = (body, vb = '0 0 24 24', extra = '') => `<svg viewBox="${vb}" ${extra} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const I = {
+    back: sv('<path d="M15 4l-8 8 8 8"/>'),
+    plus: sv('<path d="M12 4v16M4 12h16"/>'),
+    menu: sv('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    card: sv('<rect x="5" y="3.5" width="14.5" height="17" rx="3.5"/><circle cx="12.3" cy="10" r="2.6"/><path d="M8.3 16.5c.8-2 2.3-3 4-3s3.2 1 4 3M3.5 8h2.5M3.5 12h2.5M3.5 16h2.5"/>'),
+    collapse: sv('<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 13.5l3-3 3 3"/>'),
+    expand: sv('<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 10.5l3 3 3-3"/>'),
+    search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'),
+    copy: sv('<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    share: sv('<path d="M14 5l6 6-6 6M20 11h-8a7 7 0 0 0-7 7"/>'),
+    addUser: sv('<circle cx="10" cy="8.5" r="3.8"/><path d="M3.5 20c.8-3.6 3.4-5.6 6.5-5.6 1.4 0 2.7.4 3.7 1.1M18 13.5v6M15 16.5h6"/>'),
+    chevR: sv('<path d="M9 5l7 7-7 7"/>'),
+    close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+    gift: sv('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.5S11 8 12 8zM12 8c1-3 5-4 5-1.5S13 8 12 8z"/>'),
+    smile: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2"/><path d="M9 9.8h.01M15 9.8h.01" stroke-width="2.6"/>'),
+    voiceIn: sv('<circle cx="12" cy="12" r="8.5"/><path d="M10 9.5a3.5 3.5 0 0 1 0 5M13 7.5a6.3 6.3 0 0 1 0 9"/>'),
+    heart: sv('<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>'),
+    heartF: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z" fill="currentColor"/></svg>',
+    star: sv('<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>'),
+    comment: sv('<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h0a2.5 2.5 0 0 1-2-2.5z"/>'),
+    edit: sv('<path d="M5 19h14M7 15l9-9 2.5 2.5-9 9H7z"/>'),
+    refresh: sv('<path d="M19 12a7 7 0 1 1-2.1-5M19 4.5v4h-4"/>'),
+    moon: sv('<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><path d="M17 3.5v3M15.5 5h3"/>'),
+    // 加号面板
+    photo: sv('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8 8"/>'),
+    redpack: sv('<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M5 8.5c2.5 2 4.5 3 7 3s4.5-1 7-3"/><circle cx="12" cy="11.5" r="1.8"/>'),
+    transfer: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8 10h8l-2.5-2.5M16 14H8l2.5 2.5"/>'),
+    location: sv('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
+    calendar: sv('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4M12 13v4M10 15h4"/>'),
+    theater: sv('<path d="M4 5h16v6a8 8 0 0 1-16 0z"/><path d="M8.5 10h.01M15.5 10h.01" stroke-width="2.6"/><path d="M9 14c1.8 1.3 4.2 1.3 6 0"/>'),
+    bowl: sv('<path d="M4 11h16a8 8 0 0 1-16 0zM8 20h8M9 7c0-1 1-1.5 1-2.5M13 7c0-1 1-1.5 1-2.5"/>'),
+    shot: sv('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/>'),
+    rec: sv('<rect x="3.5" y="6" width="12.5" height="12" rx="3"/><path d="M16 10.5l4.5-2.5v8L16 13.5"/>'),
+    font: sv('<path d="M4 19l5-13 5 13M6 14.5h6M15 19l3-8 3 8M16 16.5h4"/>'),
+    avatarShow: sv('<circle cx="12" cy="9" r="3.5"/><path d="M5 19.5c1-3.5 3.8-5.3 7-5.3s6 1.8 7 5.3"/>'),
+    // 我的
+    idcard: sv('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14.5 10h3.5M14.5 13.5h3.5"/>'),
+    bg: sv('<rect x="5" y="4" width="14" height="14" rx="4" transform="rotate(-8 12 11)"/><path d="M8.5 20.5h9a3 3 0 0 0 3-3v-8"/><circle cx="10" cy="9" r="1.6"/>'),
+    feedback: sv('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5v8a2.5 2.5 0 0 1-2.5 2.5H13l-3 3.5V16H7.5A2.5 2.5 0 0 1 5 13.5z"/><path d="M10.5 8a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.7-.8 1.3M12 12.8h.01"/>'),
+    verify: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.2l2.5 2.5 4.9-5"/>'),
+    teen: sv('<path d="M12 3.5l7 2.8v5.2c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6.3z"/><circle cx="12" cy="10.5" r="1.9"/><circle cx="12" cy="15" r="1.9"/>'),
+    sos: sv('<path d="M12 3.5l7.5 4.3v8.4L12 20.5l-7.5-4.3V7.8z"/><circle cx="12" cy="10" r="2.3"/><path d="M8.3 16c.8-1.6 2.1-2.4 3.7-2.4s2.9.8 3.7 2.4"/>'),
+    more: sv('<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="2.6"/>'),
+    // 陪伴
+    book: sv('<path d="M12 6.5C10 5 7.5 4.5 4.5 5v13c3-.5 5.5 0 7.5 1.5 2-1.5 4.5-2 7.5-1.5V5c-3-.5-5.5 0-7.5 1.5zM12 6.5v13M7 9h2.5M7 12h2.5"/>'),
+    mouse: sv('<rect x="6.5" y="3.5" width="11" height="17" rx="5.5"/><path d="M12 7v3"/>'),
+    shoe: sv('<path d="M4 15.5c0-3 1-6.5 2.5-8.5l3 2 2 3.5c1.5 1.3 4 1.5 6.5 2.3 1.4.5 2 1.3 2 2.7v1H8.5"/><path d="M4 15.5l1 3h3.5M9.5 11l2-1M10.8 13l2-1"/>'),
+    bulb: sv('<path d="M8.5 15.5a6.5 6.5 0 1 1 7 0V17h-7z"/><path d="M9.5 20h5"/>'),
+    pencil: sv('<path d="M5 19l1-4.5L15.5 5 19 8.5 9.5 18z"/><path d="M13.5 7l3.5 3.5"/>'),
+    trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>'),
+    download: sv('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
+    upload: sv('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>'),
+};
+// 底部栏（实心）
+const TABI = {
+    chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.6c5.2 0 9.2 3.2 9.2 7.3s-4 7.3-9.2 7.3c-.9 0-1.8-.1-2.6-.3l-4.2 2.3c-.6.3-1.2-.2-1-.8l.9-3C3.6 15 2.8 13 2.8 10.9c0-4.1 4-7.3 9.2-7.3z"/></svg>',
+    people: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.8" r="4.3" fill="currentColor"/><path fill="currentColor" d="M3.5 19.2c0-3.3 3.8-5.4 8.5-5.4s8.5 2.1 8.5 5.4c0 .8-.6 1.3-1.4 1.3H4.9c-.8 0-1.4-.5-1.4-1.3z"/></svg>',
+    discover: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="currentColor"/><path fill="#f7f7f7" d="M15.6 8.4c.4-.4.1-1.1-.5-.9l-5 1.7c-.3.1-.6.4-.7.7l-1.7 5c-.2.6.5.9.9.5zm-3.6 4.8a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4z"/></svg>',
+    me: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="currentColor"/><path fill="#f7f7f7" d="M7.6 12.6h8.8c.4 0 .6.3.5.7-.6 1.8-2.5 3.1-4.9 3.1s-4.3-1.3-4.9-3.1c-.1-.4.1-.7.5-.7z"/></svg>',
+};
+// 原创的小 logo：黄色圆角方块 + 白色对话框
+const LOGO = (s = 120) => `<svg class="pp-logo" width="${s}" height="${s}" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ppLg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f7d433"/></linearGradient></defs><rect width="120" height="120" rx="34" fill="url(#ppLg)"/><path d="M34 34h52a10 10 0 0 1 10 10v26a10 10 0 0 1-10 10H56l-14 11v-11h-8a10 10 0 0 1-10-10V44a10 10 0 0 1 10-10z" fill="#fff"/><circle cx="50" cy="57" r="4.2" fill="#2b2b2b"/><circle cx="70" cy="57" r="4.2" fill="#2b2b2b"/><path d="M53 66c4 3 10 3 14 0" stroke="#2b2b2b" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`;
+// 原创小吉祥物：一颗黄色软糖
+const MASCOT = `<svg class="pp-mascot" viewBox="0 0 140 120" aria-hidden="true"><defs><radialGradient id="ppMg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffe35a"/><stop offset="1" stop-color="#f5c935"/></radialGradient></defs><path d="M30 92c-14-6-18-28-6-46C36 26 62 14 86 20c26 6 42 30 36 56-5 22-28 34-52 30-16-2-28-8-40-14z" fill="url(#ppMg)"/><ellipse cx="62" cy="56" rx="7" ry="8.5" fill="#3a3228"/><ellipse cx="90" cy="56" rx="7" ry="8.5" fill="#3a3228"/><circle cx="64" cy="53" r="2.2" fill="#fff"/><circle cx="92" cy="53" r="2.2" fill="#fff"/><path d="M68 72c5 5 13 5 18 0" stroke="#3a3228" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="52" cy="70" r="5" fill="#ffb27a" fill-opacity=".7"/><circle cx="102" cy="70" r="5" fill="#ffb27a" fill-opacity=".7"/></svg>`;
+
+/* ---------------- 头像 ---------------- */
+function avatarHTML(p, cls = '') {
+    p = p || {};
+    const name = p.name || '?';
+    if (p.group) return groupAvatar(p, cls);
+    const src = p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || '');
+    if (src) return `<span class="pp-av ${cls}"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('pp-av-txt');this.parentNode.style.background='${colorOf(name)}';this.parentNode.textContent='${esc(initialOf(name))}'"></span>`;
+    return `<span class="pp-av pp-av-txt ${cls}" style="background:${colorOf(name)}">${esc(initialOf(name))}</span>`;
+}
+function groupAvatar(g, cls) {
+    const ms = (g.members || []).slice(0, 4);
+    return `<span class="pp-av pp-av-grid pp-n${ms.length} ${cls}">${ms.map(n => { const p = personByName(n); const src = p && (p.owner ? ownerAvatar() : p.isUser ? curUser().avatar : p.avatar); return src ? `<i><img src="${esc(src)}" alt=""></i>` : `<i style="background:${colorOf(n)}">${esc(initialOf(n))}</i>`; }).join('')}</span>`;
+}
+function personForName(n) { return personByName(n) || { name: n }; }
+
+/* ---------------- 外壳 / 路由 ---------------- */
+let root = null, screen = null, stackEl = null;
+const stack = [];
+let curTab = 'chat';
+function mount() {
+    if (root) return root;
+    root = el(`<div id="pp-root" class="pp-hidden" role="dialog" aria-label="捡手机">
+  <div class="pp-backdrop"></div>
+  <div class="pp-phone">
+    <div class="pp-status"><span class="pp-clock"></span><span class="pp-sicons"><i class="pp-sig"></i><i class="pp-wifi"></i><i class="pp-batt"></i></span></div>
+    <div class="pp-screen">
+      <div class="pp-tabsview"></div>
+      <div class="pp-stack"></div>
+      <div class="pp-layer"></div>
+    </div>
+    <div class="pp-homebar" title="收起手机"><i></i></div>
+  </div>
+  <button type="button" class="pp-xbtn" title="关闭">${I.close}</button>
+</div>`);
+    document.body.appendChild(root);
+    screen = root.querySelector('.pp-screen');
+    stackEl = root.querySelector('.pp-stack');
+    root.querySelector('.pp-homebar').addEventListener('click', close);
+    root.querySelector('.pp-xbtn').addEventListener('click', close);
+    root.querySelector('.pp-backdrop').addEventListener('click', close);
+    root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
+    // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
+    ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
+    const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
+    tick(); setInterval(tick, 20000);
+    window.addEventListener('resize', fit);
+    return root;
+}
+function fit() {
+    if (!root) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const framed = w > 560;
+    root.classList.toggle('pp-framed', framed);
+    const ph = root.querySelector('.pp-phone');
+    if (framed) { const sc = Math.min(1, (h - 40) / 844, (w - 40) / 390); ph.style.transform = `translate(-50%,-50%) scale(${sc})`; }
+    else ph.style.transform = '';
+}
+async function open() {
+    mount(); fit();
+    root.classList.remove('pp-hidden');
+    root.setAttribute('tabindex', '-1'); root.focus({ preventScroll: true });
+    stack.splice(0).forEach(p => p.el.remove());
+    stackEl.innerHTML = '';
+    const ch = curChar();
+    await loadData();
+    if (!ch) { showTabs(); renderNoChar(); return; }
+    if (S().splash) await splash();
+    showTabs();
+    switchTab('chat');
+    setTimeout(showChangelog, 200);
+}
+function close() { if (root) root.classList.add('pp-hidden'); closeLayer(); }
+function splash() {
+    return new Promise(res => {
+        const sp = el(`<div class="pp-splash"><div class="pp-splash-logo">${LOGO(120)}</div><div class="pp-splash-txt">talkmaker</div></div>`);
+        screen.appendChild(sp);
+        setTimeout(() => { sp.classList.add('pp-out'); setTimeout(() => { sp.remove(); }, 300); res(); }, 1300);
+    });
+}
+function renderNoChar() {
+    const v = root.querySelector('.pp-tabsview');
+    v.innerHTML = `<div class="pp-page pp-white"><div class="pp-empty pp-empty-full">${LOGO(72)}<b>还没有捡到手机</b><span>先在酒馆里打开一个角色的聊天，再来捡 TA 的手机。</span></div></div>`;
+}
+
+const TABS = [['chat', '聊天'], ['people', '人物'], ['discover', '发现'], ['me', '我的']];
+function showTabs() {
+    const v = root.querySelector('.pp-tabsview');
+    v.innerHTML = `<div class="pp-tabpage"></div><nav class="pp-tabbar">${TABS.map(([k, n]) => `<button type="button" class="pp-tab" data-tab="${k}">${TABI[k]}<span>${n}</span></button>`).join('')}</nav>`;
+    v.querySelectorAll('.pp-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+}
+function switchTab(k) {
+    curTab = k;
+    const v = root.querySelector('.pp-tabsview');
+    v.querySelectorAll('.pp-tab').forEach(b => b.classList.toggle('pp-on', b.dataset.tab === k));
+    const page = v.querySelector('.pp-tabpage');
+    page.innerHTML = '';
+    page.scrollTop = 0;
+    ({ chat: tabChat, people: tabPeople, discover: tabDiscover, me: tabMe })[k](page);
+}
+function refreshTab() { if (root && !root.classList.contains('pp-hidden')) { const page = root.querySelector('.pp-tabpage'); if (page) { const st = page.scrollTop; switchTab(curTab); page.scrollTop = st; } } }
+
+// 推入一个新页面
+function push(build, cls = '') {
+    const pg = el(`<div class="pp-page pp-push ${cls}"></div>`);
+    stackEl.appendChild(pg);
+    const entry = { el: pg, onPop: null };
+    stack.push(entry);
+    build(pg, entry);
+    requestAnimationFrame(() => pg.classList.add('pp-in'));
+    return entry;
+}
+function pop() {
+    const e = stack.pop(); if (!e) return;
+    if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ }
+    e.el.classList.remove('pp-in');
+    setTimeout(() => e.el.remove(), 260);
+}
+function header(title, opt = {}) {
+    return `<header class="pp-hd ${opt.cls || ''}"><button type="button" class="pp-ib pp-back" aria-label="返回">${I.back}</button><div class="pp-hd-t">${title}</div><div class="pp-hd-r">${opt.right || ''}</div></header>`;
+}
+function bindBack(pg) { pg.querySelectorAll('.pp-back').forEach(b => b.addEventListener('click', pop)); }
+
+/* ---------------- 浮层：动作面板 / 弹窗 / 提示 ---------------- */
+function layer() { return root.querySelector('.pp-layer'); }
+function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { l.innerHTML = ''; }, 220); }
+function actionSheet(items) {
+    const l = layer();
+    const ov = el(`<div class="pp-ov"><div class="pp-sheet">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button></div></div>`);
+    l.innerHTML = ''; l.appendChild(ov);
+    ov.addEventListener('click', e => {
+        const b = e.target.closest('.pp-sheet-i');
+        if (e.target === ov || (b && b.classList.contains('pp-cancel'))) return closeLayer();
+        if (b) { closeLayer(); const it = items[+b.dataset.i]; setTimeout(() => it.fn && it.fn(), 120); }
+    });
+    requestAnimationFrame(() => ov.classList.add('pp-in'));
+}
+function shareSheet(title, text) {
+    const l = layer();
+    const ov = el(`<div class="pp-ov"><div class="pp-share"><div class="pp-share-hd"><b>${esc(title)}</b><button type="button" class="pp-share-x">${I.close}</button></div><div class="pp-share-card"><div class="pp-share-txt">${esc(text)}</div><button type="button" class="pp-share-cp">${I.copy}</button></div></div></div>`);
+    l.innerHTML = ''; l.appendChild(ov);
+    ov.addEventListener('click', e => {
+        if (e.target === ov || e.target.closest('.pp-share-x')) return closeLayer();
+        if (e.target.closest('.pp-share-cp')) copyText(text);
+    });
+    requestAnimationFrame(() => ov.classList.add('pp-in'));
+}
+function dialog(opt) {
+    // opt: {title, text, fields:[{k,label,ph,val,type}], ok, cancel}
+    return new Promise(res => {
+        const l = layer();
+        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
+        l.innerHTML = ''; l.appendChild(ov);
+        const done = v => { closeLayer(); res(v); };
+        ov.querySelector('.pp-dlg-ok').addEventListener('click', () => { const o = {}; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
+        const no = ov.querySelector('.pp-dlg-no'); if (no) no.addEventListener('click', () => done(null));
+        ov.addEventListener('click', e => { if (e.target === ov) done(null); });
+        requestAnimationFrame(() => { ov.classList.add('pp-in'); const f = ov.querySelector('.pp-in'); if (f) f.focus(); });
+    });
+}
+function toast(msg, logo) {
+    if (!root) return;
+    const t = el(`<div class="pp-toast">${logo ? LOGO(22) : ''}<span>${esc(msg)}</span></div>`);
+    root.querySelector('.pp-screen').appendChild(t);
+    requestAnimationFrame(() => t.classList.add('pp-in'));
+    setTimeout(() => t.classList.remove('pp-in'), 1800);
+    setTimeout(() => t.remove(), 2100);
+}
+async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); toast('已复制'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
+}
+function skeleton(kind, n = 6) {
+    if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: n }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}</div>`;
+    if (kind === 'chat') return `<div class="pp-skel pp-skel-chat">${Array.from({ length: n }, (_, i) => `<div class="pp-sk-b ${i % 3 === 2 ? 'pp-r' : ''}"><i style="width:${90 + (i * 37) % 120}px"></i></div>`).join('')}<div class="pp-sk-tip">正在翻看聊天记录…</div></div>`;
+    return `<div class="pp-skel pp-skel-text">${Array.from({ length: n }, (_, i) => `<i style="width:${60 + (i * 23) % 40}%"></i>`).join('')}</div>`;
+}
+function errBox(msg, retry) {
+    const b = el(`<div class="pp-err"><span>${esc(msg || '生成失败')}</span><button type="button" class="pp-pill">重试</button></div>`);
+    b.querySelector('button').addEventListener('click', retry);
+    return b;
+}
+// 通用“懒生成”：有数据就画，没有就骨架 + 生成
+async function lazy(box, has, gen, draw, kind) {
+    if (has()) { draw(); return; }
+    box.innerHTML = skeleton(kind || 'list');
+    try { await gen(); if (box.isConnected) draw(); }
+    catch (e) { console.warn('[捡手机]', e); if (box.isConnected) { box.innerHTML = ''; box.appendChild(errBox(e.message, () => lazy(box, has, gen, draw, kind))); } }
+}
+
+/* ---------------- 更新说明（每个版本一次） ---------------- */
+function showChangelog() {
+    const s = S(); if (s.seenVersion === VERSION) return;
+    dialog({ title: '此次更新了什么', html: true, text: `<div class="pp-cl-v">v${VERSION}</div><ul class="pp-cl">${CHANGELOG.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, ok: '知道了', cancel: false })
+        .then(() => { s.seenVersion = VERSION; saveSettings(); });
+}
+
+/* ===== 30_chat.js ===== */
+/* ---------------- 聊天 tab ---------------- */
+let recFold = false;
+function tabChat(page) {
+    page.innerHTML = `<div class="pp-tophd"><h1>聊天</h1><div class="pp-tophd-r"><button type="button" class="pp-ib pp-go-people" aria-label="人物">${I.card}</button><button type="button" class="pp-ib pp-chat-plus" aria-label="更多">${I.plus}</button></div></div><div class="pp-chatlist-wrap"></div>`;
+    page.querySelector('.pp-go-people').addEventListener('click', () => switchTab('people'));
+    page.querySelector('.pp-chat-plus').addEventListener('click', () => actionSheet([
+        { label: '再生成一个群聊', fn: () => once('group', async () => { toast('正在生成群聊…'); try { await genOneGroup(); refreshTab(); } catch (e) { toast(e.message); } }) },
+        { label: '重新生成联系人和群聊', fn: regenContacts },
+    ]));
+    const box = page.querySelector('.pp-chatlist-wrap');
+    lazy(box, () => !!D.contacts, () => once('contacts', genContacts), () => drawChatList(box), 'list');
+}
+async function regenContacts() {
+    const ok = await dialog({ title: '重新生成？', text: '会清空现在的联系人、群聊和所有聊天记录，换一批新的。', ok: '重新生成' });
+    if (!ok) return;
+    D.contacts = null; D.groups = null; D.world = {}; saveData();
+    switchTab('chat');
+}
+function drawChatList(box) {
+    const cs = D.contacts || [], gs = D.groups || [];
+    const rec = [...cs, ...(D.extra || [])].slice(0, 12);
+    const items = [];
+    // 群聊和私聊交错：按生成时的顺序，群聊插在第 2、4 位附近
+    const rest = cs.slice(); gs.forEach((g, i) => rest.splice(Math.min(rest.length, 1 + i * 2), 0, g));
+    rest.forEach(x => items.push(x));
+    box.innerHTML = `<section class="pp-rec ${recFold ? 'pp-fold' : ''}"><div class="pp-rec-hd"><span>推荐人物</span><button type="button" class="pp-ib pp-rec-t">${recFold ? I.expand : I.collapse}</button></div><div class="pp-rec-row">${rec.map(p => `<button type="button" class="pp-rec-i" data-id="${p.id}">${avatarHTML(p, 'pp-av54')}<span>${esc(p.name)}</span></button>`).join('')}</div></section>
+<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}">${avatarHTML(c, 'pp-av54')}<div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
+    box.querySelector('.pp-rec-t').addEventListener('click', () => { recFold = !recFold; drawChatList(box); });
+    box.querySelectorAll('.pp-rec-i').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
+    box.querySelectorAll('.pp-ci').forEach(b => b.addEventListener('click', () => {
+        const c = b.dataset.g ? gs.find(x => x.id === b.dataset.id) : (cs.find(x => x.id === b.dataset.id));
+        if (c) openChat(c);
+    }));
+}
+function findChat(id) { return (D.contacts || []).find(x => x.id === id) || (D.groups || []).find(x => x.id === id) || (D.extra || []).find(x => x.id === id); }
+
+/* ---------------- 聊天页 ---------------- */
+function bubbleHTML(x, c, opt = {}) {
+    if (x.t === 'time') return `<div class="pp-tsep">${esc(x.text)}</div>`;
+    if (x.k === 'recall') return `<div class="pp-tsep pp-recall">${esc(x.me ? '你' : (c.group ? x.from : '对方'))}撤回了一条消息</div>`;
+    const p = x.me ? { owner: true, name: ownerName() } : (c.group || opt.story ? personForName(x.from) : c);
+    let inner = '';
+    switch (x.k) {
+        case 'img': inner = `<div class="pp-mimg"><div class="pp-mimg-in">${I.photo}<span>${esc(x.text || '图片')}</span></div></div>`; break;
+        case 'sticker': inner = `<div class="pp-mstk"><div class="pp-mstk-face">${stickerFace(x.text)}</div><span>${esc(x.text || '表情')}</span></div>`; break;
+        case 'voice': inner = `<div class="pp-bb pp-mvoice" style="width:${Math.min(210, 76 + x.sec * 4)}px"><span class="pp-wave"><i></i><i></i><i></i></span><span>${x.sec}''</span></div>${x.text ? `<div class="pp-mv-txt">${esc(x.text)}</div>` : ''}`; break;
+        case 'hb': inner = `<div class="pp-mpay pp-hb"><div class="pp-mpay-t"><span class="pp-hb-ic"></span><b>${esc(x.text || '恭喜发财，大吉大利')}</b></div><div class="pp-mpay-b">红包</div></div>`; break;
+        case 'tf': inner = `<div class="pp-mpay pp-tf"><div class="pp-mpay-t"><span class="pp-tf-ic">¥</span><div><b>¥${esc(x.amount || '0')}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></div><div class="pp-mpay-b">转账</div></div>`; break;
+        case 'loc': inner = `<div class="pp-mloc"><b>${esc(x.text || '位置')}</b><div class="pp-mloc-map">${I.location}</div></div>`; break;
+        default: inner = `<div class="pp-bb">${esc(x.text)}</div>`;
+    }
+    const showAv = !x.me || opt.myAv;
+    const nm = (!x.me && (c.group || opt.story)) || (x.me && opt.story) ? `<div class="pp-mn">${esc(x.from === '我' ? ownerName() : x.from)}</div>` : (!x.me ? `<div class="pp-mn">${esc(c.name)}</div>` : '');
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+}
+function stickerFace(t) {
+    const h = hash(t || 'x') % 4;
+    const mouths = ['<path d="M22 34c4 4 12 4 16 0" stroke="#3a3228" stroke-width="3" fill="none" stroke-linecap="round"/>', '<ellipse cx="30" cy="36" rx="5" ry="4" fill="#3a3228"/>', '<path d="M23 37c4-4 10-4 14 0" stroke="#3a3228" stroke-width="3" fill="none" stroke-linecap="round"/>', '<path d="M22 35h16" stroke="#3a3228" stroke-width="3" stroke-linecap="round"/>'];
+    const cols = ['#ffe27a', '#ffd0c2', '#cfe6ff', '#d9f2c7'];
+    return `<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="${cols[h]}"/><circle cx="22" cy="25" r="3.2" fill="#3a3228"/><circle cx="38" cy="25" r="3.2" fill="#3a3228"/>${mouths[h]}</svg>`;
+}
+// 给没有具体时间的消息补上小时间（按最近的 #时间 行）
+function stampTimes(log) {
+    let base = null;
+    return log.map((x, i) => {
+        if (x.t === 'time') { const m = String(x.text).match(/(\d{1,2})[:：](\d{2})/); base = m ? { h: +m[1] + (/下午|晚上|晚/.test(x.text) && +m[1] < 12 ? 12 : 0), m: +m[2] } : null; return x; }
+        if (base && !x.tm) { const mm = base.m + Math.floor(i / 3); const h = (base.h + Math.floor(mm / 60)) % 24; return { ...x, tm: String(h).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }; }
+        return x;
+    });
+}
+function openChat(c) {
+    push((pg, entry) => {
+        const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(c.name);
+        pg.classList.add('pp-chatpage');
+        if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span><button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
+<div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
+<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="语音">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div></div>`;
+        bindBack(pg);
+        const body = pg.querySelector('.pp-chat-inner');
+        const scroller = pg.querySelector('.pp-chat-body');
+        const intro = () => {
+            const ch = curChar() || { name: 'TA' };
+            const txt = c.group ? `这是「${ch.name}」所在的群聊「${c.name}」，成员：${(c.members || []).join('、')}。` : c.isUser ? `「${ch.name}」给你的备注是「${c.name}」。翻翻看，TA和你都聊了些什么。` : `${c.name}：${c.relation || '联系人'}${c.intro ? '。' + c.intro : ''}`;
+            return `<div class="pp-intro">${esc(txt)}</div><div class="pp-mode-pill">聊天模式：剧情模式 <span>⇆</span></div>`;
+        };
+        const draw = () => {
+            body.innerHTML = intro() + stampTimes(c.log || []).map(x => bubbleHTML(x, c, { myAv: D.showMyAvatar })).join('');
+            scroller.scrollTop = scroller.scrollHeight;
+        };
+        const load = () => lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
+        load();
+        const regen = more => once('chat:' + c.id, async () => {
+            if (!more) { c.log = null; }
+            const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成…'}</div>`);
+            if (more) body.appendChild(tip); else body.innerHTML = intro() + skeleton('chat');
+            scroller.scrollTop = scroller.scrollHeight;
+            try { await genChat(c, more); } catch (e) { toast(e.message); }
+            tip.remove(); draw(); refreshTab();
+        });
+        pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
+            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }]),
+            { label: '继续生成聊天记录', fn: () => regen(true) },
+            { label: '重新生成聊天记录', fn: () => regen(false) },
+            { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name).replace(/^我：/gm, ownerName() + '：')) },
+        ]));
+        // 输入：捡到手机的人冒充机主发消息
+        const inp = pg.querySelector('.pp-ci-in');
+        const send = async (item) => {
+            if (!c.log) c.log = [];
+            c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+            c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
+            const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+            try { const r = await once('reply:' + c.id, () => genReply(c, item.text || '')); if (r) r.forEach(x => { x.tm = nowHM(); }); }
+            catch (e) { toast(e.message); }
+            typing.remove(); draw(); saveData();
+        };
+        const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; send({ k: 'text', text: v }); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
+        pg.querySelector('.pp-ci-send').addEventListener('click', () => { if (inp.value.trim()) doSend(); else toast('表情包功能需要先输入文字哦'); });
+        pg.querySelector('.pp-ci-v').addEventListener('click', () => inp.focus());
+        pg.querySelector('.pp-ci-gift').addEventListener('click', () => send({ k: 'hb', text: '送你的小礼物' }));
+        // 加号面板
+        const panel = pg.querySelector('.pp-cpanel');
+        let pidx = 0;
+        const P = [
+            [['照片', I.photo, 'img'], ['红包', I.redpack, 'hb'], ['转账', I.transfer, 'tf'], ['位置', I.location, 'loc'], ['添加日期', I.calendar, 'date'], ['小剧场', I.theater, 'more'], ['发布香香饭', I.bowl, 'post'], ['快速截图', I.shot, 'shot']],
+            [['快速录屏', I.rec, 'rec'], ['字体大小', I.font, 'font'], ['头像显示', I.avatarShow, 'av']],
+        ];
+        const drawPanel = () => {
+            panel.innerHTML = `<div class="pp-cp-grid">${P[pidx].map(([n, ic, k]) => `<button type="button" class="pp-cp-i" data-k="${k}"><span class="pp-cp-c">${ic}</span><span>${n}</span></button>`).join('')}</div><div class="pp-cp-dots"><i class="${pidx === 0 ? 'pp-on' : ''}"></i><i class="${pidx === 1 ? 'pp-on' : ''}"></i></div>`;
+        };
+        drawPanel();
+        let sx = 0;
+        panel.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+        panel.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) { pidx = dx < 0 ? 1 : 0; drawPanel(); } });
+        panel.addEventListener('click', async e => {
+            const d = e.target.closest('.pp-cp-dots i'); if (d) { pidx = [...d.parentNode.children].indexOf(d); drawPanel(); return; }
+            const b = e.target.closest('.pp-cp-i'); if (!b) return;
+            const k = b.dataset.k;
+            if (k === 'img') { const r = await dialog({ title: '发送照片', fields: [{ k: 'v', ph: '照片里拍的是什么' }], ok: '发送' }); if (r && r.v) send({ k: 'img', text: r.v }); }
+            else if (k === 'hb') { const r = await dialog({ title: '发红包', fields: [{ k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (r) send({ k: 'hb', text: r.v || '恭喜发财，大吉大利' }); }
+            else if (k === 'tf') { const r = await dialog({ title: '转账', fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (r && r.a) send({ k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n }); }
+            else if (k === 'loc') { const r = await dialog({ title: '发送位置', fields: [{ k: 'v', ph: '地点名称' }], ok: '发送' }); if (r && r.v) send({ k: 'loc', text: r.v }); }
+            else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); saveData(); draw(); } }
+            else if (k === 'more') regen(true);
+            else if (k === 'post') { toast('正在把这段聊天改写成香香饭…'); try { const p = await once('post', () => genPost(`以「${c.name}」${c.group ? '这个群' : ''}和${ownerName()}的这段聊天为素材：\n${logToText((c.log || []).slice(-30), ownerName(), c.name)}`)); if (p) { toast('发布成功', true); openPost(p); } } catch (er) { toast(er.message); } }
+            else if (k === 'shot' || k === 'rec') toast('请使用手机自带的截图 / 录屏');
+            else if (k === 'font') { D.fontBig = !D.fontBig; saveData(); pg.querySelector('.pp-chat-body').classList.toggle('pp-big', D.fontBig); toast(D.fontBig ? '已切换为大字体' : '已切换为标准字体'); }
+            else if (k === 'av') { D.showMyAvatar = !D.showMyAvatar; saveData(); draw(); toast(D.showMyAvatar ? '已显示我的头像' : '已隐藏我的头像'); }
+        });
+        pg.querySelector('.pp-cplus').addEventListener('click', () => { const on = pg.classList.toggle('pp-panel-on'); pg.querySelector('.pp-cplus').classList.toggle('pp-rot', on); if (on) setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); });
+        inp.addEventListener('focus', () => { pg.classList.remove('pp-panel-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); });
+    });
+}
+
+/* ===== 40_people.js ===== */
+/* ---------------- 人物 tab ---------------- */
+let peopleSub = 'ai';
+function tabPeople(page) {
+    page.innerHTML = `<div class="pp-tophd pp-tophd-tabs"><div class="pp-ptabs">${[['ai', 'AI人物'], ['kl', '角色扩列'], ['xxf', '香香饭']].map(([k, n]) => `<button type="button" class="pp-ptab ${peopleSub === k ? 'pp-on' : ''}" data-k="${k}">${n}</button>`).join('')}</div><div class="pp-tophd-r"><button type="button" class="pp-ib pp-people-plus" aria-label="添加">${I.plus}</button></div></div><div class="pp-psub"></div>`;
+    page.querySelectorAll('.pp-ptab').forEach(b => b.addEventListener('click', () => { peopleSub = b.dataset.k; tabPeople(page); }));
+    page.querySelector('.pp-people-plus').addEventListener('click', () => {
+        if (peopleSub === 'xxf') return newPost(page);
+        openCreateCard();
+    });
+    const box = page.querySelector('.pp-psub');
+    if (peopleSub === 'ai') drawAiPeople(box);
+    else if (peopleSub === 'kl') drawKuolie(box);
+    else drawXxf(box);
+}
+function drawAiPeople(box) {
+    box.innerHTML = `<button type="button" class="pp-search">${I.search}<span>点击搜索人物</span></button><div class="pp-plist"></div>`;
+    const list = box.querySelector('.pp-plist');
+    const draw = (q) => {
+        const ps = allPeople().filter(p => !q || p.name.includes(q) || (p.intro || '').includes(q) || (p.relation || '').includes(q));
+        list.innerHTML = ps.map(p => `<button type="button" class="pp-pi" data-id="${p.id}">${avatarHTML(p, 'pp-av88 pp-sq')}<div class="pp-pi-m"><b>${esc(p.name)}${genderBadge(p.gender)}</b><p>${esc(p.owner ? (curChar() || {}).desc || '' : [p.relation, p.intro].filter(Boolean).join('｜'))}</p></div></button>`).join('') || '<div class="pp-empty">没有找到</div>';
+        list.querySelectorAll('.pp-pi').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
+    };
+    box.querySelector('.pp-search').addEventListener('click', async () => {
+        const r = await dialog({ title: '搜索人物', fields: [{ k: 'q', ph: '名字 / 关系 / 关键词' }], ok: '搜索' });
+        if (r) draw(r.q);
+    });
+    lazy(list, () => !!D.contacts, () => once('contacts', genContacts), () => draw(''), 'list');
+}
+function genderBadge(g) {
+    if (g === '男') return '<span class="pp-gd pp-gd-m">♂</span>';
+    if (g === '女') return '<span class="pp-gd pp-gd-f">♀</span>';
+    return '';
+}
+
+/* ---------------- 人物详情 ---------------- */
+const WORLD_ICON = {
+    browse: '<svg viewBox="0 0 48 48"><circle cx="24" cy="16" r="8" fill="#ffc3d6"/><circle cx="15" cy="25" r="8" fill="#ffb0c8"/><circle cx="33" cy="25" r="8" fill="#ffb0c8"/><circle cx="19" cy="34" r="8" fill="#ff9fbc"/><circle cx="29" cy="34" r="8" fill="#ff9fbc"/><circle cx="24" cy="26" r="5.5" fill="#ffe27a"/></svg>',
+    spend: '<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="25" rx="7" fill="#ffcf5a"/><rect x="6" y="13" width="36" height="8" rx="4" fill="#f5b83a"/><rect x="28" y="22" width="14" height="10" rx="5" fill="#fff3c4"/><circle cx="34" cy="27" r="2.3" fill="#f5b83a"/></svg>',
+    loc: '<svg viewBox="0 0 48 48"><path d="M8 27l30-14c3-1.3 5 1.5 3 3.5L22 35l-2 8-5-7-8-3c-2-.8-1.6-5 1-6z" fill="#8ecbff"/><path d="M22 35l-2 8-5-7z" fill="#5aa9f0"/></svg>',
+    note: '<svg viewBox="0 0 48 48"><rect x="11" y="7" width="27" height="34" rx="5" fill="#ffd07a"/><rect x="15" y="12" width="19" height="25" rx="3" fill="#fff6dc"/><path d="M19 19h11M19 24h11M19 29h7" stroke="#f0b24a" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    mail: '<svg viewBox="0 0 48 48"><path d="M30 8a14 14 0 1 0 8 24A12 12 0 0 1 30 8z" fill="#ffd66b"/><circle cx="35" cy="13" r="2" fill="#ffe9a8"/><circle cx="40" cy="20" r="1.5" fill="#ffe9a8"/></svg>',
+    mood: '<svg viewBox="0 0 48 48"><path d="M24 40S9 31 9 19.5A8 8 0 0 1 24 15a8 8 0 0 1 15 4.5C39 31 24 40 24 40z" fill="#ff8a9c"/><path d="M17 17c1.5-2 3.5-2.5 5-2" stroke="#ffd0d8" stroke-width="2.4" stroke-linecap="round"/></svg>',
+};
+function openPerson(id) {
+    const p = personById(id);
+    if (!p) return toast('找不到这个人物');
+    push((pg) => {
+        pg.classList.add('pp-white');
+        let tab = 'world';
+        const intimacy = 50 + hash(p.name) % 900;
+        pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-add">${I.addUser}</button><button type="button" class="pp-ib pp-pd-share">${I.share}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><div class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimacy}</span></div><em>亲密度</em></div></div>
+<div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
+        bindBack(pg);
+        const body = pg.querySelector('.pp-pd-body');
+        const draw = () => {
+            if (tab === 'world') {
+                body.innerHTML = `<div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i></button>`).join('')}</div>`;
+                body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorld(p, b.dataset.k)));
+            } else {
+                const ch = curChar() || {};
+                const txt = p.owner ? [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('情境：' + ch.scenario)].filter(Boolean).join('\n\n') : [p.relation && ('关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / ')), p.isUser ? `这是「${ch.name || 'TA'}」手机里给${userName()}的备注。` : ''].filter(Boolean).join('\n\n');
+                body.innerHTML = `<div class="pp-setting">${esc(txt || '暂无设定')}</div>`;
+            }
+        };
+        draw();
+        pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
+        pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
+        pg.querySelector('.pp-pd-add').addEventListener('click', () => toast('添加成功', true));
+        pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
+        pg.querySelector('.pp-pd-menu').addEventListener('click', () => actionSheet([
+            { label: '点赞', fn: () => toast('点赞成功') },
+            { label: '踩一下', fn: () => toast('已收到你的反馈') },
+            { label: '纠错', fn: () => { if (D.world[p.id]) delete D.world[p.id]; saveData(); toast('已清空TA的世界，点开卡片会重新生成'); } },
+            { label: '举报', fn: () => toast('举报成功') },
+            { label: '停止拟人化', danger: true, fn: () => toast('已停止拟人化') },
+            ...(p.owner ? [] : [{ label: '删除人物', danger: true, fn: async () => { const ok = await dialog({ title: '删除人物', text: `确定删除「${p.name}」和TA的聊天记录吗？`, ok: '删除' }); if (!ok) return; D.contacts = (D.contacts || []).filter(x => x.id !== p.id); D.extra = (D.extra || []).filter(x => x.id !== p.id); saveData(); pop(); refreshTab(); toast('已删除'); } }]),
+        ]));
+    }, 'pp-white');
+}
+function openWorld(p, k) {
+    const def = WORLD_CARDS.find(x => x.k === k);
+    push((pg) => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-who">${avatarHTML(p, 'pp-av38')}<span>${esc(p.name)} 的${def.name}</span></div><div class="pp-w-list"></div></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-w-list');
+        const get = () => D.world[p.id] && D.world[p.id][k];
+        const draw = () => { box.innerHTML = worldItems(k, get()); };
+        const run = () => lazy(box, () => !!get(), () => once('world:' + p.id + k, () => genWorld(p, k)), draw, 'text');
+        run();
+        pg.querySelector('.pp-w-re').addEventListener('click', () => { if (D.world[p.id]) delete D.world[p.id][k]; run(); });
+    });
+}
+function worldItems(k, arr) {
+    arr = arr || [];
+    const t = x => `<time>${esc(x.time || '')}</time>`;
+    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b></div>${t(x)}</div>`).join('')}</div>`;
+    if (k === 'spend') return `<div class="pp-card">${arr.map(x => { const a = String(x.amount || ''); const plus = /^\+/.test(a); return `<div class="pp-wl"><div class="pp-wl-m"><b>${esc(x.item || '')}</b><small>${esc(x.time || '')}</small></div><span class="pp-amt ${plus ? 'pp-plus' : ''}">${esc(a)}</span></div>`; }).join('')}</div>`;
+    if (k === 'loc') return `<div class="pp-tl">${arr.map(x => `<div class="pp-tl-i"><i></i><div><b>${esc(x.place || '')}</b><small>${esc([x.time, x.note].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>`;
+    if (k === 'note') return arr.map(x => `<div class="pp-card pp-note"><b>${esc(x.title || '')}</b><p>${esc(x.content || '')}</p>${t(x)}</div>`).join('');
+    if (k === 'mail') return arr.map(x => `<div class="pp-card pp-mail"><div class="pp-mail-h"><b>${esc(x.from || '')}</b>${t(x)}</div><div class="pp-mail-s">${esc(x.subject || '')}</div><p>${esc(x.content || '')}</p></div>`).join('');
+    if (k === 'mood') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl pp-mood"><div class="pp-wl-m"><b>${esc(x.mood || '')}<em>${esc(String(x.score == null ? '' : x.score))}</em></b><div class="pp-bar"><i style="width:${clamp(+x.score || 0, 0, 100)}%"></i></div><p>${esc(x.text || '')}</p></div>${t(x)}</div>`).join('')}</div>`;
+    return '';
+}
+
+/* ---------------- 角色扩列 ---------------- */
+let matches = [];
+function drawKuolie(box) {
+    const ch = curChar() || { name: 'TA' };
+    const orbit = [...(D.extra || []), ...(D.contacts || [])].slice(0, 6);
+    const pos = [[12, 30], [84, 22], [90, 64], [8, 70], [50, 4], [50, 96]];
+    box.innerHTML = `<div class="pp-orbit"><div class="pp-orb1"></div><div class="pp-orb2"></div>
+${orbit.map((p, i) => `<button type="button" class="pp-orb-av" style="left:${pos[i][0]}%;top:${pos[i][1]}%" data-id="${p.id}">${avatarHTML(p, 'pp-av44')}</button>`).join('')}
+<i class="pp-orb-dot" style="left:30%;top:9%"></i><i class="pp-orb-dot" style="left:76%;top:86%"></i><i class="pp-orb-dot pp-sm" style="left:20%;top:84%"></i><i class="pp-orb-dot pp-sm" style="left:93%;top:44%"></i>
+<div class="pp-orb-c"><div class="pp-orb-tip">当前角色</div><button type="button" class="pp-orb-me">${avatarHTML({ owner: true, name: ch.name }, 'pp-av96')}<span class="pp-orb-plus">${I.plus}</span></button><b>点击添加扩列角色</b></div></div>
+<div class="pp-match"></div>
+<div class="pp-kl-foot"><button type="button" class="pp-ybtn pp-find">寻找同频角色</button></div>`;
+    box.querySelectorAll('.pp-orb-av').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
+    box.querySelector('.pp-orb-me').addEventListener('click', openCreateCard);
+    const mb = box.querySelector('.pp-match');
+    const drawM = () => {
+        mb.innerHTML = matches.map(m => `<div class="pp-mc">${avatarHTML(m, 'pp-av54')}<div class="pp-mc-m"><b>${esc(m.name)}${genderBadge(m.gender)}</b><div class="pp-tags">${m.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div><p>${esc(m.intro)}</p></div><button type="button" class="pp-ypill" data-id="${m.id}">添加</button></div>`).join('');
+        mb.querySelectorAll('.pp-ypill').forEach(b => b.addEventListener('click', () => {
+            const m = matches.find(x => x.id === b.dataset.id); if (!m) return;
+            D.extra = [m, ...(D.extra || [])]; matches = matches.filter(x => x !== m); saveData();
+            toast('添加成功', true); drawKuolie(box);
+        }));
+    };
+    drawM();
+    box.querySelector('.pp-find').addEventListener('click', async () => {
+        mb.innerHTML = skeleton('list', 3);
+        try { const r = await once('match', genMatches); if (r) matches = r; } catch (e) { toast(e.message); }
+        drawM();
+    });
+}
+const KL_TAGS = ['温柔', '高冷', '毒舌', '话痨', '社恐', '腹黑', '学霸', '运动系', '文艺', '夜猫子', '吃货', '游戏宅', '傲娇', '年下', '年上', '同担', '树洞', '搭子'];
+function openCreateCard() {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        const sel = new Set();
+        let avatar = '';
+        pg.innerHTML = `${header('创建扩列卡片', { right: '<button type="button" class="pp-hd-txt pp-done">+完成</button>' })}<div class="pp-scroll pp-form">
+<div class="pp-f-av"><label class="pp-f-avbox"><span class="pp-f-avimg">${TABI.people}</span><input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-kl-name" maxlength="15" placeholder="请输入昵称"><em class="pp-cnt">0/15</em></div>
+<div class="pp-f-row pp-f-rowc"><span>点击选择剧组</span><span class="pp-chev">${I.chevR}</span></div>
+<div class="pp-f-row pp-f-col"><span>扩列标签</span><div class="pp-chips">${KL_TAGS.map(t => `<button type="button" class="pp-chip" data-t="${t}">${t}</button>`).join('')}</div></div>
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-kl-intro" maxlength="100" placeholder="简单介绍一下TA吧"></textarea></div></div>`;
+        bindBack(pg);
+        const nm = pg.querySelector('.pp-kl-name');
+        nm.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${nm.value.length}/15`; });
+        pg.querySelectorAll('.pp-chip').forEach(b => b.addEventListener('click', () => { if (sel.has(b.dataset.t)) sel.delete(b.dataset.t); else if (sel.size < 4) sel.add(b.dataset.t); b.classList.toggle('pp-on', sel.has(b.dataset.t)); }));
+        pg.querySelector('.pp-f-rowc').addEventListener('click', () => toast('剧组就是当前这部手机的主人'));
+        const fi = pg.querySelector('input[type=file]');
+        pg.querySelector('.pp-f-up').addEventListener('click', () => fi.click());
+        fi.addEventListener('change', () => readImg(fi.files[0], 240).then(d => { avatar = d; pg.querySelector('.pp-f-avimg').innerHTML = `<img src="${d}" alt="">`; }));
+        pg.querySelector('.pp-done').addEventListener('click', () => {
+            const name = nm.value.trim(); if (!name) return toast('请输入昵称');
+            const p = { id: uid(), name, gender: '', tags: [...sel], intro: pg.querySelector('.pp-kl-intro').value.trim(), relation: '扩列好友', avatar, log: null };
+            D.extra = [p, ...(D.extra || [])]; saveData();
+            pop(); toast('添加成功', true); refreshTab();
+        });
+    });
+}
+function readImg(file, max) {
+    return new Promise((res, rej) => {
+        if (!file) return rej(new Error('no file'));
+        const r = new FileReader();
+        r.onload = () => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.85)); }; img.onerror = rej; img.src = r.result; };
+        r.onerror = rej; r.readAsDataURL(file);
+    });
+}
+
+/* ---------------- 香香饭 ---------------- */
+function drawXxf(box) {
+    const ps = D.posts || [];
+    if (!ps.length) {
+        box.innerHTML = `<div class="pp-empty-card">${I.bowl}<span>这里是空的～点击右上角+号做饭吧</span></div>`;
+        return;
+    }
+    box.innerHTML = `<div class="pp-xlist">${ps.map(p => `<button type="button" class="pp-xc" data-id="${p.id}"><div class="pp-xc-prev">${p.pages[0].filter(x => x.t === 'msg').slice(0, 3).map(x => `<div class="pp-xc-b ${x.me ? 'pp-r' : ''}">${esc(previewOf(x))}</div>`).join('')}</div><b>${esc(p.title)}</b><div class="pp-xc-f">${avatarHTML({ name: p.author }, 'pp-av20')}<span>${esc(p.author)}</span><em>${I.heart}${p.likes + (p.liked ? 1 : 0)}</em></div></button>`).join('')}</div>`;
+    box.querySelectorAll('.pp-xc').forEach(b => b.addEventListener('click', () => { const p = ps.find(x => x.id === b.dataset.id); if (p) openPost(p); }));
+}
+async function newPost(page) {
+    const r = await dialog({ title: '做一份香香饭', text: '生成一篇只由聊天记录组成的捡手机文学。', fields: [{ k: 'seed', ph: '想看的情节（选填）', type: 'textarea' }], ok: '开始做饭' });
+    if (!r) return;
+    peopleSub = 'xxf'; tabPeople(page);
+    const box = page.querySelector('.pp-psub');
+    const tip = el(`<div class="pp-gen-card">${skeleton('text', 4)}<span>正在做饭…</span></div>`);
+    box.prepend(tip);
+    try { const p = await once('post', () => genPost(r.seed)); if (p) { tabPeople(page); openPost(p); } }
+    catch (e) { tip.remove(); box.prepend(errBox(e.message, () => newPost(page))); }
+}
+function openPost(p) {
+    push((pg) => {
+        pg.classList.add('pp-chatpage', 'pp-postpage');
+        let idx = 0;
+        const ttl = (p.cast && p.cast.length ? p.cast : [p.title]).join('、');
+        pg.innerHTML = `${header(esc(ttl), { cls: 'pp-hd-chat', right: '<span class="pp-tt-pill">太太榜</span>' })}<div class="pp-post-title">${esc(p.title)}</div><div class="pp-chat-body pp-post-body"><div class="pp-chat-inner"></div></div><div class="pp-swipe-hint">← 左滑翻页 <span class="pp-pg-no"></span></div>
+<div class="pp-post-bar">${avatarHTML({ name: p.author }, 'pp-av32')}<span class="pp-pb-n">${esc(p.author)}</span><button type="button" class="pp-follow">关注</button><button type="button" class="pp-pb-i pp-like">${I.heart}<span></span></button><button type="button" class="pp-pb-i pp-fav">${I.star}<span>收藏</span></button><button type="button" class="pp-pb-i pp-cmt">${I.comment}<span>评论</span></button></div>`;
+        bindBack(pg);
+        const inner = pg.querySelector('.pp-chat-inner');
+        const sc = pg.querySelector('.pp-post-body');
+        const fake = { name: '', group: true, members: [] };
+        const draw = () => {
+            inner.innerHTML = p.pages[idx].map(x => bubbleHTML(x, fake, { story: true, myAv: true, noTime: true })).join('');
+            sc.scrollTop = 0;
+            pg.querySelector('.pp-pg-no').textContent = `${idx + 1}/${p.pages.length}`;
+            pg.querySelector('.pp-like span').textContent = p.likes + (p.liked ? 1 : 0);
+            pg.querySelector('.pp-like').classList.toggle('pp-on', !!p.liked);
+            pg.querySelector('.pp-fav').classList.toggle('pp-on', !!p.fav);
+        };
+        draw();
+        const go = d => { const n = idx + d; if (n < 0) return toast('已经是第一页'); if (n >= p.pages.length) return toast('已经是最后一页'); idx = n; sc.classList.add(d > 0 ? 'pp-fl' : 'pp-fr'); setTimeout(() => sc.classList.remove('pp-fl', 'pp-fr'), 250); draw(); };
+        let sx = 0, sy = 0;
+        sc.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        sc.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1); });
+        let mx = null;
+        sc.addEventListener('mousedown', e => { mx = e.clientX; });
+        sc.addEventListener('mouseup', e => { if (mx != null && Math.abs(e.clientX - mx) > 60) go(e.clientX < mx ? 1 : -1); mx = null; });
+        pg.querySelector('.pp-swipe-hint').addEventListener('click', () => go(1));
+        pg.querySelector('.pp-like').addEventListener('click', () => { p.liked = !p.liked; saveData(); draw(); });
+        pg.querySelector('.pp-fav').addEventListener('click', () => { p.fav = !p.fav; saveData(); draw(); toast(p.fav ? '已收藏' : '已取消收藏'); });
+        pg.querySelector('.pp-follow').addEventListener('click', e => { e.currentTarget.classList.toggle('pp-on'); e.currentTarget.textContent = e.currentTarget.classList.contains('pp-on') ? '已关注' : '关注'; });
+        pg.querySelector('.pp-cmt').addEventListener('click', () => actionSheet([
+            { label: '分享文本', fn: () => shareSheet('分享文本', `《${p.title}》\n` + p.pages.map((pgx, i) => `—— 第${i + 1}页 ——\n` + logToText(pgx, p.right, '').replace(/^我：/gm, p.right + '：')).join('\n')) },
+            { label: '删除这份香香饭', danger: true, fn: () => { D.posts = (D.posts || []).filter(x => x !== p); saveData(); pop(); refreshTab(); } },
+        ]));
+    });
+}
+
+/* ===== 50_discover.js ===== */
+/* ---------------- 发现 tab ---------------- */
+const DISC_IC = {
+    moments: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#86cf5f"/><circle cx="15" cy="15" r="7.5" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="15" cy="15" r="2.6" fill="#fff"/></svg>',
+    forum: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#69aff2"/><path d="M8.5 11.5a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-4l-3.5 2.6V19.5a3 3 0 0 1-2.5-3z" fill="#fff"/></svg>',
+    space: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#f4a77c"/><path d="M15 7.5l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5-3.7-3.4 5-.6z" fill="#fff"/></svg>',
+    company: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#f6a24f"/><path d="M15 22s-7-4.2-7-9.2A3.9 3.9 0 0 1 15 10.6a3.9 3.9 0 0 1 7 2.2c0 5-7 9.2-7 9.2z" fill="#fff"/></svg>',
+    welfare: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#f6d35c"/><path d="M8 13h14v9H8zM7 10.5h16v3H7zM15 10.5V22M15 10.5c-1-2.4-4.5-3-4.5-1s3.5 1 4.5 1zm0 0c1-2.4 4.5-3 4.5-1s-3.5 1-4.5 1z" fill="#fff"/></svg>',
+    archive: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#6c9df0"/><path d="M8 10.5a2 2 0 0 1 2-2h3.5l1.8 2H20a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#fff"/></svg>',
+};
+function tabDiscover(page) {
+    const g = (rows) => `<div class="pp-dgroup">${rows.map(([k, n]) => `<button type="button" class="pp-drow" data-k="${k}"><i class="pp-dic">${DISC_IC[k]}</i><span>${n}</span>${k === 'welfare' && !checkedToday() ? '<em class="pp-dot"></em>' : ''}</button>`).join('')}</div>`;
+    page.innerHTML = `<div class="pp-tophd"><h1>发现</h1></div><div class="pp-disc">${g([['moments', '朋友圈'], ['forum', '论坛体'], ['space', '空间']])}${g([['company', '陪伴模式'], ['welfare', '福利屋']])}${g([['archive', '存档']])}</div>`;
+    page.querySelectorAll('.pp-drow').forEach(b => b.addEventListener('click', () => ({ moments: openMoments, forum: openForum, space: openSpace, company: openCompany, welfare: openWelfare, archive: openArchive })[b.dataset.k]()));
+}
+
+/* 朋友圈 */
+function openMoments() {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        pg.innerHTML = `${header('朋友圈', { right: `<button type="button" class="pp-ib pp-m-re" aria-label="重新生成">${I.refresh}</button><button type="button" class="pp-ib pp-m-add" aria-label="发圈">${I.plus}</button>` })}<div class="pp-scroll pp-mlist"></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-mlist');
+        const draw = () => {
+            box.innerHTML = (D.moments || []).map(m => {
+                const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
+                return `<div class="pp-mo">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
+            }).join('') || '<div class="pp-empty">还没有动态</div>';
+        };
+        const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), draw, 'list');
+        run();
+        pg.querySelector('.pp-m-re').addEventListener('click', () => { D.moments = null; run(); });
+        pg.querySelector('.pp-m-add').addEventListener('click', () => openPostMoment(draw));
+    });
+}
+function openPostMoment(after) {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        let type = 'ai';
+        pg.innerHTML = `${header('发圈', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button><div class="pp-addimg-desc"></div>
+<div class="pp-f-row"><span>类型</span><div class="pp-chips pp-chips-in"><button type="button" class="pp-chip pp-on pp-dark" data-t="ai">AI回复</button><button type="button" class="pp-chip" data-t="custom">自定义</button></div></div>
+<div class="pp-f-row pp-f-rowc"><span class="pp-f-ic">${I.edit}</span><span>指定互动人物</span><span class="pp-who-v"></span></div>
+<div class="pp-f-row"><span class="pp-f-ic">${I.photo}</span><span>图像识别(10金币)</span><label class="pp-switch"><input type="checkbox" disabled><i></i></label></div></div>`;
+        bindBack(pg);
+        let img = '';
+        pg.querySelector('.pp-addimg').addEventListener('click', async () => { const r = await dialog({ title: '添加配图', fields: [{ k: 'v', ph: '配图里是什么', val: img }], ok: '好' }); if (r) { img = r.v; pg.querySelector('.pp-addimg-desc').textContent = img ? '配图：' + img : ''; } });
+        pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(b => b.addEventListener('click', () => { type = b.dataset.t; pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(x => x.classList.toggle('pp-on', x === b)); pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(x => x.classList.toggle('pp-dark', x === b)); }));
+        pg.querySelector('.pp-f-rowc').addEventListener('click', () => toast('评论会来自这部手机里的联系人'));
+        pg.querySelector('.pp-pub').addEventListener('click', async () => {
+            const text = pg.querySelector('.pp-big-ta').value.trim();
+            if (!text && !img) return toast('说些什么吧');
+            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: new Date().toTimeString().slice(0, 5), likes: [], comments: [] };
+            D.moments = [post, ...(D.moments || [])]; saveData();
+            pop(); after && after(); toast('发布成功', true);
+            if (type === 'ai') { try { await once('mreply', () => genMomentReplies(post)); after && after(); } catch (e) { toast(e.message); } }
+        });
+    });
+}
+
+/* 论坛体 */
+function openForum() {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        pg.innerHTML = `${header('论坛体', { right: `<button type="button" class="pp-ib pp-f-add" aria-label="发布">${I.plus}</button>` })}<div class="pp-scroll pp-flist"></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-flist');
+        const draw = () => {
+            const fs = D.forum || [];
+            box.innerHTML = fs.length ? fs.map(f => `<button type="button" class="pp-fc" data-id="${f.id}"><b>${esc(f.title)}</b><p>${esc(clip(f.content, 80))}</p><div class="pp-fc-f"><span>${esc(f.author)}</span><span>${I.comment}${f.replies.length}</span></div></button>`).join('') : `<div class="pp-empty-card">${I.pencil}<span>这里是空的～点击右上角+号做饭吧</span></div>`;
+            box.querySelectorAll('.pp-fc').forEach(b => b.addEventListener('click', () => { const f = fs.find(x => x.id === b.dataset.id); if (f) openForumPost(f, draw); }));
+        };
+        draw();
+        pg.querySelector('.pp-f-add').addEventListener('click', () => actionSheet([
+            { label: '让AI生成一篇', fn: async () => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成帖子…</span></div>`)); try { await once('forum', () => genForum()); } catch (e) { toast(e.message); } draw(); } },
+            { label: '自己发布', fn: () => openForumWrite(draw) },
+        ]));
+    });
+}
+function openForumWrite(after) {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        let who = (curChar() || {}).name || 'TA';
+        pg.innerHTML = `${header('论坛体', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><input class="pp-f-title" placeholder="输入标题" maxlength="40"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button>
+<div class="pp-f-row pp-f-rowc"><span class="pp-f-ic">${I.edit}</span><span>指定发布人物</span><span class="pp-who-v">${esc(who)}</span></div></div>`;
+        bindBack(pg);
+        pg.querySelector('.pp-addimg').addEventListener('click', () => toast('论坛体暂时只支持文字'));
+        pg.querySelector('.pp-f-rowc').addEventListener('click', () => {
+            actionSheet(allPeople().slice(0, 8).map(p => ({ label: p.name, fn: () => { who = p.name; pg.querySelector('.pp-who-v').textContent = who; } })));
+        });
+        pg.querySelector('.pp-pub').addEventListener('click', async () => {
+            const title = pg.querySelector('.pp-f-title').value.trim(), content = pg.querySelector('.pp-big-ta').value.trim();
+            if (!title && !content) return toast('请输入标题或内容');
+            const btn = pg.querySelector('.pp-pub'); btn.textContent = '发布中…'; btn.disabled = true;
+            try { const f = await once('forum', () => genForum({ title, content, author: who })); pop(); after && after(); if (f) openForumPost(f, after); }
+            catch (e) { toast(e.message); btn.textContent = '发布'; btn.disabled = false; }
+        });
+    });
+}
+function openForumPost(f, after) {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        pg.innerHTML = `${header('帖子', { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2><div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML({ name: r.nick }, 'pp-av32')}<div><b>${esc(r.nick)}<em>${i + 2}楼</em></b><p>${esc(r.text)}</p></div></div>`).join('')}</div>`;
+        bindBack(pg);
+        pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
+    });
+}
+
+/* 空间 */
+const SPACE_IC = {
+    letter: ['#ffe2c4', '#ffcfa0', '<rect x="13" y="17" width="22" height="15" rx="3" fill="#ffb87a"/><path d="M13.5 18.5l10.5 7.5 10.5-7.5" stroke="#fff3e6" stroke-width="2" fill="none"/>'],
+    impress: ['#ffd9e6', '#ffc0d4', '<path d="M24 34s-10-6-10-13a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13z" fill="#ff8fa6"/>'],
+    diary: ['#d8e9ff', '#bcd8ff', '<rect x="16" y="13" width="17" height="22" rx="3" fill="#7fb4f5"/><path d="M24.5 27s-4-2.4-4-5a2 2 0 0 1 4-1 2 2 0 0 1 4 1c0 2.6-4 5-4 5z" fill="#e6f0ff"/><rect x="14" y="17" width="3" height="3" rx="1" fill="#5d9be8"/><rect x="14" y="25" width="3" height="3" rx="1" fill="#5d9be8"/>'],
+    whisper: ['#e6dcff', '#d3c3ff', '<path d="M14 21a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v3a6 6 0 0 1-6 6h-6l-5 3.5V29a6 6 0 0 1-3-5z" fill="#a98bf5"/><path d="M24 26s-3.5-2-3.5-4.2a1.8 1.8 0 0 1 3.5-.6 1.8 1.8 0 0 1 3.5.6c0 2.2-3.5 4.2-3.5 4.2z" fill="#efe8ff"/>'],
+    praise: ['#d9f7d2', '#bff0b3', '<path d="M17 23h4v11h-4zM21 23l4-8c2 0 3 1.5 2.5 3.5L27 22h5a2 2 0 0 1 2 2.4l-1.6 7.5A2.6 2.6 0 0 1 29.9 34H21z" fill="#6fd064"/>'],
+    mood: ['#fff2c2', '#ffe69a', '<circle cx="24" cy="24" r="10" fill="#ffd54d"/><circle cx="20.5" cy="22" r="1.4" fill="#b58a1c"/><circle cx="27.5" cy="22" r="1.4" fill="#b58a1c"/><path d="M20 26.5c2.2 2.2 5.8 2.2 8 0" stroke="#b58a1c" stroke-width="1.8" fill="none" stroke-linecap="round"/>'],
+    memory: ['#ffdff5', '#ffc8ee', '<path d="M17 25a5 5 0 0 1 4-7 6 6 0 0 1 10 1 4.5 4.5 0 0 1 1 8.5H19a3.5 3.5 0 0 1-2-2.5z" fill="#f58fd0"/><circle cx="19" cy="32" r="2" fill="#f58fd0"/><circle cx="16" cy="35.5" r="1.2" fill="#f58fd0"/>'],
+};
+function spaceIcon(k) { const [a, b, body] = SPACE_IC[k]; return `<svg viewBox="0 0 48 48"><defs><radialGradient id="ppS${k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs><circle cx="24" cy="24" r="24" fill="url(#ppS${k})"/>${body}</svg>`; }
+function openSpace() {
+    push((pg) => {
+        const ch = curChar() || { name: 'TA' };
+        pg.classList.add('pp-yellow');
+        pg.innerHTML = `<div class="pp-scroll pp-space"><div class="pp-yhd"><div class="pp-wm">SPACE<br>MY HERE</div>${MASCOT}<button type="button" class="pp-ib pp-back pp-yback">${I.back}</button><h2>空间</h2></div>
+<div class="pp-sp-card"><p>邀请TA入驻空间,即可在TA的空间里,偷看TA写的日记、查看给你写的信、以及TA想说的悄悄话等等,收获爆表的甜蜜指数!</p><div class="pp-sp-who">${avatarHTML({ owner: true, name: ch.name }, 'pp-av54')}<div><b>${esc(ch.name)} 已入驻</b><span>这是TA自己的手机，空间里的一切都看得见</span></div></div><button type="button" class="pp-bbtn pp-sp-inv">邀请</button></div>
+<div class="pp-sp-h"><i></i><b>来空间看TA</b><i></i></div>
+${SPACE_ROWS.map(r => `<button type="button" class="pp-sp-row" data-k="${r.k}"><i class="pp-sp-ic">${spaceIcon(r.k)}</i><div><b>${r.name}</b><span>${r.sub}</span></div></button>`).join('')}</div>`;
+        bindBack(pg);
+        pg.querySelector('.pp-sp-inv').addEventListener('click', () => toast(`${ch.name} 已经在空间里啦`, true));
+        pg.querySelectorAll('.pp-sp-row').forEach(b => b.addEventListener('click', () => openSpaceItem(b.dataset.k)));
+    });
+}
+function openSpaceItem(k) {
+    const row = SPACE_ROWS.find(x => x.k === k);
+    push((pg) => {
+        pg.classList.add('pp-yellow');
+        pg.innerHTML = `${header(row.name, { cls: 'pp-hd-y', right: `<button type="button" class="pp-ib pp-s-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-sp-paper"><div class="pp-sp-ph"><i class="pp-sp-ic">${spaceIcon(k)}</i><b>${row.sub}</b></div><div class="pp-sp-text"></div></div></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-sp-text');
+        const draw = () => {
+            const t = (D.space[k] && D.space[k].text) || '';
+            if (k === 'impress') { const lines = t.split('\n'); const tagLine = lines.find(l => /#/.test(l)) || ''; const tags = tagLine.match(/#[^#\s]+/g) || []; box.innerHTML = `<div class="pp-tags pp-tags-big">${tags.map(x => `<span>${esc(x.slice(1))}</span>`).join('')}</div><div class="pp-pre">${esc(lines.filter(l => l !== tagLine).join('\n').trim())}</div>`; }
+            else box.innerHTML = `<div class="pp-pre">${esc(t)}</div>`;
+        };
+        const run = () => lazy(box, () => !!(D.space[k] && D.space[k].text), () => once('space:' + k, () => genSpace(k)), draw, 'text');
+        run();
+        pg.querySelector('.pp-s-re').addEventListener('click', () => { delete D.space[k]; run(); });
+    });
+}
+
+/* 陪伴模式 */
+function openCompany() {
+    push((pg, entry) => {
+        pg.classList.add('pp-yellow');
+        let who = null, act = '';
+        pg.innerHTML = `<div class="pp-scroll pp-comp"><div class="pp-yhd pp-yhd-c"><div class="pp-wm">COMPANY<br>BE WITH ME</div>${MASCOT}<button type="button" class="pp-ib pp-back pp-yback">${I.back}</button><h2 class="pp-h-big">陪伴模式</h2></div>
+<div class="pp-comp-rule">1.陪伴模式下,AI人物会陪你一起学习、运动等,还会不时给你鼓励<br>2.每陪伴10分钟将增加1点亲密度,每日上限为10点</div>
+<div class="pp-comp-pick"><button type="button" class="pp-comp-sel"><span class="pp-comp-plus">${I.plus}</span><b>点击选择陪伴你的AI</b></button></div>
+<div class="pp-comp-acts">${[['学习', I.book], ['工作', I.mouse], ['运动', I.shoe], ['专注', I.bulb]].map(([n, ic]) => `<button type="button" class="pp-comp-a" data-a="${n}">${ic}<span>${n}</span></button>`).join('')}</div></div>
+<div class="pp-comp-foot"><button type="button" class="pp-bbtn pp-comp-go">开始</button></div>`;
+        bindBack(pg);
+        const sel = pg.querySelector('.pp-comp-sel');
+        sel.addEventListener('click', () => actionSheet(allPeople().slice(0, 8).map(p => ({ label: p.name, fn: () => { who = p; sel.innerHTML = `${avatarHTML(p, 'pp-av96')}<b>${esc(p.name)}</b><span class="pp-sub">点击更换</span>`; } }))));
+        pg.querySelectorAll('.pp-comp-a').forEach(b => b.addEventListener('click', () => { act = b.dataset.a; pg.querySelectorAll('.pp-comp-a').forEach(x => x.classList.toggle('pp-on', x === b)); }));
+        pg.querySelector('.pp-comp-go').addEventListener('click', () => {
+            if (!who) return toast('请先选择陪伴你的AI');
+            if (!act) return toast('请选择陪伴的事项');
+            openCompanyRun(who, act);
+        });
+    });
+}
+function openCompanyRun(p, act) {
+    push((pg, entry) => {
+        pg.classList.add('pp-chatpage');
+        const t0 = Date.now();
+        pg.innerHTML = `${header(esc(p.name) + ' · ' + act, { cls: 'pp-hd-chat' })}<div class="pp-comp-timer"><b>00:00</b><span>${esc(p.name)} 正在陪你${act}</span></div><div class="pp-chat-body"><div class="pp-chat-inner"></div></div><div class="pp-comp-foot"><button type="button" class="pp-bbtn pp-comp-more">让TA说句话</button></div>`;
+        bindBack(pg);
+        const tm = pg.querySelector('.pp-comp-timer b');
+        const iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+        entry.onPop = () => clearInterval(iv);
+        const inner = pg.querySelector('.pp-chat-inner');
+        const c = { name: p.name };
+        const say = async () => {
+            const tip = el(`<div class="pp-typing">对方正在输入…</div>`); inner.appendChild(tip);
+            try { const r = await once('comp', () => genCompany(p, act)); if (r) inner.insertAdjacentHTML('beforeend', r.map(x => bubbleHTML({ ...x, tm: nowHM() }, c)).join('')); }
+            catch (e) { toast(e.message); }
+            tip.remove(); const b = pg.querySelector('.pp-chat-body'); b.scrollTop = b.scrollHeight;
+        };
+        say();
+        pg.querySelector('.pp-comp-more').addEventListener('click', say);
+    });
+}
+
+/* 福利屋 */
+const PRIZES = [['AI增强包', '7天', 'b'], ['聊天卡', '50条', 'p'], ['金币', 'x2', 'y'], ['聊天卡', '200条', 'p'], ['会员卡', '1天', 'g'], ['聊天卡', '100条', 'p'], ['AI增强包', '1天', 'b'], ['金币', 'x10', 'y']];
+const CHECK = [3, 3, 4, 4, 5, 6, 12];
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function checkedToday() { return D && D.checkin && D.checkin.last === today(); }
+function openWelfare() {
+    push((pg) => {
+        pg.classList.add('pp-welfare');
+        const draw = () => {
+            const ck = D.checkin || { days: 0, last: '' };
+            pg.innerHTML = `${header('福利屋', { right: `<span class="pp-coin-pill">${coinSvg()}<b>${D.coins}</b><i class="pp-coin-add">${I.plus}</i></span>` })}<div class="pp-scroll pp-wf">
+<section class="pp-wf-card"><div class="pp-wf-h"><div><b>转转乐</b><span>10金币转一次,可随机获得以下奖品</span></div><button type="button" class="pp-ypill pp-spin">转一次</button></div><div class="pp-prize">${PRIZES.map(([a, b, c], i) => `<div class="pp-pz pp-pz-${c}" data-i="${i}"><b>${a}</b><span>${b}</span></div>`).join('')}</div></section>
+<section class="pp-wf-card"><div class="pp-wf-h"><div><b>七日打卡</b><span>${checkedToday() ? `已连续打卡${ck.days}天` : '今日还没有打卡哦～'}</span></div><button type="button" class="pp-ypill pp-check">${checkedToday() ? '已打卡' : '打卡'}</button></div><div class="pp-check-row">${CHECK.map((n, i) => `<div class="pp-ck ${i < ck.days % 7 || (checkedToday() && ck.days % 7 === 0 && ck.days > 0) ? 'pp-on' : ''}"><b>${n}</b><span>金币</span></div>`).join('')}</div></section>
+<section class="pp-wf-card"><div class="pp-wf-h"><div><b>赚金币</b><span>做任务赚金币</span></div></div><div class="pp-task"><i class="pp-ad">AD</i><div><b>看广告赚金币</b><span>每次观看可获得6金币</span></div><button type="button" class="pp-ypill pp-ad-go">去完成</button></div></section></div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-spin').addEventListener('click', spin);
+            pg.querySelector('.pp-check').addEventListener('click', () => {
+                if (checkedToday()) return toast('今天已经打过卡啦');
+                const n = CHECK[(D.checkin.days || 0) % 7]; D.checkin.days = (D.checkin.days || 0) + 1; D.checkin.last = today(); D.coins += n; saveData(); toast(`打卡成功，获得${n}金币`, true); draw();
+            });
+            pg.querySelector('.pp-ad-go').addEventListener('click', async () => { toast('广告播放中…'); await sleep(1500); D.coins += 6; saveData(); toast('获得6金币', true); draw(); });
+            pg.querySelector('.pp-coin-add').addEventListener('click', () => toast('去做任务赚金币吧'));
+        };
+        let spinning = false;
+        const spin = async () => {
+            if (spinning) return;
+            if (D.coins < 10) return toast('金币不足');
+            spinning = true; D.coins -= 10; saveData();
+            const cells = [...pg.querySelectorAll('.pp-pz')];
+            const order = [0, 1, 2, 3, 7, 6, 5, 4];
+            const target = Math.floor(Math.random() * 8);
+            const steps = 16 + order.indexOf(target);
+            for (let s = 0; s <= steps; s++) { cells.forEach(c => c.classList.remove('pp-hit')); cells[order[s % 8]].classList.add('pp-hit'); await sleep(60 + s * 9); }
+            const [a, b] = PRIZES[target];
+            if (a === '金币') D.coins += b === 'x2' ? 2 : 10;
+            saveData(); spinning = false;
+            toast(`恭喜获得 ${a} ${b}`, true);
+            setTimeout(draw, 900);
+        };
+        draw();
+    });
+}
+function coinSvg() { return '<svg class="pp-coin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#f7c14a"/><circle cx="10" cy="10" r="6.3" fill="#f9d77a" stroke="#e9a930" stroke-width="1"/><path d="M7 10.5h6M10 7.5v5" stroke="#e9a930" stroke-width="1.4" stroke-linecap="round"/></svg>'; }
+
+/* 存档 */
+function openArchive() {
+    push((pg) => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('存档')}<div class="pp-scroll"><div class="pp-dgroup pp-dgroup-w">
+<button type="button" class="pp-drow" data-k="exp"><i class="pp-dic pp-dic-s">${I.download}</i><span>导出这部手机</span></button>
+<button type="button" class="pp-drow" data-k="imp"><i class="pp-dic pp-dic-s">${I.upload}</i><span>导入存档</span></button>
+<button type="button" class="pp-drow pp-red" data-k="clr"><i class="pp-dic pp-dic-s">${I.trash}</i><span>清空这部手机的内容</span></button></div><p class="pp-note">存档保存在本机浏览器里，每个角色一部手机，互不影响。</p><input type="file" accept="application/json,.json" hidden></div>`;
+        bindBack(pg);
+        const fi = pg.querySelector('input[type=file]');
+        pg.querySelector('[data-k=exp]').addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify({ app: 'st-pickphone', v: VERSION, key: DKEY, data: D }, null, 1)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `捡手机-${(curChar() || {}).name || 'TA'}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        });
+        pg.querySelector('[data-k=imp]').addEventListener('click', () => fi.click());
+        fi.addEventListener('change', async () => {
+            try { const j = JSON.parse(await fi.files[0].text()); if (!j || !j.data) throw new Error(); D = Object.assign(blankData(curChar()), j.data); saveData(); toast('导入成功', true); refreshTab(); }
+            catch (e) { toast('不是有效的存档文件'); }
+            fi.value = '';
+        });
+        pg.querySelector('[data-k=clr]').addEventListener('click', async () => {
+            const ok = await dialog({ title: '清空手机', text: '会删除这部手机里生成的所有内容，确定吗？', ok: '清空' }); if (!ok) return;
+            D = blankData(curChar()); saveData(); pop(); toast('已清空'); refreshTab();
+        });
+    });
+}
+
+/* ===== 60_me.js ===== */
+/* ---------------- 我的 tab（机主就是这部手机的主人） ---------------- */
+function tabMe(page) {
+    const ch = curChar() || { name: 'TA' };
+    const heat = (D.posts || []).reduce((a, p) => a + p.likes, 0);
+    page.innerHTML = `<div class="pp-tophd"><h1>我的</h1><div class="pp-tophd-r"><span class="pp-coin-pill pp-coin-g">${coinSvg()}<b>${D.coins}</b></span><button type="button" class="pp-ib pp-moon" aria-label="夜间">${I.moon}</button></div></div>
+<div class="pp-me"><div class="pp-me-top">${avatarHTML({ owner: true, name: ch.name }, 'pp-av74')}<div class="pp-me-info"><b>${esc(ownerName())}</b><span>ID:${ownerId()} <button type="button" class="pp-ib pp-me-cp">${I.copy}</button></span></div><button type="button" class="pp-opill pp-me-gift">${giftColor()}</button><button type="button" class="pp-opill pp-me-edit">编辑资料</button></div>
+<div class="pp-stats"><div><b>${(D.posts || []).length}</b><span>香香饭</span></div><div><b>${heat}</b><span>热度</span></div><div><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div><b>${(D.extra || []).length}</b><span>关注</span></div></div>
+<button type="button" class="pp-vip"><span class="pp-crown"><svg viewBox="0 0 40 30"><path d="M3 8l9 7 8-12 8 12 9-7-3 19H6z" fill="#3a2424"/></svg></span><b>年度会员限时优惠</b><span class="pp-chev">${I.chevR}</span></button>
+<div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
+    page.querySelector('.pp-me-cp').addEventListener('click', () => copyText(ownerId()));
+    page.querySelector('.pp-me-edit').addEventListener('click', openEditProfile);
+    page.querySelector('.pp-me-gift').addEventListener('click', openWelfare);
+    page.querySelector('.pp-moon').addEventListener('click', () => toast('夜间模式暂未开放'));
+    page.querySelector('.pp-vip').addEventListener('click', () => toast('这不是你的手机，就别帮TA充会员啦'));
+    page.querySelectorAll('.pp-gi').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.k;
+        if (k === 'persona') openPerson('owner');
+        else if (k === 'bg') pickBg();
+        else if (k === 'more') openSettings();
+        else if (k === 'sos') { const u = (D.contacts || []).find(c => c.isUser); toast(u ? `紧急联系人：${u.name}` : '没有设置紧急联系人'); }
+        else toast({ fb: '感谢你的反馈', vf: '已实名认证', teen: '青少年模式未开启' }[k]);
+    }));
+}
+function giftColor() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="4" rx="1" fill="#f0584a"/><rect x="5" y="13" width="14" height="7.5" rx="1" fill="#f0584a"/><rect x="11" y="9" width="2" height="11.5" fill="#ffc94a"/><path d="M12 9c-1-3-5-4-5-1.5S11 9 12 9zm0 0c1-3 5-4 5-1.5S13 9 12 9z" fill="#ffc94a"/></svg>'; }
+function pickBg() {
+    const opts = [['默认', ''], ['雾霭蓝', '#b2c3d3'], ['奶油黄', '#f3e8c8'], ['樱花粉', '#f2d4da'], ['薄荷绿', '#cfe5d6'], ['夜空灰', '#5d6470']];
+    actionSheet(opts.map(([n, v]) => ({ label: n, fn: () => { D.chatBg = v; saveData(); toast('聊天背景已更换'); } })));
+}
+function openEditProfile() {
+    push((pg) => {
+        pg.classList.add('pp-white');
+        const pf = D.profile;
+        let av = pf.avatar || '', gender = pf.gender || '无';
+        pg.innerHTML = `${header('编辑资料', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form">
+<div class="pp-f-av pp-f-av2"><label class="pp-ep-av">${avatarHTML({ owner: true, name: ownerName() }, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="15" value="${esc(ownerName())}"><em class="pp-cnt">${ownerName().length}/15</em></div>
+<div class="pp-f-row"><span>性别</span><div class="pp-chips pp-chips-in">${['男', '女', '无'].map(g => `<button type="button" class="pp-chip ${g === gender ? 'pp-on pp-dark' : ''}" data-g="${g}">${g}</button>`).join('')}</div></div>
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-ep-i" maxlength="100" placeholder="简单介绍一下自己吧">${esc(pf.intro || '')}</textarea><em class="pp-cnt pp-cnt-b">${(pf.intro || '').length}/100</em></div></div>`;
+        bindBack(pg);
+        const n = pg.querySelector('.pp-ep-n'), it = pg.querySelector('.pp-ep-i');
+        n.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${n.value.length}/15`; });
+        it.addEventListener('input', () => { pg.querySelector('.pp-cnt-b').textContent = `${it.value.length}/100`; });
+        pg.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { gender = b.dataset.g; pg.querySelectorAll('[data-g]').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); }); }));
+        const fi = pg.querySelector('input[type=file]');
+        pg.querySelector('.pp-f-up').addEventListener('click', () => fi.click());
+        fi.addEventListener('change', () => readImg(fi.files[0], 320).then(d => { av = d; pg.querySelector('.pp-ep-av .pp-av').outerHTML = `<span class="pp-av pp-av96 pp-round"><img src="${d}" alt=""></span>`; }).catch(() => toast('图片读取失败')));
+        pg.querySelector('.pp-done').addEventListener('click', () => {
+            const ch = curChar() || { name: 'TA' };
+            pf.nick = n.value.trim() && n.value.trim() !== ch.name ? n.value.trim() : '';
+            pf.gender = gender; pf.intro = it.value.trim(); pf.avatar = av; saveData();
+            pop(); refreshTab(); toast('保存成功');
+        });
+    });
+}
+
+/* ---------------- 设置（我的 → 更多） ---------------- */
+function openSettings() {
+    push((pg) => {
+        pg.classList.add('pp-gray');
+        const s = S();
+        const seg = (k, opts) => `<div class="pp-seg" data-k="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(s[k]) === String(v) ? 'pp-on' : ''}">${n}</button>`).join('')}</div>`;
+        pg.innerHTML = `${header('设置')}<div class="pp-scroll pp-set">
+<div class="pp-set-h">生成用的 API</div>
+<div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div>
+<div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label></div></div>
+<div class="pp-set-h">条数</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div></div>
+<div class="pp-set-h">文风</div>
+<div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
+<div class="pp-set-h">其他</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<p class="pp-note">捡手机 v${VERSION}</p></div>`;
+        bindBack(pg);
+        const ap = s.api;
+        pg.querySelectorAll('.pp-api-mode button').forEach(b => b.addEventListener('click', () => { ap.mode = b.dataset.v; saveSettings(); pg.querySelectorAll('.pp-api-mode button').forEach(x => x.classList.toggle('pp-on', x === b)); pg.querySelector('.pp-custom').classList.toggle('pp-hide', ap.mode !== 'custom'); }));
+        pg.querySelectorAll('.pp-set-in').forEach(i => i.addEventListener('change', () => { ap[i.dataset.a] = i.value.trim(); saveSettings(); }));
+        const rg = pg.querySelector('.pp-range');
+        rg.addEventListener('input', () => { ap.temp = +rg.value; pg.querySelector('.pp-temp-v').textContent = rg.value; saveSettings(); });
+        pg.querySelector('.pp-fetch').addEventListener('click', async e => {
+            const b = e.currentTarget; b.textContent = '拉取中…';
+            try { ap.models = await fetchModels(ap.url, ap.key); saveSettings(); pg.querySelector('#pp-models').innerHTML = ap.models.map(m => `<option value="${esc(m)}">`).join(''); toast(`拉取到 ${ap.models.length} 个模型`); if (!ap.model && ap.models[0]) { ap.model = ap.models[0]; pg.querySelector('[data-a=model]').value = ap.model; } }
+            catch (er) { toast('拉取失败：' + er.message); }
+            b.textContent = '拉取模型';
+        });
+        pg.querySelectorAll('.pp-seg[data-k]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+            const k = sg.dataset.k; s[k] = k === 'strict' ? b.dataset.v : +b.dataset.v; saveSettings();
+            sg.querySelectorAll('button').forEach(x => x.classList.toggle('pp-on', x === b));
+        })));
+        pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
+        pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
+        pg.querySelector('.pp-close-phone').addEventListener('click', close);
+    });
+}
+
+/* ===== 90_init.js ===== */
+/* ---------------- 入口 ---------------- */
+function addWandItem() {
+    if (document.getElementById('pp-wand')) return;
+    const menu = document.getElementById('extensionsMenu'); if (!menu) return;
+    const it = el('<div id="pp-wand" class="list-group-item flex-container flexGap5 interactable" tabindex="0" title="捡手机"><div class="fa-solid fa-mobile-screen-button extensionsMenuExtensionButton"></div><span>捡手机</span></div>');
+    it.addEventListener('click', () => { try { document.getElementById('extensionsMenu').style.display = 'none'; } catch (e) { /* ignore */ } open(); });
+    menu.appendChild(it);
+}
+function addSettingsPanel() {
+    if (document.getElementById('pp-settings')) return;
+    const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings'); if (!host) return;
+    const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div></div></div>`);
+    box.querySelector('.pp-st-open').addEventListener('click', open);
+    host.appendChild(box);
+}
+function onCharChanged() {
+    D = null; DKEY = '';
+    if (root && !root.classList.contains('pp-hidden')) close();
+}
+function init() {
+    S();
+    const ui = () => { addWandItem(); addSettingsPanel(); };
+    ui();
+    let tries = 0;
+    const t = setInterval(() => { ui(); if ((document.getElementById('pp-wand') && document.getElementById('pp-settings')) || ++tries > 30) clearInterval(t); }, 1000);
+    try {
+        const { eventSource, eventTypes: E } = ctx();
+        if (eventSource && E) {
+            if (E.APP_READY) eventSource.on(E.APP_READY, ui);
+            if (E.CHAT_CHANGED) eventSource.on(E.CHAT_CHANGED, onCharChanged);
+        }
+    } catch (e) { /* ignore */ }
+    window.PickPhone = { open, close, version: VERSION, _parse: parseLog, _strip: stripNarr };
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+})();
