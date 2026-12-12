@@ -12,7 +12,7 @@ const PP_BASE = (() => {
 const VERSION = '1.0.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '表情包全部换成新的 40 个高清小鸡表情',
+    '表情包全部换成新的 45 个高清小鸡表情',
     '去掉顶部显示时间的状态栏',
     '全屏时去掉右侧小圆钮；在首页按手机返回键，直接退出全屏、缩成小窗',
     '表情包不再发透：白色身体是实心的，聊天背景和夜间模式下都能看清',
@@ -1110,7 +1110,7 @@ function openChat(c) {
 
 /* ===== 35_stickers.js ===== */
 /* ---------------- 内置表情包 & 礼物 ---------------- */
-const STK_N = 40, STK_C = 8, STK_R = 5;
+const STK_N = 45, STK_C = 9, STK_R = 5;
 function stkStyle(i) { i = ((i % STK_N) + STK_N) % STK_N; return `background-image:url('${PP_BASE}assets/stickers.webp');background-size:${STK_C * 100}% ${STK_R * 100}%;background-position:${(i % STK_C) / (STK_C - 1) * 100}% ${Math.floor(i / STK_C) / (STK_R - 1) * 100}%`; }
 const GIFTS = '扭蛋30 钻戒50 树10 头戴耳机32 我们的歌52 篮球8 巧克力12 小熊20 红包18 篮球12 礼盒20 爱的猪猪25 小心心5 围巾19 海之香水30 胡萝卜1 棉花糖14 足球5 糖10 棒棒糖12 麻将10 火箭60 星星12 哑铃19 鞭炮12 爱の旅行32 花花2 红蝴蝶结16 手表40 烟花15 滑板11 猕猴桃2 爱の拿铁20 冰淇淋10 粉蝴蝶结17 便便4 亲亲2 游戏机10 鸡尾酒9 口红15 鸡腿2 啤酒7 圣诞树10 奖牌15 背包6 干杯17 笔记本60 猫猫12 西瓜3 手链25 灯笼25 iWitch25 拳击手套8 热带伞10 玫瑰花2 纪念日100 蛋糕3 水蜜桃5 钱包16 橘子10 葡萄3 墨镜6 蝴蝶结5 人字拖5 小汽车80 爱の火箭520 皮鞋18 皮鞋23 雪人7 领带18 胶囊6 小铃铛10 照相机42 草帽4 麦克风10 背包16 草莓3 月饼6 曲奇饼干1 棒球帽16 Airpods30 小猪猪3 皇冠28 舞鞋15 小丑3 百合花3 礼帽12 跑车98 电影票10 彩虹32 向日葵6 爱的小熊22 电池2 爆米花12 小铃铛10 桃桃香水32'.split(' ').map(s => { const m = s.match(/^(.*?)(\d+)$/); return { n: m[1], p: +m[2] }; });
 function giftStyle(i) { return `background-image:url('${PP_BASE}assets/gifts.webp');background-size:800% 1200%;background-position:${(i % 8) / 7 * 100}% ${Math.floor(i / 8) / 11 * 100}%`; }
