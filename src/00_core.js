@@ -4,9 +4,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.9';
+const VERSION = '1.1.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '聊天底部输入栏往下移，贴近屏幕底部',
     '表情包全部换成新的 45 个高清小鸡表情',
     '去掉顶部显示时间的状态栏',
     '全屏时去掉右侧小圆钮；在首页按手机返回键，直接退出全屏、缩成小窗',
