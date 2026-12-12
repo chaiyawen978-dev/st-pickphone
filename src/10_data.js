@@ -105,7 +105,7 @@ ${LOG_FORMAT}`, 3500);
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
     const t = await llm(baseSystem(), `${chatTarget(c)}
-下面是最近的聊天记录。最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。
+下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(c.log.slice(-30), ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${LOG_FORMAT}`, 1200);
@@ -163,7 +163,7 @@ JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”�
 async function genMomentReplies(post) {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
-    const j = await llmJSON(baseSystem(), `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：
+    const j = await llmJSON(baseSystem(), `${ch.isMe ? `「${ch.name}」发了一条朋友圈：` : `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：`}
 “${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
 请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
 JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);

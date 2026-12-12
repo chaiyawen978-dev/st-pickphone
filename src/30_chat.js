@@ -2,7 +2,7 @@
 let recFold = false;
 function tabChat(page) {
     page.innerHTML = `<div class="pp-tophd"><h1>聊天</h1><div class="pp-tophd-r"><button type="button" class="pp-ib pp-go-people" aria-label="人物">${I.card}</button><button type="button" class="pp-ib pp-chat-plus" aria-label="更多">${I.plus}</button></div></div><div class="pp-chatlist-wrap"></div>`;
-    page.querySelector('.pp-go-people').addEventListener('click', () => switchTab('people'));
+    page.querySelector('.pp-go-people').addEventListener('click', () => { if (!D.contacts) return toast('联系人还在生成中'); openMyPeople(); });
     page.querySelector('.pp-chat-plus').addEventListener('click', () => actionSheet([
         { label: '再生成一个群聊', fn: () => once('group', async () => { toast('正在生成群聊…'); try { await genOneGroup(); refreshTab(); } catch (e) { toast(e.message); } }) },
         { label: '重新生成联系人和群聊', fn: regenContacts },

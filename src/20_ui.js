@@ -9,6 +9,7 @@ const I = {
     expand: sv('<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 10.5l3 3 3-3"/>'),
     search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'),
     copy: sv('<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    shareBox: sv('<path d="M12 4h-6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M14 4h6v6M20 4l-9 9"/>'),
     share: sv('<path d="M14 5l6 6-6 6M20 11h-8a7 7 0 0 0-7 7"/>'),
     addUser: sv('<circle cx="10" cy="8.5" r="3.8"/><path d="M3.5 20c.8-3.6 3.4-5.6 6.5-5.6 1.4 0 2.7.4 3.7 1.1M18 13.5v6M15 16.5h6"/>'),
     chevR: sv('<path d="M9 5l7 7-7 7"/>'),
@@ -123,6 +124,8 @@ function mount() {
     window.addEventListener('resize', fit);
     return root;
 }
+function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
+function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) root.focus({ preventScroll: true }); }
 function bindDrag(h) {
     if (!h) return;
@@ -138,7 +141,7 @@ function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
-    root.classList.toggle('pp-mini', !!s.mini);
+    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
     if (s.mini) {
         root.classList.add('pp-framed');
         const sc = Math.min(s.miniScale, (h - 50) / 844, (w - 16) / 390); const pw = 390 * sc, phh = 844 * sc;
@@ -225,9 +228,9 @@ function bindBack(pg) { pg.querySelectorAll('.pp-back').forEach(b => b.addEventL
 /* ---------------- 浮层：动作面板 / 弹窗 / 提示 ---------------- */
 function layer() { return root.querySelector('.pp-layer'); }
 function closeLayer() { const l = root && layer(); if (!l) return; const k = l.firstElementChild; if (!k) return; k.classList.remove('pp-in'); setTimeout(() => { l.innerHTML = ''; }, 220); }
-function actionSheet(items) {
+function actionSheet(items, opt = {}) {
     const l = layer();
-    const ov = el(`<div class="pp-ov"><div class="pp-sheet">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button></div></div>`);
+    const ov = el(`<div class="pp-ov"><div class="pp-sheet ${opt.noCancel ? 'pp-sheet-tall' : ''}">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}${opt.noCancel ? '' : '<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button>'}</div></div>`);
     l.innerHTML = ''; l.appendChild(ov);
     ov.addEventListener('click', e => {
         const b = e.target.closest('.pp-sheet-i');

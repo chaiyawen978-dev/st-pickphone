@@ -10,7 +10,7 @@ function tabMe(page) {
     page.querySelector('.pp-me-cp').addEventListener('click', () => copyText(ownerId()));
     page.querySelector('.pp-me-edit').addEventListener('click', openEditProfile);
     page.querySelector('.pp-me-gift').addEventListener('click', openWelfare);
-    page.querySelector('.pp-moon').addEventListener('click', () => toast('夜间模式暂未开放'));
+    page.querySelector('.pp-moon').addEventListener('click', () => setDark(!S().dark));
     page.querySelector('.pp-vip').addEventListener('click', () => toast('这不是你的手机，就别帮TA充会员啦'));
     page.querySelectorAll('.pp-gi').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
@@ -60,6 +60,8 @@ function openSettings() {
         const s = S();
         const seg = (k, opts) => `<div class="pp-seg" data-k="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(s[k]) === String(v) ? 'pp-on' : ''}">${n}</button>`).join('')}</div>`;
         pg.innerHTML = `${header('设置')}<div class="pp-scroll pp-set">
+<div class="pp-set-h">登录账号</div>
+<div class="pp-set-card"><div class="pp-seg pp-acct-seg">${[['char', '角色的号'], ['user', '我自己的号'], ['other', '其他角色']].map(([v, n]) => `<button type="button" data-v="${v}" class="${s.account.mode === v ? 'pp-on' : ''}">${n}</button>`).join('')}</div><small class="pp-acct-tip">${s.account.mode === 'user' ? '现在是你自己的手机，联系人里有当前角色' : s.account.mode === 'other' ? '登任意一个角色的号' : '捡到当前聊天角色的手机'}</small><div class="pp-acct-list ${s.account.mode === 'other' ? '' : 'pp-hide'}"></div></div>
 <div class="pp-set-h">生成用的 API</div>
 <div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div>
 <div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
@@ -70,7 +72,7 @@ function openSettings() {
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -89,6 +91,22 @@ function openSettings() {
             sg.querySelectorAll('button').forEach(x => x.classList.toggle('pp-on', x === b));
         })));
         pg.querySelectorAll('.pp-stream-seg button').forEach(b => b.addEventListener('click', () => { ap.stream = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-stream-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
+        const al = pg.querySelector('.pp-acct-list');
+        const drawAcct = () => {
+            const cs = (ctx().characters || []).filter(x => x && x.name);
+            if (!cs.length) { al.innerHTML = '<p class="pp-wi-empty">酒馆里没有角色</p>'; return; }
+            al.innerHTML = cs.map(x => { const av = x.avatar && x.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(x.avatar)}` : ''; return `<button type="button" class="pp-acct-i ${s.account.avatar === x.avatar ? 'pp-on' : ''}" data-a="${esc(x.avatar)}">${avatarHTML({ name: x.name, avatar: av }, 'pp-av38')}<span>${esc(x.name)}</span><i></i></button>`; }).join('');
+            al.querySelectorAll('.pp-acct-i').forEach(b => b.addEventListener('click', () => { s.account.avatar = b.dataset.a; saveSettings(); relogin(); }));
+        };
+        drawAcct();
+        pg.querySelectorAll('.pp-acct-seg button').forEach(b => b.addEventListener('click', () => {
+            const v = b.dataset.v; if (v === s.account.mode && v !== 'other') return;
+            s.account.mode = v; saveSettings();
+            pg.querySelectorAll('.pp-acct-seg button').forEach(x => x.classList.toggle('pp-on', x === b));
+            al.classList.toggle('pp-hide', v !== 'other');
+            if (v === 'other' && !s.account.avatar) { pg.querySelector('.pp-acct-tip').textContent = '选一个角色登录'; return; }
+            relogin();
+        }));
         const wl = pg.querySelector('.pp-wi-list');
         const drawWI = () => {
             const names = wiNames();
@@ -102,6 +120,7 @@ function openSettings() {
         };
         drawWI();
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); wl.classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
+        pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });

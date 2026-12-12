@@ -1,12 +1,12 @@
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
-    '聊天气泡按 TalkMaker 重做：顶角小尖、名字在气泡上方、时间在气泡外侧；+ 面板「头像显示」切换我的消息带不带头像',
-    '新增小窗模式：手机变成可拖动的小窗，后面酒馆照常聊；小窗上可放大、缩小、回全屏、关闭',
-    '不再自己退出：点遮罩、切换聊天都不会关掉手机；底部横条改为返回上一页 / 收成小窗',
-    '自定义 API 可选流式或非流式输出',
-    '设置里可以使用世界书：勾选要用的世界书，还能逐条选择条目',
+    '设置里新增「登录账号」：可以登角色的号（捡到TA的手机）、登自己的号，或任选一个角色的号',
+    '人物页「TA的设定」按 TalkMaker 重做：基础设定 / 进阶设定 / 其他设置，可查看人物设定、对话设定、记忆库、事件、自设等',
+    '聊天页加号旁边的按钮进入「我的人物」列表',
+    '新增日间 / 夜间模式：「我的」右上角月亮一键切换，设置里也能开关',
+    '人物页右上角和 ☰ 菜单按原样：分享 + 菜单，菜单带 👍点赞 / 🦶踩一下 / 删除人物',
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,6 +32,10 @@ function S() {
     if (!Array.isArray(a.models)) a.models = [];
     if (typeof a.stream !== 'boolean') a.stream = false;
     if (typeof s.mini !== 'boolean') s.mini = false;
+    if (typeof s.dark !== 'boolean') s.dark = false;
+    if (!s.account || typeof s.account !== 'object') s.account = {};
+    if (!['char', 'user', 'other'].includes(s.account.mode)) s.account.mode = 'char';
+    s.account.avatar = s.account.avatar || '';
     if (!s.wi || typeof s.wi !== 'object') s.wi = {};
     if (typeof s.wi.on !== 'boolean') s.wi.on = false;
     if (!Array.isArray(s.wi.books)) s.wi.books = [];
@@ -104,6 +108,7 @@ try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => 
 function rawChar() {
     const c = ctx();
     let ch = null;
+    try { const a = S().account; if (a.mode === 'other' && a.avatar && c.characters) { const o = c.characters.find(x => x.avatar === a.avatar); if (o) return o; } } catch (e) { /* ignore */ }
     if (c.characterId !== undefined && c.characterId !== null && c.characters) ch = c.characters[c.characterId];
     if (!ch && c.groupId && c.groups && c.characters) {
         const g = c.groups.find(x => x.id === c.groupId);
@@ -112,10 +117,20 @@ function rawChar() {
     }
     return ch || null;
 }
-function userName() { return ctx().name1 || '你'; }
-function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, userName()); }
+function isUserAcct() { try { return S().account.mode === 'user'; } catch (e) { return false; } }
+function realUserName() { return ctx().name1 || '你'; }
+// 登自己的号时，手机主人是用户，“对方”是角色
+function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
+function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, realUserName()); }
 function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
 function curChar() {
+    if (isUserAcct()) {
+        const ch = charCard(); const u = realUser();
+        return { key: 'me#' + (u.key || u.name) + '#' + (ch ? ch.key : '_'), name: u.name, avatar: u.avatar, desc: u.desc || '（用户本人）', personality: '', scenario: ch ? clip(ch.scenario, 400) : '', world: ch ? ch.world : '', isMe: true };
+    }
+    return charCard();
+}
+function charCard() {
     const ch = rawChar();
     if (!ch) return null;
     const name = ch.name || 'TA';
@@ -131,6 +146,10 @@ function curChar() {
     };
 }
 function curUser() {
+    if (isUserAcct()) { const ch = charCard() || { name: 'TA', avatar: '', desc: '' }; return { name: ch.name, avatar: ch.avatar, desc: clip([ch.desc, ch.personality && ('性格：' + ch.personality)].filter(Boolean).join('\n'), 2400) }; }
+    return realUser();
+}
+function realUser() {
     let avatar = '';
     const f = personaMod && personaMod.user_avatar;
     if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
@@ -141,7 +160,7 @@ function curUser() {
     const c = ctx();
     let desc = '';
     try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
-    return { name: userName(), avatar, desc: clip(sub(desc), 800) };
+    return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800) };
 }
 function recentHistory(n) {
     const c = ctx(); const chat = Array.isArray(c.chat) ? c.chat : [];
@@ -254,11 +273,11 @@ function baseSystem() {
     const hist = recentHistory(s.nHistory);
     const strict = s.strict === 'strict' ? '\n如果写出了任何动作、心理或旁白，整段输出作废，请严格只写消息文字。' : s.strict === 'loose' ? '' : '\n请尽量只写消息文字。';
     return [
-        `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
+        ch.isMe ? `你在为“手机聊天记录”生成内容。设定：这是「${ch.name}」自己的手机，手机里有一款聊天 App（talkmaker）。「${u.name}」是${ch.name}联系人里很重要的人。你要写出这部手机里真实存在的内容，全部是线上的文字记录。` : `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
         (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
-        `【${u.name}】${u.desc || '（无详细设定）'}`,
+        ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');

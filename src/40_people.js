@@ -48,7 +48,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         const intimacy = 50 + hash(p.name) % 900;
-        pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-add">${I.addUser}</button><button type="button" class="pp-ib pp-pd-share">${I.share}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
+        pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
 <div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><div class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimacy}</span></div><em>亲密度</em></div></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
@@ -58,6 +58,11 @@ function openPerson(id) {
                 body.innerHTML = `<div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i></button>`).join('')}</div>`;
                 body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorld(p, b.dataset.k)));
             } else {
+                drawSettingTab(p, body);
+            }
+        };
+        const _unused = () => {
+            {
                 const ch = curChar() || {};
                 const txt = p.owner ? [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('情境：' + ch.scenario)].filter(Boolean).join('\n\n') : [p.relation && ('关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / ')), p.isUser ? `这是「${ch.name || 'TA'}」手机里给${userName()}的备注。` : ''].filter(Boolean).join('\n\n');
                 body.innerHTML = `<div class="pp-setting">${esc(txt || '暂无设定')}</div>`;
@@ -66,16 +71,15 @@ function openPerson(id) {
         draw();
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
-        pg.querySelector('.pp-pd-add').addEventListener('click', () => toast('添加成功', true));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
         pg.querySelector('.pp-pd-menu').addEventListener('click', () => actionSheet([
-            { label: '点赞', fn: () => toast('点赞成功') },
-            { label: '踩一下', fn: () => toast('已收到你的反馈') },
+            { label: '👍点赞', fn: () => toast('点赞成功') },
+            { label: '🦶踩一下', fn: () => toast('已收到你的反馈') },
             { label: '纠错', fn: () => { if (D.world[p.id]) delete D.world[p.id]; saveData(); toast('已清空TA的世界，点开卡片会重新生成'); } },
             { label: '举报', fn: () => toast('举报成功') },
             { label: '停止拟人化', danger: true, fn: () => toast('已停止拟人化') },
-            ...(p.owner ? [] : [{ label: '删除人物', danger: true, fn: async () => { const ok = await dialog({ title: '删除人物', text: `确定删除「${p.name}」和TA的聊天记录吗？`, ok: '删除' }); if (!ok) return; D.contacts = (D.contacts || []).filter(x => x.id !== p.id); D.extra = (D.extra || []).filter(x => x.id !== p.id); saveData(); pop(); refreshTab(); toast('已删除'); } }]),
-        ]));
+            ...(p.owner ? [{ label: '删除人物', danger: true, fn: () => toast('这是手机主人，不能删除') }] : [{ label: '删除人物', danger: true, fn: async () => { const ok = await dialog({ title: '删除人物', text: `确定删除「${p.name}」和TA的聊天记录吗？`, ok: '删除' }); if (!ok) return; D.contacts = (D.contacts || []).filter(x => x.id !== p.id); D.extra = (D.extra || []).filter(x => x.id !== p.id); saveData(); pop(); refreshTab(); toast('已删除'); } }]),
+        ], { noCancel: true }));
     }, 'pp-white');
 }
 function openWorld(p, k) {
@@ -226,5 +230,49 @@ function openPost(p) {
             { label: '分享文本', fn: () => shareSheet('分享文本', `《${p.title}》\n` + p.pages.map((pgx, i) => `—— 第${i + 1}页 ——\n` + logToText(pgx, p.right, '').replace(/^我：/gm, p.right + '：')).join('\n')) },
             { label: '删除这份香香饭', danger: true, fn: () => { D.posts = (D.posts || []).filter(x => x !== p); saveData(); pop(); refreshTab(); } },
         ]));
+    });
+}
+
+/* ---------------- TA的设定 ---------------- */
+function drawSettingTab(p, body) {
+    D.longMem = D.longMem || {};
+    const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
+    body.innerHTML = `<div class="pp-st">
+<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}</div>
+<h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
+<h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
+    body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆' : '已关闭长记忆'); });
+    body.querySelectorAll('button.pp-st-r').forEach(b => b.addEventListener('click', () => settingItem(p, b.dataset.k)));
+}
+function settingItem(p, k) {
+    const ch = curChar() || {}; const u = curUser();
+    const chat = p.group ? null : chatOf(p);
+    const show = (title, txt) => push(pg => { pg.classList.add('pp-gray'); pg.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg); });
+    if (k === 'persona') return show('人物设定', p.owner ? [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('情境：' + ch.scenario)].filter(Boolean).join('\n\n') : [p.relation && ('关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / ')), p.isUser ? `这是「${ch.name || 'TA'}」手机里给${userName()}的备注。` : ''].filter(Boolean).join('\n\n'));
+    if (k === 'talk') {
+        const msgs = chat && chat.log ? chat.log.filter(x => x.t === 'msg' && !x.me && x.k === 'text').slice(-6).map(x => '「' + x.text + '」') : [];
+        return show('对话设定', p.owner ? `${ch.name}说话的样子按人设来：${clip(ch.personality || ch.desc, 200)}` : (msgs.length ? `${p.name}平时这样说话：\n${msgs.join('\n')}` : '和TA聊过之后，这里会显示TA的说话习惯'));
+    }
+    if (k === 'mem') return show('记忆库', recentHistory(S().nHistory) || '还没有记忆');
+    if (k === 'event') { const ev = chat && chat.log ? chat.log.filter(x => x.t === 'time').map(x => x.text) : []; return show('事件', ev.length ? ev.map(t => '· ' + t).join('\n') : '还没有共同经历，去聊天页看看吧'); }
+    if (k === 'self') return show('自设', `${u.name}\n\n${u.desc || '（无）'}`);
+    if (k === 'model') return openSettings();
+    if (k === 'bg') return pickBg();
+    if (k === 'reset') return (async () => { const ok = await dialog({ title: '重启人物', text: `会清空「${p.name}」的聊天记录和TA的世界，重新生成。`, ok: '重启' }); if (!ok) return; if (chat) chat.log = null; if (D.world) delete D.world[p.id]; saveData(); toast('已重启', true); })();
+}
+function chatOf(p) { return (D.contacts || []).find(x => x.id === p.id) || null; }
+
+/* ---------------- 我的人物（聊天页加号旁边的按钮） ---------------- */
+function openMyPeople() {
+    push(pg => {
+        pg.classList.add('pp-white');
+        const draw = () => {
+            const list = [...(D.contacts || []), ...(D.extra || [])];
+            pg.innerHTML = `${header('我的人物', { right: `<button type="button" class="pp-ib pp-mp-add">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-mplist">${list.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(x.name)}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div></div>`;
+            bindBack(pg);
+            pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
+            pg.querySelector('.pp-mp-add').addEventListener('click', () => switchTab('people'));
+        };
+        draw();
     });
 }
