@@ -756,6 +756,13 @@
 /* 手机上：右侧小圆钮一键收成小窗，边玩酒馆边用 */
 #pp-root:not(.pp-framed):not(.pp-mini) .pp-tomini { display: flex; position: fixed; right: 6px; top: 46%; width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .32); color: #fff; z-index: 60; align-items: center; justify-content: center; font-size: 16px; }
 
+/* 骨架屏不再逐条刷新动画（低端手机会卡），整体轻微呼吸 */
+#pp-root .pp-skel i { animation: none !important; background: #efefef !important; }
+#pp-root .pp-skel { animation: pp-pulse 1.6s ease-in-out infinite !important; will-change: opacity; }
+@keyframes pp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+#pp-root .pp-skel .pp-sk-tip { text-align: center; font-size: 12.5px; color: #999; margin-top: 14px; }
+#pp-root .pp-tabpage, #pp-root .pp-page { contain: layout paint; }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }
@@ -910,6 +917,7 @@
 #pp-root.pp-dark .pp-ps-tip { background-color: #2a2a2c !important; background-image: none; color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-ps-i { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-buy-i { background-color: #2a2a2c !important; background-image: none; }
+#pp-root.pp-dark .pp-skel i { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-phone, #pp-root.pp-dark .pp-screen, #pp-root.pp-dark .pp-tabsview, #pp-root.pp-dark .pp-tabpage { background-color: #1c1c1e !important; color: #f2f2f2; }
 #pp-root.pp-dark .pp-ib, #pp-root.pp-dark .pp-hd, #pp-root.pp-dark .pp-hd-t, #pp-root.pp-dark .pp-tophd h1 { color: #f2f2f2; }
 #pp-root.pp-dark input, #pp-root.pp-dark textarea { color: #f2f2f2 !important; }

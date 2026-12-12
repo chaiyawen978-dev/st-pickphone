@@ -9,9 +9,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '优化卡顿：加载时的灰色占位不再逐条闪动画，减少手机发热和卡顿；生成联系人时会显示「正在生成…」和已等待秒数，不再像卡死',
     '手机上也能开小窗：屏幕右侧的小圆钮一点就缩成小窗，可以边玩酒馆边看；拖动小窗顶部的黑条移位置，用 －＋ 调大小，⤢ 回到全屏',
     '新增表情包（64个）和礼物（96个）：聊天输入框可发表情、送礼物，送礼加亲密度；金币不够可以买（模拟，不扣真钱）',
     '「我的」页面补全：修改背景、切换人设、紧急联系人、青少年模式、实名认证、问题反馈、关注列表、我的主页、更多',
@@ -889,7 +890,7 @@ async function copyText(t) {
     catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
 }
 function skeleton(kind, n = 6) {
-    if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: n }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}</div>`;
+    if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: Math.min(n, 4) }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}<div class="pp-sk-tip">正在根据角色卡生成联系人…</div></div>`;
     if (kind === 'chat') return `<div class="pp-skel pp-skel-chat">${Array.from({ length: n }, (_, i) => `<div class="pp-sk-b ${i % 3 === 2 ? 'pp-r' : ''}"><i style="width:${90 + (i * 37) % 120}px"></i></div>`).join('')}<div class="pp-sk-tip">正在翻看聊天记录…</div></div>`;
     return `<div class="pp-skel pp-skel-text">${Array.from({ length: n }, (_, i) => `<i style="width:${60 + (i * 23) % 40}%"></i>`).join('')}</div>`;
 }

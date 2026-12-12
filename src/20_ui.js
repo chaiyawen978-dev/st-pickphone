@@ -275,7 +275,7 @@ async function copyText(t) {
     catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
 }
 function skeleton(kind, n = 6) {
-    if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: n }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}</div>`;
+    if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: Math.min(n, 4) }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}<div class="pp-sk-tip">正在根据角色卡生成联系人…</div></div>`;
     if (kind === 'chat') return `<div class="pp-skel pp-skel-chat">${Array.from({ length: n }, (_, i) => `<div class="pp-sk-b ${i % 3 === 2 ? 'pp-r' : ''}"><i style="width:${90 + (i * 37) % 120}px"></i></div>`).join('')}<div class="pp-sk-tip">正在翻看聊天记录…</div></div>`;
     return `<div class="pp-skel pp-skel-text">${Array.from({ length: n }, (_, i) => `<i style="width:${60 + (i * 23) % 40}%"></i>`).join('')}</div>`;
 }
