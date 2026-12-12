@@ -74,16 +74,16 @@ function openChat(c) {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(c.name);
         pg.classList.add('pp-chatpage');
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
-        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span><button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span>${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
         const intro = () => {
             const ch = curChar() || { name: 'TA' };
             const txt = c.group ? `这是「${ch.name}」所在的群聊「${c.name}」，成员：${(c.members || []).join('、')}。` : c.isUser ? `「${ch.name}」给你的备注是「${c.name}」。翻翻看，TA和你都聊了些什么。` : `${c.name}：${c.relation || '联系人'}${c.intro ? '。' + c.intro : ''}`;
-            return `<div class="pp-intro">${esc(txt)}</div><div class="pp-mode-pill">聊天模式：剧情模式 <span>⇆</span></div>`;
+            return `<div class="pp-intro">${esc(txt)}</div>${c.group ? '' : `<button type="button" class="pp-mode-pill">聊天模式：${isStory(c) ? '剧情模式' : '简洁模式'} <span>⇆</span></button>`}`;
         };
         const draw = () => {
             const sel = pg._sel, st = scroller.scrollTop;
@@ -91,8 +91,21 @@ function openChat(c) {
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
         };
         bindChatX(pg, c, { draw, body, scroller });
-        const load = () => lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
+        const manual = () => !c.group && personEdit(c).kind === 'manual';
+        let asThem = false;
+        const whoBtn = pg.querySelector('.pp-ci-who');
+        const upWho = () => { if (!whoBtn) return; pg.classList.toggle('pp-manual', manual()); whoBtn.innerHTML = avatarHTML(asThem ? c : { owner: true, name: ownerName() }, 'pp-av28'); whoBtn.title = asThem ? `以「${c.name}」的身份发` : '以「我」的身份发'; };
+        if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
+        upWho();
+        pg._refresh = () => { upWho(); draw(); };
+        if (!c.group) markMet(c.id);
+        const load = () => {
+            if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = g ? [{ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm: nowHM() }] : []; saveData(); draw(); return; }
+            lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
+        };
         load();
+        body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
+        const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         const regen = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
             if (!more) { c.log = null; }
@@ -103,7 +116,7 @@ function openChat(c) {
             tip.remove(); draw(); refreshTab();
         });
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }]),
+            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name).replace(/^我：/gm, ownerName() + '：')) },
@@ -113,9 +126,15 @@ function openChat(c) {
         const send = async (item) => {
             if (!c.log) c.log = [];
             delete c.rr;
+            if (manual()) {
+                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm: nowHM(), ...item } : { t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+                if (!asThem) bumpIntim(c.id, 'chat');
+                c.last = previewOf(item); c.time = nowHM(); saveData(); draw(); return;
+            }
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+            if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
-            const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+            const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) { r.forEach(x => { x.tm = nowHM(); }); rrSet(c, r); } }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
@@ -136,7 +155,7 @@ function openChat(c) {
             dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
                 if (!r) return;
                 if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; D.intim = D.intim || {}; D.intim[c.id] = (D.intim[c.id] || 0) + add; saveData(); drawGift(); closeAll();
+                D.coins -= g.p; if (c.group) { saveData(); } else bumpIntim(c.id, 'gift', add); drawGift(); closeAll();
                 send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
             });
         });

@@ -162,7 +162,7 @@ function openEditProfile() {
 
 /* ---------------- 设置（我的 → 更多） ---------------- */
 function openSettings() {
-    push((pg) => {
+    return push((pg) => {
         pg.classList.add('pp-gray');
         const s = S();
         const seg = (k, opts) => `<div class="pp-seg" data-k="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(s[k]) === String(v) ? 'pp-on' : ''}">${n}</button>`).join('')}</div>`;

@@ -52,6 +52,7 @@ const I = {
     pencil: sv('<path d="M5 19l1-4.5L15.5 5 19 8.5 9.5 18z"/><path d="M13.5 7l3.5 3.5"/>'),
     trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>'),
     download: sv('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
+    wand: sv('<path d="M4 20L15 9M13 7l4 4"/><path d="M18 3v3M16.5 4.5h3M20 9.5v2M19 10.5h2M10 3.5v2M9 4.5h2"/>'),
     upload: sv('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>'),
 };
 // 底部栏（实心）
@@ -316,11 +317,12 @@ function dialog(opt) {
     // opt: {title, text, fields:[{k,label,ph,val,type}], ok, cancel}
     return new Promise(res => {
         const l = layer();
-        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
+        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}${opt.alt ? `<button type="button" class="pp-dlg-alt">${esc(opt.alt)}</button>` : ''}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
         l.innerHTML = ''; l.appendChild(ov);
         const done = v => { closeLayer(); res(v); };
         ov.querySelector('.pp-dlg-ok').addEventListener('click', () => { const o = {}; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
         const no = ov.querySelector('.pp-dlg-no'); if (no) no.addEventListener('click', () => done(null));
+        const alt = ov.querySelector('.pp-dlg-alt'); if (alt) alt.addEventListener('click', () => { const o = { __alt: true }; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
         ov.addEventListener('click', e => { if (e.target === ov) done(null); });
         requestAnimationFrame(() => { ov.classList.add('pp-in'); const f = ov.querySelector('.pp-in'); if (f) f.focus(); });
     });

@@ -31,7 +31,7 @@ function bindChatX(pg, c, h) {
         if (!rrOk(c)) return;
         const r = c.rr; r.vers[r.i] = jclone(c.log.slice(r.at));
         const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
-        const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+        const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');
             out.forEach(x => { x.tm = nowHM(); });

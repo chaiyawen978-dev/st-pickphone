@@ -4,9 +4,20 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.9';
+const VERSION = '1.2.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
+    '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
+    'TA 的设定页重做：人物设定 → 编辑人物、对话设定 → 聊天模式、记忆库、长记忆、事件、自设、模型切换、重启、聊天背景',
+    '新增「记忆库」：兴趣爱好、职业、性格、口头禅、MBTI 等 15 个标签，按角色卡自动点亮，点标签可查看、修改或让 AI 单独生成，也能 +添加 自己的标签；点亮的记忆会写进聊天提示词',
+    '新增「人物事件」：记录你们共同经历的重要事件，可手动添加，也可以根据酒馆聊天记录和手机聊天自动整理；事件会写进聊天提示词',
+    '新增「聊天模式」（每个人物单独设置）：剧情模式（消息里可带简短的（）动作表情）/ 简洁模式（纯台词，默认）；语言风格可手写或点 冷酷 / 傲娇 / 强势 / 奶狗 / AI生成 按人设生成；表情回复、时间感知（读真实北京时间）、输入状态（对方正在输入…）开关都会真的生效',
+    '新增「切换大模型」：每个人物可以单独用 酒馆当前 API、或自定义 API 里拉取过的任一模型，不满意就换',
+    '新增「编辑人物」：头像、昵称、性别、类型（AI互动 / 做饭：自己写双方的消息）、出处、人物设定和开场白（都能 AI 按角色生成）、人物状态',
+    '「重启」改成重启AI：TA会忘掉之前的聊天记忆（记录还在），对话跑偏时可以用；「长记忆」打开后回复会参考更多聊天记录',
+    '浏览记录、消费记录、记事本、位置、信箱：没生成前显示空状态，点「根据角色生成」或右上角刷新才生成，内容更贴合角色；空间页也能直接进 TA的空间',
+    '情绪改成月历：本月每天的情绪表情和颜色、今天有标记，下面是「本月情绪」总结和「最近记录」',
     '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
     '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
     '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
@@ -268,11 +279,13 @@ function withTimeout(p, ms) {
     let t; const to = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')), ms); });
     return Promise.race([p, to]).finally(() => clearTimeout(t));
 }
-async function llm(system, user, maxTokens = 3000) { return withTimeout(llmInner(system, user, maxTokens), LLM_TIMEOUT); }
-async function llmInner(system, user, maxTokens = 3000) {
+async function llm(system, user, maxTokens = 3000, ov) { return withTimeout(llmInner(system, user, maxTokens, ov), LLM_TIMEOUT); }
+// ov：某个人物单独选的模型 { mode: 'st' | 'custom', model }
+async function llmInner(system, user, maxTokens = 3000, ov) {
     system = withPreset(system);
-    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
-    const s = S();
+    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user, ov || null));
+    const s0 = S();
+    const s = ov && ov.mode ? { ...s0, api: { ...s0.api, mode: ov.mode, model: ov.model || s0.api.model } } : s0;
     if (s.api.mode === 'custom') {
         if (!s.api.url || !s.api.model) throw new Error('自定义 API 还没填好（地址和模型）');
         const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
@@ -328,10 +341,10 @@ function parseJSON(t) {
         try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); } catch (e2) { return null; }
     }
 }
-async function llmJSON(system, user, maxTokens) {
+async function llmJSON(system, user, maxTokens, ov) {
     let last = null;
     for (let i = 0; i < 2; i++) {
-        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens);
+        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens, ov);
         const j = parseJSON(t);
         if (j) return j;
         last = t;
@@ -342,7 +355,8 @@ async function llmJSON(system, user, maxTokens) {
 
 /* ---------------- 提示词 ---------------- */
 const NO_NARR = '绝对禁止：动作描写、神态描写、心理描写、环境描写、旁白和任何叙述句；禁止括号里的内容，如（笑）(叹气) *看着你* 【动作】；禁止“此时某某拿着……”“他盯着屏幕……”这类句子。手机屏幕上看得到的只有文字消息本身。';
-function baseSystem() {
+function baseSystem(c) {
+    const story = typeof isStory === 'function' && isStory(c);
     const ch = curChar() || { name: 'TA', desc: '', personality: '', scenario: '', world: '' };
     const u = curUser();
     const s = S();
@@ -355,7 +369,7 @@ function baseSystem() {
         (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -380,7 +394,9 @@ function stripNarr(t) {
     return s.replace(/\s{2,}/g, ' ').trim();
 }
 const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall' };
-function parseLog(text, meNames) {
+function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
+function parseLog(text, meNames, opt) {
+    const soft = !!(opt && opt.soft);
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
     const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
@@ -404,7 +420,7 @@ function parseLog(text, meNames) {
             else item.text = rest;
             out.push(item); continue;
         }
-        body = stripNarr(body.replace(/^["“「](.*)["”」]$/, '$1'));
+        body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;

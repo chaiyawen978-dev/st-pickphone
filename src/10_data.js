@@ -86,17 +86,22 @@ function chatTarget(c) {
     const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
     return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
 }
+function memLog(c) { return (c.log || []).slice(c.memCut || 0); }
 async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
-    const prev = more && c.log && c.log.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(c.log.slice(-24), ch.name, c.name)}\n` : '';
-    const t = await llm(baseSystem(), `写出${chatTarget(c)}
+    const mlog = memLog(c);
+    const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
+    const pc = personCtx(c), rr = replyRules(c);
+    const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
-${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
+${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
-${LOG_FORMAT}`, 3500);
-    const log = parseLog(t, [ch.name]);
+${LOG_FORMAT}`, 3500, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c) });
+    if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
+    if (!more) delete c.memCut;
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
     if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
     saveData();
@@ -104,12 +109,16 @@ ${LOG_FORMAT}`, 3500);
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
-    const t = await llm(baseSystem(), `${chatTarget(c)}
-下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
-${logToText(c.log.slice(-30), ch.name, c.name)}
+    const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
+    const mlog = memLog(c).slice(-win);
+    const pc = personCtx(c), rr = replyRules(c);
+    const t = await llm(baseSystem(c), `${chatTarget(c)}
+${pc ? pc + '\n' : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
+${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${LOG_FORMAT}`, 1200);
-    const log = parseLog(t, [ch.name]).filter(x => x.t === 'msg' && !x.me);
+${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
+    if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
@@ -136,12 +145,15 @@ const WORLD_CARDS = [
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
-    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}）`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${p.setting ? '。设定：' + clip(p.setting, 300) : ''}）`;
 }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const j = await llmJSON(baseSystem(), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、处境和与别人的关系，最好藏一些耐人寻味的细节。
-JSON 数组：${def.fmt}`, 2000);
+    const pc = personCtx(p);
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${p.owner || p.isUser ? userName() : (curChar() || {}).name || 'TA'}）的关系，最好藏一些耐人寻味的细节。
+${pc ? pc + '\n' : ''}${fitRule()}
+时间按从近到远排列。
+JSON 数组：${def.fmt}`, 2200, modelOf(p));
     const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};

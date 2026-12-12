@@ -9,9 +9,20 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.9';
+const VERSION = '1.2.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
+    '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
+    'TA 的设定页重做：人物设定 → 编辑人物、对话设定 → 聊天模式、记忆库、长记忆、事件、自设、模型切换、重启、聊天背景',
+    '新增「记忆库」：兴趣爱好、职业、性格、口头禅、MBTI 等 15 个标签，按角色卡自动点亮，点标签可查看、修改或让 AI 单独生成，也能 +添加 自己的标签；点亮的记忆会写进聊天提示词',
+    '新增「人物事件」：记录你们共同经历的重要事件，可手动添加，也可以根据酒馆聊天记录和手机聊天自动整理；事件会写进聊天提示词',
+    '新增「聊天模式」（每个人物单独设置）：剧情模式（消息里可带简短的（）动作表情）/ 简洁模式（纯台词，默认）；语言风格可手写或点 冷酷 / 傲娇 / 强势 / 奶狗 / AI生成 按人设生成；表情回复、时间感知（读真实北京时间）、输入状态（对方正在输入…）开关都会真的生效',
+    '新增「切换大模型」：每个人物可以单独用 酒馆当前 API、或自定义 API 里拉取过的任一模型，不满意就换',
+    '新增「编辑人物」：头像、昵称、性别、类型（AI互动 / 做饭：自己写双方的消息）、出处、人物设定和开场白（都能 AI 按角色生成）、人物状态',
+    '「重启」改成重启AI：TA会忘掉之前的聊天记忆（记录还在），对话跑偏时可以用；「长记忆」打开后回复会参考更多聊天记录',
+    '浏览记录、消费记录、记事本、位置、信箱：没生成前显示空状态，点「根据角色生成」或右上角刷新才生成，内容更贴合角色；空间页也能直接进 TA的空间',
+    '情绪改成月历：本月每天的情绪表情和颜色、今天有标记，下面是「本月情绪」总结和「最近记录」',
     '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
     '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
     '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
@@ -273,11 +284,13 @@ function withTimeout(p, ms) {
     let t; const to = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')), ms); });
     return Promise.race([p, to]).finally(() => clearTimeout(t));
 }
-async function llm(system, user, maxTokens = 3000) { return withTimeout(llmInner(system, user, maxTokens), LLM_TIMEOUT); }
-async function llmInner(system, user, maxTokens = 3000) {
+async function llm(system, user, maxTokens = 3000, ov) { return withTimeout(llmInner(system, user, maxTokens, ov), LLM_TIMEOUT); }
+// ov：某个人物单独选的模型 { mode: 'st' | 'custom', model }
+async function llmInner(system, user, maxTokens = 3000, ov) {
     system = withPreset(system);
-    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user));
-    const s = S();
+    if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user, ov || null));
+    const s0 = S();
+    const s = ov && ov.mode ? { ...s0, api: { ...s0.api, mode: ov.mode, model: ov.model || s0.api.model } } : s0;
     if (s.api.mode === 'custom') {
         if (!s.api.url || !s.api.model) throw new Error('自定义 API 还没填好（地址和模型）');
         const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
@@ -333,10 +346,10 @@ function parseJSON(t) {
         try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); } catch (e2) { return null; }
     }
 }
-async function llmJSON(system, user, maxTokens) {
+async function llmJSON(system, user, maxTokens, ov) {
     let last = null;
     for (let i = 0; i < 2; i++) {
-        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens);
+        const t = await llm(system, user + '\n\n只输出 JSON，不要任何解释、不要代码块以外的文字。', maxTokens, ov);
         const j = parseJSON(t);
         if (j) return j;
         last = t;
@@ -347,7 +360,8 @@ async function llmJSON(system, user, maxTokens) {
 
 /* ---------------- 提示词 ---------------- */
 const NO_NARR = '绝对禁止：动作描写、神态描写、心理描写、环境描写、旁白和任何叙述句；禁止括号里的内容，如（笑）(叹气) *看着你* 【动作】；禁止“此时某某拿着……”“他盯着屏幕……”这类句子。手机屏幕上看得到的只有文字消息本身。';
-function baseSystem() {
+function baseSystem(c) {
+    const story = typeof isStory === 'function' && isStory(c);
     const ch = curChar() || { name: 'TA', desc: '', personality: '', scenario: '', world: '' };
     const u = curUser();
     const s = S();
@@ -360,7 +374,7 @@ function baseSystem() {
         (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -385,7 +399,9 @@ function stripNarr(t) {
     return s.replace(/\s{2,}/g, ' ').trim();
 }
 const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall' };
-function parseLog(text, meNames) {
+function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
+function parseLog(text, meNames, opt) {
+    const soft = !!(opt && opt.soft);
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
     const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
@@ -409,7 +425,7 @@ function parseLog(text, meNames) {
             else item.text = rest;
             out.push(item); continue;
         }
-        body = stripNarr(body.replace(/^["“「](.*)["”」]$/, '$1'));
+        body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
@@ -518,17 +534,22 @@ function chatTarget(c) {
     const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
     return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
 }
+function memLog(c) { return (c.log || []).slice(c.memCut || 0); }
 async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
-    const prev = more && c.log && c.log.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(c.log.slice(-24), ch.name, c.name)}\n` : '';
-    const t = await llm(baseSystem(), `写出${chatTarget(c)}
+    const mlog = memLog(c);
+    const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
+    const pc = personCtx(c), rr = replyRules(c);
+    const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
-${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
+${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
-${LOG_FORMAT}`, 3500);
-    const log = parseLog(t, [ch.name]);
+${LOG_FORMAT}`, 3500, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c) });
+    if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
+    if (!more) delete c.memCut;
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
     if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
     saveData();
@@ -536,12 +557,16 @@ ${LOG_FORMAT}`, 3500);
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
-    const t = await llm(baseSystem(), `${chatTarget(c)}
-下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
-${logToText(c.log.slice(-30), ch.name, c.name)}
+    const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
+    const mlog = memLog(c).slice(-win);
+    const pc = personCtx(c), rr = replyRules(c);
+    const t = await llm(baseSystem(c), `${chatTarget(c)}
+${pc ? pc + '\n' : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
+${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${LOG_FORMAT}`, 1200);
-    const log = parseLog(t, [ch.name]).filter(x => x.t === 'msg' && !x.me);
+${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
+    if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
@@ -568,12 +593,15 @@ const WORLD_CARDS = [
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
-    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}）`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${p.setting ? '。设定：' + clip(p.setting, 300) : ''}）`;
 }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const j = await llmJSON(baseSystem(), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、处境和与别人的关系，最好藏一些耐人寻味的细节。
-JSON 数组：${def.fmt}`, 2000);
+    const pc = personCtx(p);
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${p.owner || p.isUser ? userName() : (curChar() || {}).name || 'TA'}）的关系，最好藏一些耐人寻味的细节。
+${pc ? pc + '\n' : ''}${fitRule()}
+时间按从近到远排列。
+JSON 数组：${def.fmt}`, 2200, modelOf(p));
     const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};
@@ -733,6 +761,7 @@ const I = {
     pencil: sv('<path d="M5 19l1-4.5L15.5 5 19 8.5 9.5 18z"/><path d="M13.5 7l3.5 3.5"/>'),
     trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>'),
     download: sv('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
+    wand: sv('<path d="M4 20L15 9M13 7l4 4"/><path d="M18 3v3M16.5 4.5h3M20 9.5v2M19 10.5h2M10 3.5v2M9 4.5h2"/>'),
     upload: sv('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>'),
 };
 // 底部栏（实心）
@@ -997,11 +1026,12 @@ function dialog(opt) {
     // opt: {title, text, fields:[{k,label,ph,val,type}], ok, cancel}
     return new Promise(res => {
         const l = layer();
-        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
+        const ov = el(`<div class="pp-ov pp-ov-c"><div class="pp-dlg"><b class="pp-dlg-t">${esc(opt.title || '')}</b>${opt.text ? `<div class="pp-dlg-x">${opt.html ? opt.text : esc(opt.text)}</div>` : ''}${(opt.fields || []).map(f => (f.label ? `<span class="pp-dlg-l">${esc(f.label)}</span>` : '') + (f.type === 'textarea' ? `<textarea class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(f.val || '')}</textarea>` : `<input class="pp-in" data-k="${f.k}" placeholder="${esc(f.ph || '')}" value="${esc(f.val || '')}">`)).join('')}<div class="pp-dlg-b">${opt.cancel === false ? '' : `<button type="button" class="pp-dlg-no">${esc(opt.cancel || '取消')}</button>`}${opt.alt ? `<button type="button" class="pp-dlg-alt">${esc(opt.alt)}</button>` : ''}<button type="button" class="pp-dlg-ok">${esc(opt.ok || '确定')}</button></div></div></div>`);
         l.innerHTML = ''; l.appendChild(ov);
         const done = v => { closeLayer(); res(v); };
         ov.querySelector('.pp-dlg-ok').addEventListener('click', () => { const o = {}; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
         const no = ov.querySelector('.pp-dlg-no'); if (no) no.addEventListener('click', () => done(null));
+        const alt = ov.querySelector('.pp-dlg-alt'); if (alt) alt.addEventListener('click', () => { const o = { __alt: true }; ov.querySelectorAll('.pp-in').forEach(i => { o[i.dataset.k] = i.value.trim(); }); done(o); });
         ov.addEventListener('click', e => { if (e.target === ov) done(null); });
         requestAnimationFrame(() => { ov.classList.add('pp-in'); const f = ov.querySelector('.pp-in'); if (f) f.focus(); });
     });
@@ -1124,16 +1154,16 @@ function openChat(c) {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(c.name);
         pg.classList.add('pp-chatpage');
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
-        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span><button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span>${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button><div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
         const intro = () => {
             const ch = curChar() || { name: 'TA' };
             const txt = c.group ? `这是「${ch.name}」所在的群聊「${c.name}」，成员：${(c.members || []).join('、')}。` : c.isUser ? `「${ch.name}」给你的备注是「${c.name}」。翻翻看，TA和你都聊了些什么。` : `${c.name}：${c.relation || '联系人'}${c.intro ? '。' + c.intro : ''}`;
-            return `<div class="pp-intro">${esc(txt)}</div><div class="pp-mode-pill">聊天模式：剧情模式 <span>⇆</span></div>`;
+            return `<div class="pp-intro">${esc(txt)}</div>${c.group ? '' : `<button type="button" class="pp-mode-pill">聊天模式：${isStory(c) ? '剧情模式' : '简洁模式'} <span>⇆</span></button>`}`;
         };
         const draw = () => {
             const sel = pg._sel, st = scroller.scrollTop;
@@ -1141,8 +1171,21 @@ function openChat(c) {
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
         };
         bindChatX(pg, c, { draw, body, scroller });
-        const load = () => lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
+        const manual = () => !c.group && personEdit(c).kind === 'manual';
+        let asThem = false;
+        const whoBtn = pg.querySelector('.pp-ci-who');
+        const upWho = () => { if (!whoBtn) return; pg.classList.toggle('pp-manual', manual()); whoBtn.innerHTML = avatarHTML(asThem ? c : { owner: true, name: ownerName() }, 'pp-av28'); whoBtn.title = asThem ? `以「${c.name}」的身份发` : '以「我」的身份发'; };
+        if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
+        upWho();
+        pg._refresh = () => { upWho(); draw(); };
+        if (!c.group) markMet(c.id);
+        const load = () => {
+            if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = g ? [{ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm: nowHM() }] : []; saveData(); draw(); return; }
+            lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
+        };
         load();
+        body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
+        const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         const regen = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
             if (!more) { c.log = null; }
@@ -1153,7 +1196,7 @@ function openChat(c) {
             tip.remove(); draw(); refreshTab();
         });
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }]),
+            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name).replace(/^我：/gm, ownerName() + '：')) },
@@ -1163,9 +1206,15 @@ function openChat(c) {
         const send = async (item) => {
             if (!c.log) c.log = [];
             delete c.rr;
+            if (manual()) {
+                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm: nowHM(), ...item } : { t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+                if (!asThem) bumpIntim(c.id, 'chat');
+                c.last = previewOf(item); c.time = nowHM(); saveData(); draw(); return;
+            }
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+            if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
-            const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+            const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) { r.forEach(x => { x.tm = nowHM(); }); rrSet(c, r); } }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
@@ -1186,7 +1235,7 @@ function openChat(c) {
             dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
                 if (!r) return;
                 if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; D.intim = D.intim || {}; D.intim[c.id] = (D.intim[c.id] || 0) + add; saveData(); drawGift(); closeAll();
+                D.coins -= g.p; if (c.group) { saveData(); } else bumpIntim(c.id, 'gift', add); drawGift(); closeAll();
                 send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
             });
         });
@@ -1261,7 +1310,7 @@ function bindChatX(pg, c, h) {
         if (!rrOk(c)) return;
         const r = c.rr; r.vers[r.i] = jclone(c.log.slice(r.at));
         const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
-        const typing = el(`<div class="pp-typing">对方正在输入…</div>`); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+        const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');
             out.forEach(x => { x.tm = nowHM(); });
@@ -1583,29 +1632,23 @@ function openPerson(id) {
     push((pg) => {
         pg.classList.add('pp-white');
         let tab = 'world';
-        const intimacy = 50 + hash(p.name) % 900 + ((D.intim || {})[p.id] || 0);
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><div class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimacy}</span></div><em>亲密度</em></div></div>
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
         const draw = () => {
             if (tab === 'world') {
                 body.innerHTML = `<div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i></button>`).join('')}</div>`;
-                body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorld(p, b.dataset.k)));
+                body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorldCard(p, b.dataset.k)));
             } else {
                 drawSettingTab(p, body);
             }
         };
-        const _unused = () => {
-            {
-                const ch = curChar() || {};
-                const txt = p.owner ? [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('情境：' + ch.scenario)].filter(Boolean).join('\n\n') : [p.relation && ('关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / ')), p.isUser ? `这是「${ch.name || 'TA'}」手机里给${userName()}的备注。` : ''].filter(Boolean).join('\n\n');
-                body.innerHTML = `<div class="pp-setting">${esc(txt || '暂无设定')}</div>`;
-            }
-        };
         draw();
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
+        pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
+        pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
         pg.querySelector('.pp-pd-menu').addEventListener('click', () => actionSheet([
@@ -1617,20 +1660,6 @@ function openPerson(id) {
             ...(p.owner ? [{ label: '删除人物', danger: true, fn: () => toast('这是手机主人，不能删除') }] : [{ label: '删除人物', danger: true, fn: async () => { const ok = await dialog({ title: '删除人物', text: `确定删除「${p.name}」和TA的聊天记录吗？`, ok: '删除' }); if (!ok) return; D.contacts = (D.contacts || []).filter(x => x.id !== p.id); D.extra = (D.extra || []).filter(x => x.id !== p.id); saveData(); pop(); refreshTab(); toast('已删除'); } }]),
         ], { noCancel: true }));
     }, 'pp-white');
-}
-function openWorld(p, k) {
-    const def = WORLD_CARDS.find(x => x.k === k);
-    push((pg) => {
-        pg.classList.add('pp-gray');
-        pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-who">${avatarHTML(p, 'pp-av38')}<span>${esc(p.name)} 的${def.name}</span></div><div class="pp-w-list"></div></div>`;
-        bindBack(pg);
-        const box = pg.querySelector('.pp-w-list');
-        const get = () => D.world[p.id] && D.world[p.id][k];
-        const draw = () => { box.innerHTML = worldItems(k, get()); };
-        const run = () => lazy(box, () => !!get(), () => once('world:' + p.id + k, () => genWorld(p, k)), draw, 'text');
-        run();
-        pg.querySelector('.pp-w-re').addEventListener('click', () => { if (D.world[p.id]) delete D.world[p.id][k]; run(); });
-    });
 }
 function worldItems(k, arr) {
     arr = arr || [];
@@ -1777,26 +1806,35 @@ function drawSettingTab(p, body) {
 <h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
-    body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆' : '已关闭长记忆'); });
-    body.querySelectorAll('button.pp-st-r').forEach(b => b.addEventListener('click', () => settingItem(p, b.dataset.k)));
+    body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
+    body.querySelectorAll('button.pp-st-r').forEach(b => b.addEventListener('click', () => settingItem(p, b.dataset.k, body.closest('.pp-page'))));
 }
-function settingItem(p, k) {
-    const ch = curChar() || {}; const u = curUser();
+function settingItem(p, k, pg) {
+    const u = curUser();
     const chat = p.group ? null : chatOf(p);
-    const show = (title, txt) => push(pg => { pg.classList.add('pp-gray'); pg.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg); });
-    if (k === 'persona') return show('人物设定', p.owner ? [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('情境：' + ch.scenario)].filter(Boolean).join('\n\n') : [p.relation && ('关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / ')), p.isUser ? `这是「${ch.name || 'TA'}」手机里给${userName()}的备注。` : ''].filter(Boolean).join('\n\n'));
-    if (k === 'talk') {
-        const msgs = chat && chat.log ? chat.log.filter(x => x.t === 'msg' && !x.me && x.k === 'text').slice(-6).map(x => '「' + x.text + '」') : [];
-        return show('对话设定', p.owner ? `${ch.name}说话的样子按人设来：${clip(ch.personality || ch.desc, 200)}` : (msgs.length ? `${p.name}平时这样说话：\n${msgs.join('\n')}` : '和TA聊过之后，这里会显示TA的说话习惯'));
-    }
-    if (k === 'mem') return show('记忆库', recentHistory(S().nHistory) || '还没有记忆');
-    if (k === 'event') { const ev = chat && chat.log ? chat.log.filter(x => x.t === 'time').map(x => x.text) : []; return show('事件', ev.length ? ev.map(t => '· ' + t).join('\n') : '还没有共同经历，去聊天页看看吧'); }
+    const redraw = () => { if (pg && pg._redraw) pg._redraw(); };
+    const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
+    if (k === 'persona') return openEditPerson(p, redraw);
+    if (k === 'talk') return openChatMode(p);
+    if (k === 'mem') return openMemory(p);
+    if (k === 'event') return openEvents(p);
     if (k === 'self') return show('自设', `${u.name}\n\n${u.desc || '（无）'}`);
-    if (k === 'model') return openSettings();
+    if (k === 'model') return openModelSwitch(p);
     if (k === 'bg') return pickBg();
-    if (k === 'reset') return (async () => { const ok = await dialog({ title: '重启人物', text: `会清空「${p.name}」的聊天记录和TA的世界，重新生成。`, ok: '重启' }); if (!ok) return; if (chat) chat.log = null; if (D.world) delete D.world[p.id]; saveData(); toast('已重启', true); })();
+    if (k === 'reset') return (async () => {
+        const ok = await dialog({ title: '重启AI', text: '重启后,将遗忘之前的聊天记忆。如果AI对话不符合预期,可尝试重启。', ok: '重启' });
+        if (!ok) return;
+        if (chat && chat.log && chat.log.length) {
+            delete chat.rr;
+            chat.log.push({ t: 'time', text: '已重启AI · 之前的聊天记忆已遗忘' });
+            chat.memCut = chat.log.length;
+            const g = (personEdit(chat).greet || '').trim();
+            if (g) { chat.log.push({ t: 'msg', me: false, from: chat.name, k: 'text', text: g, tm: nowHM() }); chat.last = g; chat.time = nowHM(); }
+        }
+        saveData(); toast('已重启', true); refreshTab();
+    })();
 }
-function chatOf(p) { return (D.contacts || []).find(x => x.id === p.id) || null; }
+function chatOf(p) { return (D.contacts || []).find(x => x.id === p.id) || (D.extra || []).find(x => x.id === p.id && x.log) || null; }
 
 /* ---------------- 我的人物（聊天页加号旁边的按钮） ---------------- */
 function openMyPeople() {
@@ -1811,6 +1849,473 @@ function openMyPeople() {
         };
         draw();
     });
+}
+
+/* ===== 45_ta.js ===== */
+/* ---------------- TA 的资料：亲密度 / 记忆库 / 人物事件 / 聊天模式 / 切换大模型 / 编辑人物 / TA的空间列表 / 情绪 ---------------- */
+const MEM_TAGS = ['兴趣爱好', '职业', '特殊经历', '性格', '身材外貌', '有哪些朋友', '我们的共同经历', '我们的关系', '特殊技能', '口头禅', '喜欢的事', '讨厌的事', '害怕的事', '擅长的事', 'MBTI'];
+function isOwnerP(p) { return !!(p && (p.owner || p.id === 'owner')); }
+function pName(p) { return isOwnerP(p) ? ((curChar() || {}).name || 'TA') : (p && p.name) || 'TA'; }
+// 「我们」指谁
+function pairOf(p) {
+    const ch = curChar() || { name: 'TA' };
+    if (isOwnerP(p)) return [ch.name, userName()];
+    if (p.isUser) return [ch.name, userName()];
+    return [p.name, ch.name];
+}
+function fitRule() {
+    const ch = curChar() || { name: 'TA' };
+    return `【必须贴合角色】一切内容都要从上面「${ch.name}」的人设、性格、情境、世界设定/世界书和最近剧情里长出来：用这个世界里真实存在的人名、地名、组织、物品和事件，身份、年代、口吻都要对得上；不要写换个角色也成立的泛泛内容。如果角色来自古代、仙侠、奇幻等非现代世界，就把内容换成这个世界里合理的对应物，保持人物原汁原味。`;
+}
+
+/* 每个人物的聊天设置 */
+function csOf(c) {
+    D.cset = D.cset || {};
+    const id = (c && c.id) || '_';
+    const o = D.cset[id] || (D.cset[id] = {});
+    if (o.mode !== 'story') o.mode = 'simple';
+    if (typeof o.style !== 'string') o.style = '';
+    if (typeof o.emoji !== 'boolean') o.emoji = true;
+    if (typeof o.timeAware !== 'boolean') o.timeAware = false;
+    if (typeof o.typing !== 'boolean') o.typing = true;
+    return o;
+}
+function isStory(c) { return !!(c && !c.group && csOf(c).mode === 'story'); }
+function typingOn(c) { return !c || c.group || csOf(c).typing; }
+function bjNow() {
+    const d = new Date();
+    try {
+        const parts = {}; new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach(x => { parts[x.type] = x.value; });
+        const h = +parts.hour; const seg = h < 5 ? '凌晨' : h < 8 ? '早上' : h < 11 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : h < 23 ? '晚上' : '深夜';
+        return `${parts.year}年${parts.month}月${parts.day}日 ${parts.weekday} ${seg} ${String(h).padStart(2, '0')}:${parts.minute}`;
+    } catch (e) { return d.toLocaleString(); }
+}
+function modelOf(c) { const m = c && (D.model || {})[c.id]; return m && m.mode ? m : null; }
+function personEdit(p) { if (isOwnerP(p)) return D.ownerEdit || (D.ownerEdit = {}); return p || {}; }
+function memOf(p) { D.mem = D.mem || {}; const m = D.mem[p.id] || (D.mem[p.id] = { items: {}, extra: [] }); if (!m.items) m.items = {}; if (!Array.isArray(m.extra)) m.extra = []; return m; }
+function litMem(p) { const m = (D.mem || {})[p.id]; if (!m || !m.items) return []; return [...MEM_TAGS, ...(m.extra || [])].filter(k => m.items[k] && String(m.items[k]).trim()).map(k => [k, String(m.items[k]).trim()]); }
+function eventsOf(p) { D.events = D.events || {}; return D.events[p.id] || (D.events[p.id] = []); }
+// 写进提示词的人物补充：设定、记忆库、事件、语言风格
+function personCtx(c) {
+    if (!c || c.group) return '';
+    const nm = pName(c); const out = [];
+    const pe = personEdit(c);
+    if (pe.setting) out.push(`人物设定：${pe.setting}`);
+    if (pe.origin) out.push(`出处：${pe.origin}`);
+    const mem = litMem(c); if (mem.length) out.push('记忆库（已点亮的记忆，必须保持一致）：\n' + mem.map(([k, v]) => `· ${k}：${v}`).join('\n'));
+    const ev = (D.events || {})[c.id] || []; if (ev.length) out.push('共同经历过的重要事件：\n' + ev.slice(0, 15).map(e => `· ${e.time ? e.time + ' ' : ''}${e.title}${e.text ? '：' + e.text : ''}`).join('\n'));
+    const cs = csOf(c); if (cs.style) out.push(`「${nm}」的语言风格：${cs.style}`);
+    if (pe.greet) out.push(`「${nm}」常用的开场白：${pe.greet}`);
+    return out.length ? `【关于「${nm}」（必须遵守）】\n${out.join('\n')}` : '';
+}
+function replyRules(c) {
+    if (!c || c.group) return '';
+    const cs = csOf(c); const nm = pName(c); const r = [];
+    r.push(cs.mode === 'story' ? `聊天模式：剧情模式——「${nm}」的消息里可以带简短的（）动作或表情，如（笑）（揉了揉眉心），一条消息最多一处、十个字以内，写在消息文字里；仍然全部是线上消息，不写旁白和叙述句。` : `聊天模式：简洁模式——只写纯台词，像真人在手机上打字，不要任何（）动作、表情或神态说明。`);
+    r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包（[表情包]描述）。` : `「${nm}」不发表情包。`);
+    if (cs.timeAware) r.push(`现在的真实时间是 ${bjNow()}（北京时间），回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
+    return r.join('\n');
+}
+
+/* ---------------- 亲密度 ---------------- */
+const DAY_CAP = { chat: 10, mo: 2, gift: 10 };
+function dailyOf(id) { const t = today(); if (!D.daily || D.daily.d !== t) D.daily = { d: t, m: {} }; return D.daily.m[id] || (D.daily.m[id] = { chat: 0, mo: 0, gift: 0 }); }
+function bumpIntim(id, k, n = 1) {
+    if (!id) return false;
+    const d = dailyOf(id); D.intim = D.intim || {};
+    if (k === 'gift') { d.gift += n; D.intim[id] = (D.intim[id] || 0) + n; saveData(); return true; }
+    if (d[k] >= DAY_CAP[k]) return false;
+    d[k] += 1; D.intim[id] = (D.intim[id] || 0) + 1; saveData(); return true;
+}
+function intimOf(id) { return (D.intim || {})[id] || 0; }
+function markMet(id) { D.met = D.met || {}; if (id && !D.met[id]) { D.met[id] = Date.now(); saveData(); } }
+function metDays(id) { const t = (D.met || {})[id]; return t ? Math.max(1, Math.floor((Date.now() - t) / 864e5) + 1) : 0; }
+const SKI = {
+    hi: '<svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H12l-4 3.5V16h-.5A2.5 2.5 0 0 1 5 13.5z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8v5M9 10.5h3M12 8v5M15 9.5v3.5" stroke="#222" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="7.6" r=".9" fill="#222"/></svg>',
+    voice: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="none" stroke="#222" stroke-width="1.8"/><path d="M9 10v4M12 8v8M15 10.5v3" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    moment: '<svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="7" fill="none" stroke="#222" stroke-width="1.8"/><path d="M18 3.5v5M15.5 6h5" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    space: '<svg viewBox="0 0 24 24"><path d="M4.5 11L12 4.5l7.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 14.5c1.4 1.3 3.6 1.3 5 0" stroke="#222" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
+};
+const SKILLS = [['hi', '主动打招呼', 100], ['voice', '语音消息', 100], ['moment', '人物主动发朋友圈', 200], ['space', '人物入驻空间', 400]];
+function openIntimacy(p) {
+    if (!p) return;
+    push(pg => {
+        pg.classList.add('pp-gray');
+        const me = isOwnerP(p) || p.isUser ? { isUser: true, name: userName() } : { owner: true, name: ownerName() };
+        const left = isOwnerP(p) ? { owner: true, name: pName(p) } : p;
+        const task = (n, sub, x, max) => `<div class="pp-it-task"><b>${n}</b><small>${sub}</small><div class="pp-it-row"><div class="pp-it-bar"><i style="width:${Math.min(100, x / max * 100)}%"></i></div><em>${Math.min(x, max)} / ${max}</em></div></div>`;
+        const draw = () => {
+            const v = intimOf(p.id), d = dailyOf(p.id);
+            pg.innerHTML = `${header(`你和${esc(pName(p))}的亲密度`)}<div class="pp-scroll pp-it">
+<div class="pp-it-avs">${avatarHTML(left, 'pp-it-av')}<span class="pp-it-heart">${I.heartF}</span>${avatarHTML(me, 'pp-it-av')}</div>
+<section class="pp-it-card"><div class="pp-it-num"><b>${v}</b><span>亲密度</span></div><p>你们一共聊了${metDays(p.id)}天</p></section>
+<section class="pp-it-card"><h3>今日亲密度</h3>${task('聊天', '每对话1次+1', d.chat, DAY_CAP.chat)}${task('朋友圈互动', '每评论\\点赞1次+1', d.mo, DAY_CAP.mo)}${task('送礼物', '加对应礼物的亲密度', d.gift, DAY_CAP.gift)}</section>
+<section class="pp-it-card"><h3>解锁AI技能</h3>${SKILLS.map(([k, n, need]) => `<div class="pp-it-sk"><i class="pp-it-ic">${SKI[k]}</i><div><b>${n}</b><small>亲密度${need}可解锁该技能</small></div><em class="${v >= need ? 'pp-on' : ''}">${v >= need ? '已解锁' : '待解锁'}</em></div>`).join('')}</section></div>`;
+            bindBack(pg);
+        };
+        draw();
+    });
+}
+
+/* ---------------- TA 的空间：浏览记录 / 消费记录 / 记事本 / 位置 / 信箱 ---------------- */
+const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'] };
+const EMPTY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M3.5 10h17M9.5 7.8h5"/></svg>';
+function emptyHTML(k, btn) { const [a, b] = WORLD_EMPTY[k] || ['还没有内容', '的生活']; return `<div class="pp-wempty">${EMPTY_IC}<b>${a}</b><span>和 TA 多聊聊天,这里会慢慢出现 TA ${b}</span>${btn ? '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>' : ''}</div>`; }
+function openWorldCard(p, k) { if (k === 'mood') return openMood(p); return openWorld(p, k); }
+function openWorld(p, k) {
+    const def = WORLD_CARDS.find(x => x.k === k);
+    push((pg) => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-list"></div></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-w-list');
+        const get = () => { const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length ? v : null; };
+        const draw = () => { box.innerHTML = get() ? worldItems(k, get()) : emptyHTML(k, true); const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run); };
+        const run = () => lazy(box, () => !!get(), () => once('world:' + p.id + k, () => genWorld(p, k)), draw, 'text');
+        draw();
+        pg.querySelector('.pp-w-re').addEventListener('click', () => { if (busy.has('world:' + p.id + k)) return; if (D.world[p.id]) delete D.world[p.id][k]; run(); });
+    });
+}
+
+/* ---------------- 情绪日历 ---------------- */
+function moodOf(p) { const w = D.world[p.id] || {}; const m = w.moodcal; const n = new Date(); const ym = n.getFullYear() + '-' + (n.getMonth() + 1); return m && m.ym === ym ? m : null; }
+async function genMood(p) {
+    const n = new Date(); const y = n.getFullYear(), mo = n.getMonth() + 1, dd = n.getDate();
+    const j = await llmJSON(baseSystem(p), `【情绪日历】生成${personBrief(p)}在 ${y}年${mo}月1日 到 ${mo}月${dd}日 每天的情绪记录（记在手机情绪App里的）。
+${fitRule()}
+情绪的起伏要符合TA的性格、处境、和身边人的关系以及最近剧情；可以有 1-3 天没记录（直接跳过）。
+每天：day 日期数字；emoji 一个表情符号；mood 两个字的情绪词；color 代表这种情绪的浅色十六进制颜色；text TA当天在情绪App里写下的一句话（第一人称，20-50字，具体到当天发生的事，口吻符合TA）。
+再写 summary：本月情绪总结，50-90字，第三人称，点出情绪的主线和原因。
+JSON：{"days":[{"day":1,"emoji":"😶","mood":"平静","color":"#cfe3ff","text":"……"}],"summary":"……"}`, 3200);
+    const days = {};
+    (Array.isArray(j && j.days) ? j.days : Array.isArray(j) ? j : []).forEach(x => {
+        const d = parseInt(x && x.day, 10); if (!(d >= 1 && d <= dd)) return;
+        const c = /^#[0-9a-f]{3,8}$/i.test(String(x.color || '').trim()) ? String(x.color).trim() : '#ffe9a8';
+        days[d] = { e: Array.from(String(x.emoji || '🙂').trim())[0] || '🙂', m: clip(stripNarr(x.mood || ''), 6).replace(/…$/, ''), c, t: stripNarr(x.text || '') };
+    });
+    if (!Object.keys(days).length) throw new Error('没有生成出情绪记录');
+    if (!D.world[p.id]) D.world[p.id] = {};
+    D.world[p.id].moodcal = { ym: y + '-' + mo, days, sum: stripNarr((j && j.summary) || '') };
+    saveData();
+}
+function openMood(p) {
+    push(pg => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('情绪', { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll pp-md"></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-md');
+        const draw = () => {
+            const n = new Date(); const y = n.getFullYear(), mo = n.getMonth(), td = n.getDate();
+            const first = (new Date(y, mo, 1).getDay() + 6) % 7; const nd = new Date(y, mo + 1, 0).getDate();
+            const m = moodOf(p); const days = (m && m.days) || {};
+            const cells = Array.from({ length: first }, () => '<span class="pp-md-d pp-md-blank"></span>').join('') + Array.from({ length: nd }, (_, i) => {
+                const d = i + 1, x = days[d];
+                return `<button type="button" class="pp-md-d ${d === td ? 'pp-today' : ''}" data-d="${d}"><span class="pp-md-n">${d}</span><i class="pp-md-o ${x ? 'pp-on' : ''}" ${x ? `style="background:${esc(x.c)}"` : ''}>${x ? esc(x.e) : ''}</i></button>`;
+            }).join('');
+            const keys = Object.keys(days).map(Number).sort((a, b) => b - a);
+            const cnt = {}; keys.forEach(d => { const k = days[d].e + ' ' + days[d].m; cnt[k] = (cnt[k] || 0) + 1; });
+            const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
+            box.innerHTML = `<div class="pp-md-cal"><div class="pp-md-ym">${y}年${mo + 1}月</div><div class="pp-md-wk">${'一二三四五六日'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="pp-md-grid">${cells}</div></div>
+<section class="pp-md-card"><h3>本月情绪</h3>${m ? `${top.length ? `<div class="pp-md-top">${top.map(([k, v]) => `<span>${esc(k)}<em>×${v}</em></span>`).join('')}</div>` : ''}<p>${esc(m.sum || '')}</p>` : '<p class="pp-md-none">本月还没有记录</p>'}</section>
+<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small><button type="button" class="pp-ypill pp-w-gen">根据角色生成</button></div>`}</section>`;
+            box.querySelectorAll('.pp-md-d[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) dialog({ title: `${mo + 1}月${b.dataset.d}日 ${x.e} ${x.m}`, text: x.t, ok: '好', cancel: false }); }));
+            const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run);
+        };
+        const run = () => {
+            if (busy.has('mood:' + p.id)) return;
+            const sec = box.querySelectorAll('.pp-md-card')[1]; if (sec) sec.innerHTML = `<h3>最近记录</h3>${skeleton('text', 4)}<div class="pp-md-wait">正在根据角色生成情绪记录…</div>`;
+            once('mood:' + p.id, () => genMood(p)).then(() => { if (box.isConnected) draw(); }).catch(e => { if (!box.isConnected) return; draw(); toast(e.message); });
+        };
+        draw();
+        pg.querySelector('.pp-w-re').addEventListener('click', run);
+    });
+}
+
+/* ---------------- 记忆库 ---------------- */
+async function genMemory(p) {
+    const [a, b] = pairOf(p);
+    const j = await llmJSON(baseSystem(p), `【记忆库】为${personBrief(p)}整理一份“记忆库”，让这个人物在聊天里更真实。标签里的“我们”指「${a}」和「${b}」。
+逐项填写下面每个标签，每项 15-60 字，具体、带细节（人名、地名、物件、事件、习惯），客观陈述：
+${MEM_TAGS.map(t => `「${t}」`).join(' ')}
+${fitRule()}
+人设、世界书和剧情里能找到、或能合理推出来的才写；完全没有依据的项写空字符串 ""，不要编泛泛的内容。MBTI 只写四个字母加一句理由。
+JSON：{${MEM_TAGS.map(t => `"${t}":"…"`).join(',')}}`, 2400);
+    if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('没有生成出记忆');
+    const m = memOf(p); let n = 0;
+    MEM_TAGS.forEach(t => { const v = j[t]; if (typeof v === 'string') { m.items[t] = clip(v.trim(), 200).replace(/…$/, ''); if (m.items[t]) n++; } });
+    if (!n) throw new Error('没有生成出记忆');
+    m.gen = Date.now(); saveData();
+}
+async function genMemOne(p, k) {
+    const [a, b] = pairOf(p);
+    const t = await llm(baseSystem(p), `【单项记忆】写出${personBrief(p)}记忆库里「${k}」这一项（“我们”指「${a}」和「${b}」），15-60 字，具体带细节，客观陈述。
+${fitRule()}
+只输出这一项的内容本身，不要标签名，不要引号。`, 400);
+    const v = clip(t.split(/\r?\n/).filter(Boolean).join(' ').replace(/^「?[^」：:]{1,8}」?[：:]\s*/, '').trim(), 200).replace(/…$/, '');
+    if (!v) throw new Error('没有生成出内容');
+    return v;
+}
+function openMemory(p) {
+    push(pg => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('记忆库', { right: '<button type="button" class="pp-hd-txt pp-mem-add">+添加</button>' })}<div class="pp-scroll pp-mem"><div class="pp-mem-tip">点亮的记忆越多,人物越真实哦!</div><div class="pp-mem-chips"></div><div class="pp-mem-st"></div></div>`;
+        bindBack(pg);
+        const m = memOf(p);
+        const chips = pg.querySelector('.pp-mem-chips'), st = pg.querySelector('.pp-mem-st');
+        const draw = () => {
+            chips.innerHTML = [...MEM_TAGS, ...m.extra].map(k => `<button type="button" class="pp-mem-c ${m.items[k] && String(m.items[k]).trim() ? 'pp-on' : ''}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
+            if (busy.has('mem:' + p.id)) return;
+            const lit = litMem(p).length;
+            st.innerHTML = `<span>已点亮 ${lit} 条记忆</span><button type="button" class="pp-mem-re">${I.refresh}<span>${m.gen ? '根据角色卡重新生成' : '根据角色卡点亮记忆'}</span></button>`;
+            st.querySelector('.pp-mem-re').addEventListener('click', async () => {
+                if (m.gen) { const ok = await dialog({ title: '重新生成记忆', text: '会按角色卡重新填写所有固定标签，你改过的内容会被覆盖。', ok: '重新生成' }); if (!ok) return; }
+                run();
+            });
+        };
+        const run = () => {
+            const t0 = Date.now();
+            st.innerHTML = '<span class="pp-mem-wait">正在根据角色卡点亮记忆…</span>';
+            const tk = setInterval(() => { const w = st.querySelector('.pp-mem-wait'); if (!w || !w.isConnected) return clearInterval(tk); w.textContent = `正在根据角色卡点亮记忆… ${Math.floor((Date.now() - t0) / 1000)} 秒`; }, 1000);
+            once('mem:' + p.id, () => genMemory(p)).then(() => { clearInterval(tk); if (pg.isConnected) { draw(); toast(`已点亮 ${litMem(p).length} 条记忆`, true); } }).catch(e => { clearInterval(tk); if (pg.isConnected) { draw(); toast(e.message); } });
+        };
+        const edit = async (k, val) => {
+            const custom = m.extra.includes(k);
+            const r = await dialog({ title: k, fields: [{ k: 'v', type: 'textarea', val: val != null ? val : (m.items[k] || ''), ph: `还没有点亮。写下TA的「${k}」，或者让AI根据角色卡生成` }], ok: '保存', alt: 'AI生成' });
+            if (!r) return;
+            if (r.__alt) {
+                toast('正在根据角色卡生成…');
+                try { const v = await once('mem1:' + p.id + k, () => genMemOne(p, k)); if (pg.isConnected) edit(k, v); } catch (e) { toast(e.message); }
+                return;
+            }
+            if (!r.v && custom) { m.extra = m.extra.filter(x => x !== k); delete m.items[k]; }
+            else m.items[k] = r.v;
+            saveData(); draw(); toast(r.v ? '已点亮' : '已清空');
+        };
+        chips.addEventListener('click', e => { const b = e.target.closest('.pp-mem-c'); if (b) edit(b.dataset.k); });
+        pg.querySelector('.pp-mem-add').addEventListener('click', async () => {
+            const r = await dialog({ title: '添加记忆', fields: [{ k: 'n', label: '标签', ph: '如：小时候的事、最近在忙的事' }, { k: 'v', label: '内容', type: 'textarea', ph: '写下这条记忆' }], ok: '添加' });
+            if (!r) return;
+            const n = clip(r.n, 10).replace(/…$/, '');
+            if (!n) return toast('请填写标签');
+            if (!MEM_TAGS.includes(n) && !m.extra.includes(n)) m.extra.push(n);
+            if (r.v) m.items[n] = r.v;
+            saveData(); draw(); toast('添加成功');
+        });
+        draw();
+        if (!m.gen && !litMem(p).length) run();
+        else if (busy.has('mem:' + p.id)) run();
+    });
+}
+
+/* ---------------- 人物事件 ---------------- */
+async function genEvents(p) {
+    const ch = curChar() || { name: 'TA' };
+    const [a, b] = pairOf(p);
+    const chat = chatOf(p);
+    const phone = chat && chat.log && chat.log.length ? logToText(chat.log.filter(x => x.t === 'time' || x.t === 'msg').slice(-60), ch.name, chat.name).replace(/^我：/gm, ch.name + '：') : '';
+    const st = recentHistory(60);
+    const have = eventsOf(p).map(e => e.title).join('、');
+    const j = await llmJSON(baseSystem(p), `【人物事件】根据下面的聊天记录，整理出「${a}」和「${b}」之间共同经历过的重要事件，3-6 件，按时间先后。
+每件：title 标题 4-12 字；time 时间（用剧情里的说法，如“初遇那天”“上周五夜里”）；text 经过 30-80 字，客观陈述，带具体细节。
+只写记录里真实发生过、或人设里明确写到的过往；不要编造；${have ? '已经记下的不要重复：' + have + '；' : ''}
+${fitRule()}
+${st ? '【酒馆聊天记录】\n' + st + '\n' : ''}${phone ? '【手机里「' + a + '」和「' + b + '」的聊天】\n' + phone + '\n' : ''}
+JSON 数组：[{"title":"","time":"","text":""}]`, 2000);
+    const arr = (Array.isArray(j) ? j : (j && (j.events || j.items)) || []).filter(x => x && x.title).map(x => ({ id: uid(), title: clip(stripNarr(x.title), 20).replace(/…$/, ''), time: clip(stripNarr(x.time || ''), 16).replace(/…$/, ''), text: stripNarr(x.text || ''), ai: true }));
+    const list = eventsOf(p); const seen = new Set(list.map(e => e.title));
+    const add = arr.filter(e => e.title && !seen.has(e.title));
+    if (!add.length) throw new Error(arr.length ? '没有新的事件' : '没有整理出事件');
+    list.push(...add); saveData();
+    return add.length;
+}
+function openEvents(p) {
+    push(pg => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('人物事件', { right: '<button type="button" class="pp-hd-txt pp-ev-add">+添加</button>' })}<div class="pp-scroll pp-ev"><div class="pp-ev-tip">记录你们共同经历的重要事件</div><div class="pp-ev-list"></div></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-ev-list');
+        const draw = () => {
+            const list = eventsOf(p);
+            box.innerHTML = list.map((e, i) => `<button type="button" class="pp-ev-i" data-i="${i}"><div class="pp-ev-h"><b>${esc(e.title)}</b>${e.time ? `<time>${esc(e.time)}</time>` : ''}</div>${e.text ? `<p>${esc(e.text)}</p>` : ''}</button>`).join('');
+        };
+        const manual = async (e) => {
+            const r = await dialog({ title: e ? '编辑事件' : '添加事件', fields: [{ k: 'title', label: '事件', ph: '如：第一次一起看雪', val: e ? e.title : '' }, { k: 'time', label: '时间', ph: '如：去年冬天', val: e ? e.time : '' }, { k: 'text', label: '经过', type: 'textarea', ph: '发生了什么', val: e ? e.text : '' }], ok: '保存' });
+            if (!r) return; if (!r.title) return toast('请填写事件');
+            if (e) Object.assign(e, { title: r.title, time: r.time, text: r.text }); else eventsOf(p).push({ id: uid(), title: r.title, time: r.time, text: r.text });
+            saveData(); draw(); toast('已保存');
+        };
+        const gen = async () => {
+            const tip = el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在从聊天记录里整理事件…</span></div>`);
+            box.appendChild(tip);
+            try { const n = await once('ev:' + p.id, () => genEvents(p)); toast(`整理出 ${n} 件事`, true); } catch (er) { toast(er.message); }
+            if (pg.isConnected) draw();
+        };
+        box.addEventListener('click', ev => {
+            const b = ev.target.closest('.pp-ev-i'); if (!b) return;
+            const list = eventsOf(p); const e = list[+b.dataset.i]; if (!e) return;
+            actionSheet([{ label: '编辑', fn: () => manual(e) }, { label: '删除', danger: true, fn: () => { D.events[p.id] = list.filter(x => x !== e); saveData(); draw(); } }]);
+        });
+        pg.querySelector('.pp-ev-add').addEventListener('click', () => actionSheet([{ label: '手动添加', fn: () => manual(null) }, { label: '根据聊天记录生成', fn: gen }]));
+        draw();
+    });
+}
+
+/* ---------------- 聊天模式 ---------------- */
+const STYLE_TAGS = ['冷酷', '傲娇', '强势', '奶狗', 'AI生成'];
+async function genStyle(p, tag) {
+    const nm = pName(p);
+    const t = await llm(baseSystem(p), `【语言风格】写出「${nm}」在手机上打字聊天时的语言风格说明，120-180 字。${tag && tag !== 'AI生成' ? `以「${tag}」为基调，但必须和${nm}本来的人设、身份、性格对得上，是${nm}式的${tag}，不是模板化的${tag}。` : `完全根据${nm}的人设、性格和最近剧情来总结。`}
+从口头禅、常用词、句子长短、标点和语气词习惯、对不同人的态度、会不会用表情这些角度写，最好举一两句${nm}会发的原话。
+${fitRule()}
+只输出说明正文，不要标题。`, 600);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 200);
+    if (!v) throw new Error('没有生成出内容');
+    return v;
+}
+function openChatMode(p, after) {
+    const entry = push(pg => {
+        pg.classList.add('pp-white');
+        const cs = csOf(p);
+        const sw = (k, n, sub, on) => `<div class="pp-cm-r"><div><b>${n}</b><small>${sub}</small></div><label class="pp-switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><i></i></label></div>`;
+        pg.innerHTML = `${header('聊天模式')}<div class="pp-scroll pp-cm">
+<h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
+<h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
+<div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
+<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(北京时间)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
+        bindBack(pg);
+        const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
+        let st = 0;
+        ta.addEventListener('input', () => { cnt.textContent = `${ta.value.length}/200`; clearTimeout(st); st = setTimeout(() => { cs.style = ta.value.trim(); saveData(); }, 300); });
+        ta.addEventListener('change', () => { cs.style = ta.value.trim(); saveData(); });
+        pg.querySelectorAll('input[data-s]').forEach(i => i.addEventListener('change', () => {
+            const k = i.dataset.s;
+            if (k === 'story' || k === 'simple') {
+                cs.mode = (k === 'story') === i.checked ? 'story' : 'simple';
+                pg.querySelector('[data-s=story]').checked = cs.mode === 'story';
+                pg.querySelector('[data-s=simple]').checked = cs.mode !== 'story';
+                toast(cs.mode === 'story' ? '已切换为剧情模式' : '已切换为简洁模式');
+            } else { cs[k] = i.checked; toast(`已${i.checked ? '开启' : '关闭'}${i.closest('.pp-cm-r').querySelector('b').textContent}`); }
+            saveData();
+        }));
+        pg.querySelectorAll('.pp-cm-tag').forEach(b => b.addEventListener('click', async () => {
+            if (busy.has('style:' + p.id)) return;
+            pg.querySelectorAll('.pp-cm-tag').forEach(x => x.classList.toggle('pp-on', x === b));
+            const old = ta.value; ta.value = ''; ta.placeholder = '正在根据人设生成语言风格…'; ta.disabled = true;
+            try { const v = await once('style:' + p.id, () => genStyle(p, b.dataset.t)); ta.value = v; cs.style = v; saveData(); }
+            catch (e) { ta.value = old; toast(e.message); }
+            ta.disabled = false; ta.placeholder = '1.输入或点击人设标签自动生成语言风格\n2.可从口头禅、人物性格,如高傲、谦逊等角度入手'; cnt.textContent = `${ta.value.length}/200`;
+        }));
+    });
+    entry.onPop = () => { const t = entry.el.querySelector('textarea'); if (t && !t.disabled) { csOf(p).style = t.value.trim(); saveData(); } if (after) after(); stack.forEach(e => { if (e.el._refresh && e !== entry) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
+    return entry;
+}
+
+/* ---------------- 切换大模型 ---------------- */
+function openModelSwitch(p) {
+    push(pg => {
+        pg.classList.add('pp-white');
+        const draw = () => {
+            const s = S(); D.model = D.model || {};
+            const cur = D.model[p.id] || null;
+            const opts = [{ mode: '', model: '', name: '跟随全局设置', sub: '使用「我的 → 更多」里选的 API' }, { mode: 'st', model: '', name: '酒馆当前 API', sub: '酒馆里正在连接的 API 和模型' }];
+            const models = [...new Set([s.api.model, ...(s.api.models || [])].filter(Boolean))];
+            if (s.api.url && models.length) models.forEach(m => opts.push({ mode: 'custom', model: m, name: m, sub: '自定义 API' + (m === s.api.model ? ' · 全局默认模型' : '') }));
+            else opts.push({ mode: 'custom', model: '', name: '自定义 API', sub: '还没填好地址和模型,点这里去设置', off: true });
+            const isOn = o => cur ? (o.mode === cur.mode && (o.mode !== 'custom' || o.model === cur.model)) : o.mode === '';
+            pg.innerHTML = `${header('切换大模型')}<div class="pp-scroll pp-ms"><div class="pp-ms-tip">若对当前人物的回复不满意,可切换该人物所使用的AI大模型</div>${opts.map((o, i) => `<div class="pp-ms-r" data-i="${i}"><div><b>${esc(o.name)}</b><small>${esc(o.sub)}</small></div><label class="pp-switch"><input type="checkbox" ${isOn(o) ? 'checked' : ''} ${o.off ? 'disabled' : ''}><i></i></label></div>`).join('')}<button type="button" class="pp-ms-set">管理 API / 拉取模型<span class="pp-chev">${I.chevR}</span></button></div>`;
+            bindBack(pg);
+            pg.querySelectorAll('.pp-ms-r').forEach(r => {
+                const o = opts[+r.dataset.i];
+                if (o.off) { r.addEventListener('click', () => openSettings()); return; }
+                r.querySelector('input').addEventListener('change', e => {
+                    if (!e.target.checked && isOn(o)) { delete D.model[p.id]; }
+                    else if (o.mode) D.model[p.id] = { mode: o.mode, model: o.model }; else delete D.model[p.id];
+                    saveData(); draw(); toast(`「${pName(p)}」将使用：${D.model[p.id] ? (D.model[p.id].mode === 'st' ? '酒馆当前 API' : D.model[p.id].model) : '全局设置'}`);
+                });
+            });
+            pg.querySelector('.pp-ms-set').addEventListener('click', () => { const e = openSettings(); if (e) e.onPop = draw; });
+        };
+        draw();
+    });
+}
+
+/* ---------------- 编辑人物 ---------------- */
+function ownerDefaultSetting() { const ch = curChar() || {}; return clip([ch.desc, ch.personality && ('性格：' + ch.personality)].filter(Boolean).join('\n'), 500).replace(/…$/, ''); }
+async function genPersonSetting(p) {
+    const ch = curChar() || { name: 'TA' }; const nm = pName(p); const [a, b] = pairOf(p);
+    const t = await llm(baseSystem(p), `【人物设定】为${personBrief(p)}写一段人物设定，200-400 字：身份来历、性格、说话方式、和「${a === nm ? b : a}」的关系、最近的处境，写成第三人称的设定说明。${isOwnerP(p) ? '' : `TA是「${ch.name}」手机里的联系人，要和${ch.name}的人设、世界和剧情严丝合缝。`}
+${fitRule()}
+只输出设定正文，不要标题，不要分点编号。`, 1200);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 500);
+    if (!v) throw new Error('没有生成出内容');
+    return v;
+}
+async function genGreeting(p, story) {
+    const nm = pName(p); const [a, b] = pairOf(p);
+    const to = a === nm ? b : a;
+    const t = await llm(baseSystem(p), `【开场白】写「${nm}」在聊天App里主动发给「${to}」的一句开场白，不超过 40 字，完全是${nm}会说的话，符合TA的性格、两人的关系和最近剧情。
+${story ? '可以在开头带一个简短的（）动作或表情，十字以内。' : '只写台词本身，不要任何（）动作、表情或说明。'}
+${fitRule()}
+只输出这一句话，不要说话人，不要引号。`, 300);
+    let v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean)[0] || '';
+    v = v.replace(/^[^：:（(]{1,12}[：:]\s*/, '').replace(/^["“「](.*)["”」]$/, '$1');
+    if (!story) v = stripNarr(v);
+    v = v.slice(0, 50);
+    if (!v) throw new Error('没有生成出内容');
+    return v;
+}
+function openEditPerson(p, after) {
+    const entry = push(pg => {
+        pg.classList.add('pp-white');
+        const own = isOwnerP(p); const ch = curChar() || { name: 'TA' };
+        const pe = personEdit(p);
+        const defSet = own ? ownerDefaultSetting() : clip([p.relation && ('和' + ch.name + '的关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / '))].filter(Boolean).join('\n'), 500).replace(/…$/, '');
+        let av = own ? (D.profile.avatar || '') : (p.avatar || '');
+        let gender = (own ? D.profile.gender : p.gender) || '无';
+        let kind = pe.kind === 'manual' ? 'manual' : 'ai';
+        let pub = !!pe.pub;
+        const name0 = own ? ownerName() : p.name;
+        const chips = (k, list, cur) => `<div class="pp-chips-in pp-ep-ch" data-c="${k}">${list.map(([v, n, sub]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''} ${sub ? 'pp-chip2' : ''}" data-v="${v}">${n}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+        pg.innerHTML = `${header('编辑人物', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form pp-ep">
+<div class="pp-f-av"><label class="pp-ep-av">${avatarHTML(own ? { owner: true, name: name0 } : p, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="12" value="${esc(name0)}"><em class="pp-cnt">${Array.from(name0).length}/12</em></div>
+<div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
+<div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
+<div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="500" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/500</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
+<div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
+        bindBack(pg);
+        const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
+        const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
+        cnt(n, 12); cnt(o, 12); cnt(s, 500); cnt(g, 50);
+        pg.querySelectorAll('.pp-ep-ch').forEach(box => box.addEventListener('click', e => {
+            const b = e.target.closest('.pp-chip'); if (!b) return;
+            box.querySelectorAll('.pp-chip').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); });
+            const v = b.dataset.v, k = box.dataset.c;
+            if (k === 'g') gender = v; else if (k === 'k') { kind = v; if (v === 'manual') toast('做饭：聊天时你自己写双方的消息，TA不会自动回复'); } else pub = v === '1';
+        }));
+        const fi = pg.querySelector('input[type=file]');
+        pg.querySelector('.pp-f-up').addEventListener('click', () => fi.click());
+        fi.addEventListener('change', () => readImg(fi.files[0], 320).then(d => { av = d; pg.querySelector('.pp-ep-av .pp-av').outerHTML = `<span class="pp-av pp-av96 pp-round"><img src="${d}" alt=""></span>`; }).catch(() => toast('图片读取失败')));
+        pg.querySelectorAll('.pp-ep-ai').forEach(b => b.addEventListener('click', async () => {
+            const k = b.dataset.g; const ta = k === 'set' ? s : g;
+            if (b.disabled) return; b.disabled = true; const old = b.innerHTML; b.innerHTML = '生成中…';
+            try { const v = await once(k + ':' + p.id, () => k === 'set' ? genPersonSetting(p) : genGreeting(p, isStory(p))); ta.value = v; ta.dispatchEvent(new Event('input')); }
+            catch (e) { toast(e.message); }
+            b.disabled = false; b.innerHTML = old;
+        }));
+        pg.querySelector('.pp-done').addEventListener('click', () => {
+            const nm = n.value.trim(); if (!nm) return toast('请输入昵称');
+            const set = s.value.trim();
+            const vals = { origin: o.value.trim(), setting: set && set !== defSet ? set : '', greet: g.value.trim(), kind, pub };
+            if (own) { D.profile.nick = nm !== ch.name ? nm : ''; D.profile.gender = gender; D.profile.avatar = av; Object.assign(D.ownerEdit || (D.ownerEdit = {}), vals); }
+            else { p.name = nm; p.gender = gender === '无' ? '' : gender; p.avatar = av; Object.assign(p, vals); }
+            saveData(); pop(); refreshTab(); stack.forEach(e => { if (e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); toast('保存成功');
+        });
+    });
+    if (after) entry.onPop = after;
+    return entry;
 }
 
 /* ===== 50_discover.js ===== */
@@ -1839,11 +2344,25 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
         const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), draw, 'list');
         run();
+        // ·· 点赞 / 评论：算作和发布者的朋友圈互动
+        box.addEventListener('click', e => {
+            const b = e.target.closest('.pp-mo-dots'); if (!b) return;
+            const m = (D.moments || []).find(x => x.id === b.closest('.pp-mo').dataset.id); if (!m) return;
+            const me = ownerName(); const ch = curChar() || {};
+            const au = m.author === ch.name || m.author === '我' ? personById('owner') : personByName(m.author);
+            const bump = () => { if (au && au.id) bumpIntim(au.id, 'mo'); };
+            m.likes = m.likes || []; m.comments = m.comments || [];
+            const liked = m.likes.includes(me);
+            actionSheet([
+                { label: liked ? '取消赞' : '赞', fn: () => { if (liked) m.likes = m.likes.filter(x => x !== me); else { m.likes.push(me); bump(); } saveData(); draw(); } },
+                { label: '评论', fn: async () => { const r = await dialog({ title: '评论', fields: [{ k: 'v', ph: '说点什么' }], ok: '发送' }); if (!r || !r.v) return; m.comments.push({ from: me, to: '', text: r.v }); bump(); saveData(); draw(); } },
+            ]);
+        });
         pg.querySelector('.pp-m-re').addEventListener('click', () => { D.moments = null; run(); });
         pg.querySelector('.pp-m-add').addEventListener('click', () => openPostMoment(draw));
     });
@@ -1937,11 +2456,14 @@ function openSpace() {
         pg.classList.add('pp-yellow');
         pg.innerHTML = `<div class="pp-scroll pp-space"><div class="pp-yhd"><div class="pp-wm">SPACE<br>MY HERE</div>${MASCOT}<button type="button" class="pp-ib pp-back pp-yback">${I.back}</button><h2>空间</h2></div>
 <div class="pp-sp-card"><p>邀请TA入驻空间,即可在TA的空间里,偷看TA写的日记、查看给你写的信、以及TA想说的悄悄话等等,收获爆表的甜蜜指数!</p><div class="pp-sp-who">${avatarHTML({ owner: true, name: ch.name }, 'pp-av54')}<div><b>${esc(ch.name)} 已入驻</b><span>这是TA自己的手机，空间里的一切都看得见</span></div></div><button type="button" class="pp-bbtn pp-sp-inv">邀请</button></div>
+<div class="pp-sp-h"><i></i><b>TA的空间</b><i></i></div>
+<div class="pp-sp-grid">${WORLD_CARDS.map(w => `<button type="button" class="pp-sp-g" data-w="${w.k}"><i>${WORLD_ICON[w.k]}</i><span>${w.name}</span></button>`).join('')}</div>
 <div class="pp-sp-h"><i></i><b>来空间看TA</b><i></i></div>
 ${SPACE_ROWS.map(r => `<button type="button" class="pp-sp-row" data-k="${r.k}"><i class="pp-sp-ic">${spaceIcon(r.k)}</i><div><b>${r.name}</b><span>${r.sub}</span></div></button>`).join('')}</div>`;
         bindBack(pg);
         pg.querySelector('.pp-sp-inv').addEventListener('click', () => toast(`${ch.name} 已经在空间里啦`, true));
         pg.querySelectorAll('.pp-sp-row').forEach(b => b.addEventListener('click', () => openSpaceItem(b.dataset.k)));
+        pg.querySelectorAll('.pp-sp-g').forEach(b => b.addEventListener('click', () => openWorldCard(personById('owner'), b.dataset.w)));
     });
 }
 function openSpaceItem(k) {
@@ -2241,7 +2763,7 @@ function openEditProfile() {
 
 /* ---------------- 设置（我的 → 更多） ---------------- */
 function openSettings() {
-    push((pg) => {
+    return push((pg) => {
         pg.classList.add('pp-gray');
         const s = S();
         const seg = (k, opts) => `<div class="pp-seg" data-k="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}" class="${String(s[k]) === String(v) ? 'pp-on' : ''}">${n}</button>`).join('')}</div>`;

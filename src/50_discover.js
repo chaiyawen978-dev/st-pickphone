@@ -23,11 +23,25 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
         const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), draw, 'list');
         run();
+        // ·· 点赞 / 评论：算作和发布者的朋友圈互动
+        box.addEventListener('click', e => {
+            const b = e.target.closest('.pp-mo-dots'); if (!b) return;
+            const m = (D.moments || []).find(x => x.id === b.closest('.pp-mo').dataset.id); if (!m) return;
+            const me = ownerName(); const ch = curChar() || {};
+            const au = m.author === ch.name || m.author === '我' ? personById('owner') : personByName(m.author);
+            const bump = () => { if (au && au.id) bumpIntim(au.id, 'mo'); };
+            m.likes = m.likes || []; m.comments = m.comments || [];
+            const liked = m.likes.includes(me);
+            actionSheet([
+                { label: liked ? '取消赞' : '赞', fn: () => { if (liked) m.likes = m.likes.filter(x => x !== me); else { m.likes.push(me); bump(); } saveData(); draw(); } },
+                { label: '评论', fn: async () => { const r = await dialog({ title: '评论', fields: [{ k: 'v', ph: '说点什么' }], ok: '发送' }); if (!r || !r.v) return; m.comments.push({ from: me, to: '', text: r.v }); bump(); saveData(); draw(); } },
+            ]);
+        });
         pg.querySelector('.pp-m-re').addEventListener('click', () => { D.moments = null; run(); });
         pg.querySelector('.pp-m-add').addEventListener('click', () => openPostMoment(draw));
     });
@@ -121,11 +135,14 @@ function openSpace() {
         pg.classList.add('pp-yellow');
         pg.innerHTML = `<div class="pp-scroll pp-space"><div class="pp-yhd"><div class="pp-wm">SPACE<br>MY HERE</div>${MASCOT}<button type="button" class="pp-ib pp-back pp-yback">${I.back}</button><h2>空间</h2></div>
 <div class="pp-sp-card"><p>邀请TA入驻空间,即可在TA的空间里,偷看TA写的日记、查看给你写的信、以及TA想说的悄悄话等等,收获爆表的甜蜜指数!</p><div class="pp-sp-who">${avatarHTML({ owner: true, name: ch.name }, 'pp-av54')}<div><b>${esc(ch.name)} 已入驻</b><span>这是TA自己的手机，空间里的一切都看得见</span></div></div><button type="button" class="pp-bbtn pp-sp-inv">邀请</button></div>
+<div class="pp-sp-h"><i></i><b>TA的空间</b><i></i></div>
+<div class="pp-sp-grid">${WORLD_CARDS.map(w => `<button type="button" class="pp-sp-g" data-w="${w.k}"><i>${WORLD_ICON[w.k]}</i><span>${w.name}</span></button>`).join('')}</div>
 <div class="pp-sp-h"><i></i><b>来空间看TA</b><i></i></div>
 ${SPACE_ROWS.map(r => `<button type="button" class="pp-sp-row" data-k="${r.k}"><i class="pp-sp-ic">${spaceIcon(r.k)}</i><div><b>${r.name}</b><span>${r.sub}</span></div></button>`).join('')}</div>`;
         bindBack(pg);
         pg.querySelector('.pp-sp-inv').addEventListener('click', () => toast(`${ch.name} 已经在空间里啦`, true));
         pg.querySelectorAll('.pp-sp-row').forEach(b => b.addEventListener('click', () => openSpaceItem(b.dataset.k)));
+        pg.querySelectorAll('.pp-sp-g').forEach(b => b.addEventListener('click', () => openWorldCard(personById('owner'), b.dataset.w)));
     });
 }
 function openSpaceItem(k) {
