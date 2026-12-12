@@ -37,7 +37,7 @@ function pickBg() {
             const fi = pg.querySelector('input[type=file]');
             fi.addEventListener('change', () => readImg(fi.files[0], 900).then(d => { D.chatBg = `url(${d})`; saveData(); toast('聊天背景已更换'); draw(); }).catch(() => toast('图片读取失败')));
         };
-        draw(); eq.addEventListener('input', draw);
+        draw();
     });
 }
 function simplePage(title, html, bind, cls = 'pp-white') { push(pg => { pg.classList.add(cls); pg.innerHTML = `${header(title)}<div class="pp-scroll">${html}</div>`; bindBack(pg); if (bind) bind(pg); }); }
@@ -88,7 +88,7 @@ function openFollow(t) {
             pg.querySelectorAll('.pp-fl-tabs button').forEach(b => b.addEventListener('click', () => { t = +b.dataset.t; draw(); }));
             pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
         };
-        draw(); eq.addEventListener('input', draw);
+        draw();
     });
 }
 function openMyHome() {
@@ -110,7 +110,7 @@ function openMyHome() {
             pg.querySelectorAll('.pp-mh-tabs button').forEach(b => b.addEventListener('click', () => { tab = +b.dataset.i; draw(); }));
             pg.querySelectorAll('.pp-mh-post').forEach(b => b.addEventListener('click', () => openPost(posts[+b.dataset.p])));
         };
-        draw(); eq.addEventListener('input', draw);
+        draw();
     });
 }
 function openPersonas() {
@@ -118,7 +118,7 @@ function openPersonas() {
         pg.classList.add('pp-white');
         const s = S();
         const draw = () => {
-            pg.innerHTML = `${header('切换人设', { right: '<button type="button" class="pp-hd-txt pp-ps-add">添加</button>' })}<div class="pp-scroll"><div class="pp-ps-tip">可以添加不同的人设跟AI聊天哦</div><div class="pp-ps-list">${[{ name: ctx().name1 || '酒馆人设', desc: '使用酒馆当前的用户人设' }, ...s.personas].map((p, i) => `<div class="pp-ps-i ${s.personaSel === i - 1 ? 'pp-on' : ''}" data-i="${i - 1}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div>${i ? '<button type="button" class="pp-ps-del">删除</button>' : ''}<i></i></div>`).join('')}</div></div>`;
+            pg.innerHTML = `${header('切换人设', { right: '<button type="button" class="pp-hd-txt pp-ps-add">添加</button>' })}<div class="pp-scroll"><div class="pp-ps-tip">为「${esc((rawChar() || {}).name || '当前角色')}」选择人设，每个角色单独记住</div><div class="pp-ps-list">${[{ name: ctx().name1 || '酒馆人设', desc: '跟随酒馆当前面具（酒馆里给这个角色锁定的面具也会生效）' }, ...s.personas].map((p, i) => `<div class="pp-ps-i ${personaIdx() === i - 1 ? 'pp-on' : ''}" data-i="${i - 1}"><div class="pp-ps-m"><b>${esc(p.name)}</b><span>${esc(clip(p.desc || '', 50))}</span></div>${i ? '<button type="button" class="pp-ps-del">删除</button>' : ''}<i></i></div>`).join('')}</div></div>`;
             bindBack(pg);
             pg.querySelector('.pp-ps-add').addEventListener('click', async () => {
                 const r = await dialog({ title: '添加人设', fields: [{ k: 'n', ph: '名字' }, { k: 'd', ph: '人设简介（性格、身份、和TA的关系）' }], ok: '添加' });
@@ -126,11 +126,11 @@ function openPersonas() {
             });
             pg.querySelectorAll('.pp-ps-i').forEach(el => el.addEventListener('click', e => {
                 const i = +el.dataset.i;
-                if (e.target.closest('.pp-ps-del')) { s.personas.splice(i, 1); if (s.personaSel === i) s.personaSel = -1; else if (s.personaSel > i) s.personaSel--; saveSettings(); return draw(); }
-                s.personaSel = i; saveSettings(); toast(`已切换为「${i < 0 ? (ctx().name1 || '酒馆人设') : s.personas[i].name}」`); draw();
+                if (e.target.closest('.pp-ps-del')) { s.personas.splice(i, 1); for (const k of Object.keys(s.personaByChar)) { const v = s.personaByChar[k]; if (v === i) delete s.personaByChar[k]; else if (v > i) s.personaByChar[k] = v - 1; } saveSettings(); return draw(); }
+                if (i < 0) delete s.personaByChar[personaKey()]; else s.personaByChar[personaKey()] = i; saveSettings(); toast(`已切换为「${i < 0 ? (ctx().name1 || '酒馆人设') : s.personas[i].name}」`); draw();
             }));
         };
-        draw(); eq.addEventListener('input', draw);
+        draw();
     });
 }
 function openEditProfile() {

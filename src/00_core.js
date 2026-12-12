@@ -4,9 +4,11 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.4';
+const VERSION = '1.1.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '人设（面具）按角色分开记：每个角色卡单独选自己的人设，换角色自动换；没选过的角色跟随酒馆当前面具',
+    '修复：打开「我的人设」等页面时报错的问题',
     '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，双击它回到全屏；两指捏合或拖右下角调大小',
     '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
     '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
@@ -53,7 +55,7 @@ function S() {
     if (typeof s.mini !== 'boolean') s.mini = false;
     if (typeof s.dark !== 'boolean') s.dark = false;
     if (!Array.isArray(s.personas)) s.personas = [];
-    if (typeof s.personaSel !== 'number') s.personaSel = -1;
+    if (!s.personaByChar || typeof s.personaByChar !== 'object') s.personaByChar = {};
     if (!s.account || typeof s.account !== 'object') s.account = {};
     if (!['char', 'user', 'other'].includes(s.account.mode)) s.account.mode = 'char';
     s.account.avatar = s.account.avatar || '';
@@ -141,7 +143,9 @@ function rawChar() {
     return ch || null;
 }
 function isUserAcct() { try { return S().account.mode === 'user'; } catch (e) { return false; } }
-function selPersona() { const s = S(); return (s.personas || [])[s.personaSel] || null; }
+function personaKey() { const ch = rawChar(); return ch ? (ch.avatar || ch.name || '_') : '_'; }
+function personaIdx() { const s = S(); const v = (s.personaByChar || {})[personaKey()]; return typeof v === 'number' && v >= 0 && v < (s.personas || []).length ? v : -1; }
+function selPersona() { const s = S(); return (s.personas || [])[personaIdx()] || null; }
 function realUserName() { const p = selPersona(); return (p && p.name) || ctx().name1 || '你'; }
 // 登自己的号时，手机主人是用户，“对方”是角色
 function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
