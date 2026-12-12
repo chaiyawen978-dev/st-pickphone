@@ -753,6 +753,8 @@
 /* 不要底部横条（小窗模式在 更多 → 账号管理 里开） */
 #pp-root .pp-homebar { display: none !important; }
 #pp-root .pp-acct-i > .pp-av { flex: 0 0 40px !important; width: 40px !important; height: 40px !important; min-width: 40px; border-radius: 50% !important; }
+/* 手机上：右侧小圆钮一键收成小窗，边玩酒馆边用 */
+#pp-root:not(.pp-framed):not(.pp-mini) .pp-tomini { display: flex; position: fixed; right: 6px; top: 46%; width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .32); color: #fff; z-index: 60; align-items: center; justify-content: center; font-size: 16px; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
