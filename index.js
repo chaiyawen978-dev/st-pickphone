@@ -9,9 +9,12 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.2';
+const VERSION = '1.1.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，双击它回到全屏；两指捏合或拖右下角调大小',
+    '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
+    '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
     '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
     '输入栏的语音按钮换成括号按钮，点一下插入（），光标落在括号中间，方便写动作',
     '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
@@ -306,7 +309,7 @@ function baseSystem() {
         (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -359,6 +362,8 @@ function parseLog(text, meNames) {
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
+        const pv = out[out.length - 1];
+        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
     return out;
@@ -723,7 +728,7 @@ function mount() {
     </div>
     <div class="pp-homebar" title="返回 / 收成小窗"><i></i></div>
   </div>
-  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
+  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span></div>
   <button type="button" class="pp-xbtn pp-tomini" title="小窗">▣</button>
   <div class="pp-mini-rs" title="拖动调整大小"></div>
   <button type="button" class="pp-xbtn pp-xclose" title="关闭">${I.close}</button>
@@ -740,8 +745,10 @@ function mount() {
         if (m === 'x') close(); else if (m === 'full') setMini(false);
     }));
     bindDrag(root.querySelector('.pp-mb-grip'));
+    root.querySelector('.pp-mb-grip').addEventListener('dblclick', () => setMini(false));
     bindDrag(root.querySelector('.pp-status'));
     bindResize(root.querySelector('.pp-mini-rs'));
+    bindPinch(root.querySelector('.pp-phone'));
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -773,6 +780,15 @@ function bindResize(h) {
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
 }
+function bindPinch(el) {
+    if (!el) return; const pts = new Map(); let d0 = 0, w0 = 0, h0 = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    el.addEventListener('pointerdown', e => { if (!root.classList.contains('pp-mini')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const s = S(); d0 = dist(); w0 = s.miniW; h0 = s.miniH; } });
+    el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0 > 10) { e.preventDefault(); const k = dist() / d0, s = S(); s.miniW = w0 * k; s.miniH = h0 * k; fit(); } });
+    const end = e => { if (pts.delete(e.pointerId) && pts.size < 2 && d0) { d0 = 0; saveSettings(); } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('touchmove', e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
 function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
@@ -785,7 +801,7 @@ function fit() {
         if (x < 0 && y < 0) { x = w - pw - 12; y = 60; }
         x = Math.max(4 - pw * 0.7, Math.min(w - pw * 0.3, x)); y = Math.max(0, Math.min(h - 40, y));
         s.miniPos = { x, y };
-        bar.style.cssText = `left:${x}px;top:${y}px;width:${pw}px`;
+        bar.style.cssText = `left:${x + pw / 2 - 30}px;top:${y + 4}px;width:60px`;
         ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; const z = Math.max(0.62, Math.min(1, pw / 360)); ph.style.width = (pw / z) + 'px'; ph.style.height = (phh / z) + 'px'; ph.style.transform = `scale(${z})`; ph.style.borderRadius = (22 / z) + 'px';
         const rs = root.querySelector('.pp-mini-rs'); if (rs) rs.style.cssText = `left:${x + pw - 26}px;top:${y + 30 + phh - 26}px`;
         return;
@@ -1734,7 +1750,7 @@ function pickBg() {
             const fi = pg.querySelector('input[type=file]');
             fi.addEventListener('change', () => readImg(fi.files[0], 900).then(d => { D.chatBg = `url(${d})`; saveData(); toast('聊天背景已更换'); draw(); }).catch(() => toast('图片读取失败')));
         };
-        draw();
+        draw(); eq.addEventListener('input', draw);
     });
 }
 function simplePage(title, html, bind, cls = 'pp-white') { push(pg => { pg.classList.add(cls); pg.innerHTML = `${header(title)}<div class="pp-scroll">${html}</div>`; bindBack(pg); if (bind) bind(pg); }); }
@@ -1785,7 +1801,7 @@ function openFollow(t) {
             pg.querySelectorAll('.pp-fl-tabs button').forEach(b => b.addEventListener('click', () => { t = +b.dataset.t; draw(); }));
             pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
         };
-        draw();
+        draw(); eq.addEventListener('input', draw);
     });
 }
 function openMyHome() {
@@ -1807,7 +1823,7 @@ function openMyHome() {
             pg.querySelectorAll('.pp-mh-tabs button').forEach(b => b.addEventListener('click', () => { tab = +b.dataset.i; draw(); }));
             pg.querySelectorAll('.pp-mh-post').forEach(b => b.addEventListener('click', () => openPost(posts[+b.dataset.p])));
         };
-        draw();
+        draw(); eq.addEventListener('input', draw);
     });
 }
 function openPersonas() {
@@ -1827,7 +1843,7 @@ function openPersonas() {
                 s.personaSel = i; saveSettings(); toast(`已切换为「${i < 0 ? (ctx().name1 || '酒馆人设') : s.personas[i].name}」`); draw();
             }));
         };
-        draw();
+        draw(); eq.addEventListener('input', draw);
     });
 }
 function openEditProfile() {
@@ -1870,7 +1886,7 @@ function openSettings() {
 <div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div>
 <div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
 <div class="pp-set-h">世界书</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-list ${s.wi.on ? '' : 'pp-hide'}"></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div></div>
 <div class="pp-set-h">文风</div>
@@ -1912,8 +1928,11 @@ function openSettings() {
             relogin();
         }));
         const wl = pg.querySelector('.pp-wi-list');
+        const bq = pg.querySelector('.pp-wi-bq');
         const drawWI = () => {
-            const names = wiNames();
+            const q = (bq.value || '').trim().toLowerCase();
+            const all = wiNames(); const names = q ? all.filter(n => n.toLowerCase().includes(q)) : all;
+            if (all.length && !names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有匹配的世界书</p>'; return; }
             if (!names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有找到世界书（请先在酒馆里创建或导入）</p>'; return; }
             wl.innerHTML = names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${off ? '已关 ' + off + ' 条' : '全部条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('');
             wl.querySelectorAll('.pp-wi-row').forEach(r => {
@@ -1922,8 +1941,8 @@ function openSettings() {
                 const eb = r.querySelector('.pp-wi-ent'); if (eb) eb.addEventListener('click', () => openWIEntries(b, drawWI));
             });
         };
-        drawWI();
-        pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); wl.classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
+        drawWI(); bq.addEventListener('input', drawWI);
+        pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
@@ -1938,18 +1957,21 @@ function openWIEntries(book, onDone) {
         pg.classList.add('pp-gray');
         entry.onPop = onDone;
         const s = S();
-        pg.innerHTML = `${header(book)}<div class="pp-scroll pp-set"><div class="pp-set-card"><p class="pp-wi-empty">读取中…</p></div></div>`;
+        pg.innerHTML = `${header(book)}<div class="pp-scroll pp-set"><input type="search" class="pp-wi-search pp-wi-eq" placeholder="搜索条目（名字或内容）"><div class="pp-set-card"><p class="pp-wi-empty">读取中…</p></div></div>`;
         bindBack(pg);
         const list = await wiEntries(book, true);
         const card = pg.querySelector('.pp-set-card');
+        const eq = pg.querySelector('.pp-wi-eq');
         const draw = () => {
             const off = s.wi.off[book] || [];
             if (!list.length) { card.innerHTML = '<p class="pp-wi-empty">这本世界书没有条目</p>'; return; }
-            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + list.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 60))}</small></span></label>`).join('');
+            const q = (eq.value || '').trim().toLowerCase();
+            const shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list;
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">没有匹配的条目</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 60))}</small></span></label>`).join('');
             card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = new Set(s.wi.off[book] || []); if (i.checked) o.delete(i.dataset.u); else o.add(i.dataset.u); s.wi.off[book] = [...o]; saveSettings(); draw(); }));
             card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
         };
-        draw();
+        draw(); eq.addEventListener('input', draw);
     });
 }
 

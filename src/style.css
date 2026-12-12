@@ -22,7 +22,7 @@
 #pp-root .pp-minibar { display: none; }
 #pp-root.pp-mini { pointer-events: none; inset: 0; }
 #pp-root.pp-mini .pp-backdrop, #pp-root.pp-mini .pp-xbtn { display: none; }
-#pp-root.pp-mini .pp-phone { pointer-events: auto; position: fixed; inset: auto; width: 250px; height: 470px; transform-origin: 0 0; border-radius: 22px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
+#pp-root.pp-mini .pp-phone { touch-action: pan-y; pointer-events: auto; position: fixed; inset: auto; width: 250px; height: 470px; transform-origin: 0 0; border-radius: 22px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
 #pp-root.pp-mini .pp-status { cursor: move; touch-action: none; }
 #pp-root.pp-mini .pp-minibar { pointer-events: auto; position: fixed; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 4px; background: rgba(255, 255, 255, .95); border-radius: 13px; color: #333; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 13px; min-width: 90px; }
 #pp-root .pp-mb-grip { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: move; touch-action: none; }
@@ -765,3 +765,8 @@
 
 /* 不显示顶部时间状态栏 */
 #pp-root .pp-status, #pp-root.pp-framed .pp-status { display: none !important; }
+
+#pp-root.pp-mini .pp-minibar { min-width: 0; height: 20px; padding: 0; z-index: 61; }
+#pp-root .pp-wi-search { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 8px 12px; border: none; border-radius: 10px; background: #f3f3f5; font-size: 13.5px; outline: none; color: #222; }
+#pp-root.pp-dark .pp-wi-search { background: #2c2c2e; color: #eee; }
+#pp-root .pp-set > .pp-wi-search { margin: 10px 0 6px; background: #fff; }

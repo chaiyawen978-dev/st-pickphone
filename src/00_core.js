@@ -4,9 +4,12 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.1.2';
+const VERSION = '1.1.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，双击它回到全屏；两指捏合或拖右下角调大小',
+    '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
+    '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
     '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
     '输入栏的语音按钮换成括号按钮，点一下插入（），光标落在括号中间，方便写动作',
     '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
@@ -301,7 +304,7 @@ function baseSystem() {
         (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：短句、口语、一个意思可以拆成好几条连发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${NO_NARR}${strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -354,6 +357,8 @@ function parseLog(text, meNames) {
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
+        const pv = out[out.length - 1];
+        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
     return out;

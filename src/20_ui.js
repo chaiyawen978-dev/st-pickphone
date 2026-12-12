@@ -98,7 +98,7 @@ function mount() {
     </div>
     <div class="pp-homebar" title="返回 / 收成小窗"><i></i></div>
   </div>
-  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span><button type="button" data-m="full" title="全屏">⤢</button><button type="button" data-m="x" title="关闭">✕</button></div>
+  <div class="pp-minibar"><span class="pp-mb-grip"><i></i><i></i><i></i></span></div>
   <button type="button" class="pp-xbtn pp-tomini" title="小窗">▣</button>
   <div class="pp-mini-rs" title="拖动调整大小"></div>
   <button type="button" class="pp-xbtn pp-xclose" title="关闭">${I.close}</button>
@@ -115,8 +115,10 @@ function mount() {
         if (m === 'x') close(); else if (m === 'full') setMini(false);
     }));
     bindDrag(root.querySelector('.pp-mb-grip'));
+    root.querySelector('.pp-mb-grip').addEventListener('dblclick', () => setMini(false));
     bindDrag(root.querySelector('.pp-status'));
     bindResize(root.querySelector('.pp-mini-rs'));
+    bindPinch(root.querySelector('.pp-phone'));
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -148,6 +150,15 @@ function bindResize(h) {
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
 }
+function bindPinch(el) {
+    if (!el) return; const pts = new Map(); let d0 = 0, w0 = 0, h0 = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    el.addEventListener('pointerdown', e => { if (!root.classList.contains('pp-mini')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const s = S(); d0 = dist(); w0 = s.miniW; h0 = s.miniH; } });
+    el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0 > 10) { e.preventDefault(); const k = dist() / d0, s = S(); s.miniW = w0 * k; s.miniH = h0 * k; fit(); } });
+    const end = e => { if (pts.delete(e.pointerId) && pts.size < 2 && d0) { d0 = 0; saveSettings(); } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('touchmove', e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
 function fit() {
     if (!root) return;
     const w = window.innerWidth, h = window.innerHeight;
@@ -160,7 +171,7 @@ function fit() {
         if (x < 0 && y < 0) { x = w - pw - 12; y = 60; }
         x = Math.max(4 - pw * 0.7, Math.min(w - pw * 0.3, x)); y = Math.max(0, Math.min(h - 40, y));
         s.miniPos = { x, y };
-        bar.style.cssText = `left:${x}px;top:${y}px;width:${pw}px`;
+        bar.style.cssText = `left:${x + pw / 2 - 30}px;top:${y + 4}px;width:60px`;
         ph.style.left = x + 'px'; ph.style.top = (y + 30) + 'px'; const z = Math.max(0.62, Math.min(1, pw / 360)); ph.style.width = (pw / z) + 'px'; ph.style.height = (phh / z) + 'px'; ph.style.transform = `scale(${z})`; ph.style.borderRadius = (22 / z) + 'px';
         const rs = root.querySelector('.pp-mini-rs'); if (rs) rs.style.cssText = `left:${x + pw - 26}px;top:${y + 30 + phh - 26}px`;
         return;
