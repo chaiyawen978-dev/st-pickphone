@@ -9,9 +9,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
     '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
     '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
     'TA 的设定页重做：人物设定 → 编辑人物、对话设定 → 聊天模式、记忆库、长记忆、事件、自设、模型切换、重启、聊天背景',
@@ -828,6 +829,7 @@ function mount() {
     bindDrag(root.querySelector('.pp-status'));
     bindResize(root.querySelector('.pp-mini-rs'));
     bindPinch(root.querySelector('.pp-phone'));
+    bindMiniHold();
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
     ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
@@ -846,9 +848,22 @@ function bindDrag(h) {
         e.preventDefault(); const s = S(); const sx = e.clientX, sy = e.clientY, ox = s.miniPos.x, oy = s.miniPos.y;
         let moved = false;
         const mv = ev => { if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 6) moved = true; s.miniPos = { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy }; fit(); };
-        const up = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); if (!moved && ev.type === 'pointerup' && h.classList.contains('pp-mb-grip')) setMini(false); };
+        const up = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); saveSettings(); if (!moved && ev.type === 'pointerup' && h.classList.contains('pp-mb-grip') && !root.classList.contains('pp-hidden')) setMini(false); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
+}
+// 小窗长按（约0.6秒不动）直接关闭，魔棒可再打开
+function bindMiniHold() {
+    let t = 0, sx = 0, sy = 0, fired = false;
+    const cancel = () => { clearTimeout(t); t = 0; };
+    root.addEventListener('pointerdown', e => {
+        if (!root.classList.contains('pp-mini') || e.target.closest('.pp-mini-rs')) return;
+        fired = false; sx = e.clientX; sy = e.clientY; cancel();
+        t = setTimeout(() => { t = 0; if (!root.classList.contains('pp-mini')) return; fired = true; try { navigator.vibrate && navigator.vibrate(20); } catch (er) { /* ignore */ } close(); try { window.toastr && window.toastr.info('小窗已关闭，点魔棒可重新打开'); } catch (er) { /* ignore */ } }, 600);
+    }, true);
+    root.addEventListener('pointermove', e => { if (t && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) cancel(); }, true);
+    ['pointerup', 'pointercancel'].forEach(k => root.addEventListener(k, cancel, true));
+    ['click', 'contextmenu'].forEach(k => root.addEventListener(k, e => { if (fired) { e.preventDefault(); e.stopPropagation(); if (k === 'click') fired = false; } }, true));
 }
 function bindResize(h) {
     if (!h) return;
