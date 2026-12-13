@@ -9,9 +9,12 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.4';
+const VERSION = '1.2.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.5', d: '2026-12-13', items: [
+        '「更新记录」改成单独的页面：我的 → 更多 / 设置 里点「更新记录」打开，最新版本在最上面，以前的版本可展开查看；更新弹窗只显示这次的内容，点「查看全部更新记录」跳到这个页面',
+    ] },
     { v: '1.2.4', d: '2026-12-13', items: [
         '新增「更新记录」：更新弹窗只显示这次更新的内容，点「查看历史更新」可以看以前每个版本更新了什么；设置里也能随时打开',
     ] },
@@ -1157,36 +1160,39 @@ async function lazy(box, has, gen, draw, kind) {
     finally { if (tick) clearInterval(tick); }
 }
 
-/* ---------------- 更新说明（每个版本一次）+ 更新记录 ---------------- */
-// 弹窗只列这次更新；「查看历史更新」在同一个弹窗里展开以前的版本，每个版本可单独折叠
-function changelogHTML(showHist) {
-    const cur = CHANGELOG.find(x => x.v === VERSION) || CHANGELOG[0] || { v: VERSION, items: [] };
-    const past = CHANGELOG.filter(x => x !== cur);
-    const ul = it => `<ul class="pp-cl">${it.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    return `<div class="pp-cl-v">v${esc(cur.v)}${cur.d ? `<small>${esc(cur.d)}</small>` : ''}</div>${ul(cur.items)}`
-        + (past.length ? `<button type="button" class="pp-cl-more${showHist ? ' pp-open' : ''}"><span>${showHist ? '收起历史更新' : '查看历史更新'}</span><i class="pp-cl-chev">${I.chevR}</i></button>`
-        + `<div class="pp-cl-hist${showHist ? '' : ' pp-hide'}">${past.map(x => `<div class="pp-cl-ver"><button type="button" class="pp-cl-vh"><b>v${esc(x.v)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}<em>${x.items.length} 项</em><i class="pp-cl-chev">${I.chevR}</i></button><div class="pp-cl-vb pp-hide">${ul(x.items)}</div></div>`).join('')}</div>` : '');
+/* ---------------- 更新说明（每个版本一次）+ 更新记录页 ---------------- */
+// 弹窗只列这次更新；「查看全部更新记录」关掉弹窗、打开单独的「更新记录」页
+function clCur() { return CHANGELOG.find(x => x.v === VERSION) || CHANGELOG[0] || { v: VERSION, items: [] }; }
+function clList(it) { return `<ul class="pp-cl">${it.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; }
+function changelogHTML() {
+    const cur = clCur();
+    return `<div class="pp-cl-v">v${esc(cur.v)}${cur.d ? `<small>${esc(cur.d)}</small>` : ''}</div>${clList(cur.items)}`
+        + (CHANGELOG.length > 1 ? `<button type="button" class="pp-cl-more"><span>查看全部更新记录</span><i class="pp-cl-chev">${I.chevR}</i></button>` : '');
 }
-function bindChangelog() {
-    const box = root && layer() && layer().querySelector('.pp-dlg-x'); if (!box) return;
-    const more = box.querySelector('.pp-cl-more'), hist = box.querySelector('.pp-cl-hist');
-    if (more) more.addEventListener('click', () => {
-        const open = hist.classList.toggle('pp-hide') === false;
-        more.classList.toggle('pp-open', open); more.querySelector('span').textContent = open ? '收起历史更新' : '查看历史更新';
-        if (open) requestAnimationFrame(() => box.scrollTo({ top: more.offsetTop - box.offsetTop - 4, behavior: 'smooth' }));
+function showChangelog() {
+    const s = S(); if (s.seenVersion === VERSION) return;
+    const p = dialog({ title: '此次更新了什么', html: true, text: changelogHTML(), ok: '知道了', cancel: false });
+    const mark = () => { s.seenVersion = VERSION; saveSettings(); };
+    const more = root && layer() && layer().querySelector('.pp-dlg-x .pp-cl-more');
+    if (more) more.addEventListener('click', () => { mark(); closeLayer(); openChangelog(); });
+    return p.then(mark);
+}
+// 单独的「更新记录」页：最新版本在最上面，以前的版本是可折叠的卡片
+function openChangelog() {
+    const cur = clCur(); const past = CHANGELOG.filter(x => x !== cur);
+    push(pg => {
+        pg.classList.add('pp-gray', 'pp-clpage');
+        pg.innerHTML = `${header('更新记录')}<div class="pp-scroll pp-clp">
+<div class="pp-clp-cur"><div class="pp-clp-ch"><b>v${esc(cur.v)}</b><span class="pp-clp-tag">当前版本</span>${cur.d ? `<small>${esc(cur.d)}</small>` : ''}</div>${clList(cur.items)}</div>
+${past.length ? `<div class="pp-clp-h">以前的版本</div>${past.map(x => `<div class="pp-clp-ver"><button type="button" class="pp-clp-vh" aria-expanded="false"><b>v${esc(x.v)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}<em>${x.items.length} 项</em><i class="pp-cl-chev">${I.chevR}</i></button><div class="pp-clp-vb pp-hide">${clList(x.items)}</div></div>`).join('')}` : ''}
+<p class="pp-note">捡手机 v${esc(VERSION)}</p></div>`;
+        bindBack(pg);
+        pg.querySelectorAll('.pp-clp-vh').forEach(b => b.addEventListener('click', () => {
+            const open = b.nextElementSibling.classList.toggle('pp-hide') === false;
+            b.classList.toggle('pp-open', open); b.setAttribute('aria-expanded', open);
+        }));
     });
-    box.querySelectorAll('.pp-cl-vh').forEach(b => b.addEventListener('click', () => {
-        const open = b.nextElementSibling.classList.toggle('pp-hide') === false;
-        b.classList.toggle('pp-open', open);
-    }));
 }
-function showChangelog(force) {
-    const s = S(); if (!force && s.seenVersion === VERSION) return;
-    const p = dialog({ title: force ? '更新记录' : '此次更新了什么', html: true, text: changelogHTML(!!force), ok: '知道了', cancel: false });
-    bindChangelog();
-    return p.then(() => { s.seenVersion = VERSION; saveSettings(); });
-}
-function openChangelog() { return showChangelog(true); }
 
 /* ===== 30_chat.js ===== */
 /* ---------------- 聊天 tab ---------------- */
