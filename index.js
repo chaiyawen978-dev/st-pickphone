@@ -9,9 +9,15 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '亲密度「解锁AI技能」真的生效了（每个人物单独算）：亲密度到了就自动解锁，亲密度页可以用开关关掉',
+    '主动打招呼（亲密度100）：好久没聊（3小时以上）时，打开手机 / 聊天列表，TA会按人设、酒馆剧情、记忆库和事件主动发来 1-3 条消息，聊天列表有未读角标；每段空档最多一次',
+    '人物主动发朋友圈（亲密度200）：打开发现 / 朋友圈时，好久没发圈的人偶尔会发一条新动态，内容贴合TA的人设',
+    '人物入驻空间（亲密度400）：TA的浏览记录、消费记录、记事本、位置、信箱、情绪打开时每天自动更新，不用再点「根据角色生成」；没到400仍是手动生成',
+    '去掉「语音消息」技能，聊天里也不再出现语音条（模型写了语音只保留文字）',
+    '亲密度页新增「礼物墙」：你送给TA的礼物按次数排列，点开看全部；以前在聊天里送过的礼物也会算进来',
     '「重回」移到聊天输入框加号面板第二页（第一个）；聊天里不再显示重回小条。不满意就点重回重新生成；长按这批回复可切换上一版 / 下一版',
     '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
     '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
@@ -384,7 +390,6 @@ const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其
 说话人：消息文字
 特殊消息写在冒号后面，格式：
 [图片]图片里拍的是什么
-[语音]秒数|这段语音转成的文字
 [表情包]表情包的描述
 [红包]红包上的祝福语
 [转账]金额|转账备注
@@ -422,7 +427,8 @@ function parseLog(text, meNames, opt) {
         if (sm && SPECIAL[sm[1]]) {
             item.k = SPECIAL[sm[1]];
             const rest = stripNarr(sm[2]);
-            if (item.k === 'voice') { const p = rest.split(/[|｜]/); item.sec = clamp(parseInt(p[0], 10) || 5, 1, 60); item.text = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); }
+            // 不发语音：模型写了语音就只留转成的文字，当普通消息
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; }
             else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
             else item.text = rest;
             out.push(item); continue;
@@ -545,13 +551,14 @@ async function genChat(c, more) {
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
-可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
+可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${LOG_FORMAT}`, 3500, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
     if (!more) delete c.memCut;
+    touchChat(c);
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
     if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
     saveData();
@@ -573,7 +580,7 @@ ${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
     c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
-    c.time = nowHM();
+    c.time = nowHM(); touchChat(c);
     saveData();
     return log;
 }
@@ -607,7 +614,7 @@ JSON 数组：${def.fmt}`, 2200, modelOf(p));
     const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};
-    D.world[p.id][card] = arr; saveData();
+    D.world[p.id][card] = arr; stampWorld(p, card); saveData();
     return arr;
 }
 
@@ -1118,15 +1125,21 @@ function drawChatList(box) {
     const items = [];
     // 群聊和私聊交错：按生成时的顺序，群聊插在第 2、4 位附近
     const rest = cs.slice(); gs.forEach((g, i) => rest.splice(Math.min(rest.length, 1 + i * 2), 0, g));
-    rest.forEach(x => items.push(x));
+    // 有未读（主动打招呼）的排到最前面
+    rest.filter(x => x.unread).concat(rest.filter(x => !x.unread)).forEach(x => items.push(x));
     box.innerHTML = `<section class="pp-rec ${recFold ? 'pp-fold' : ''}"><div class="pp-rec-hd"><span>推荐人物</span><button type="button" class="pp-ib pp-rec-t">${recFold ? I.expand : I.collapse}</button></div><div class="pp-rec-row">${rec.map(p => `<button type="button" class="pp-rec-i" data-id="${p.id}">${avatarHTML(p, 'pp-av54')}<span>${esc(p.name)}</span></button>`).join('')}</div></section>
-<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}">${avatarHTML(c, 'pp-av54')}<div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
+<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>` : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
     box.querySelector('.pp-rec-t').addEventListener('click', () => { recFold = !recFold; drawChatList(box); });
     box.querySelectorAll('.pp-rec-i').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     box.querySelectorAll('.pp-ci').forEach(b => b.addEventListener('click', () => {
         const c = b.dataset.g ? gs.find(x => x.id === b.dataset.id) : (cs.find(x => x.id === b.dataset.id));
-        if (c) openChat(c);
+        if (c) { const bd = b.querySelector('.pp-badge'); if (bd) bd.remove(); openChat(c); }
     }));
+    // 亲密度 100「主动打招呼」：好久没聊的人会主动发消息
+    runGreetings(c => {
+        stack.forEach(e => { if (e.el._chatId === c.id && e.el._refresh) { c.unread = 0; saveData(); try { e.el._refresh(); } catch (er) { /* ignore */ } } });
+        if (box.isConnected && !stack.length) drawChatList(box);
+    }).then(n => { if (n && box.isConnected && stack.length) drawChatList(box); });
 }
 function findChat(id) { return (D.contacts || []).find(x => x.id === id) || (D.groups || []).find(x => x.id === id) || (D.extra || []).find(x => x.id === id); }
 
@@ -1194,6 +1207,8 @@ function openChat(c) {
         if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
         upWho();
         pg._refresh = () => { upWho(); draw(); };
+        pg._chatId = c.id;
+        if (c.unread) { c.unread = 0; saveData(); }
         if (!c.group) markMet(c.id);
         const load = () => {
             if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = g ? [{ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm: nowHM() }] : []; saveData(); draw(); return; }
@@ -1224,10 +1239,11 @@ function openChat(c) {
             delete c.rr;
             if (manual()) {
                 c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm: nowHM(), ...item } : { t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
-                if (!asThem) bumpIntim(c.id, 'chat');
+                if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
                 c.last = previewOf(item); c.time = nowHM(); saveData(); draw(); return;
             }
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+            touchChat(c);
             if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
             const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
@@ -1251,7 +1267,7 @@ function openChat(c) {
             dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
                 if (!r) return;
                 if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; if (c.group) { saveData(); } else bumpIntim(c.id, 'gift', add); drawGift(); closeAll();
+                D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
                 send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
             });
         });
@@ -1956,11 +1972,10 @@ function markMet(id) { D.met = D.met || {}; if (id && !D.met[id]) { D.met[id] = 
 function metDays(id) { const t = (D.met || {})[id]; return t ? Math.max(1, Math.floor((Date.now() - t) / 864e5) + 1) : 0; }
 const SKI = {
     hi: '<svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H12l-4 3.5V16h-.5A2.5 2.5 0 0 1 5 13.5z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8v5M9 10.5h3M12 8v5M15 9.5v3.5" stroke="#222" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="7.6" r=".9" fill="#222"/></svg>',
-    voice: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="none" stroke="#222" stroke-width="1.8"/><path d="M9 10v4M12 8v8M15 10.5v3" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
     moment: '<svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="7" fill="none" stroke="#222" stroke-width="1.8"/><path d="M18 3.5v5M15.5 6h5" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
     space: '<svg viewBox="0 0 24 24"><path d="M4.5 11L12 4.5l7.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 14.5c1.4 1.3 3.6 1.3 5 0" stroke="#222" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
 };
-const SKILLS = [['hi', '主动打招呼', 100], ['voice', '语音消息', 100], ['moment', '人物主动发朋友圈', 200], ['space', '人物入驻空间', 400]];
+const SKILLS = [['hi', '主动打招呼', 100], ['moment', '人物主动发朋友圈', 200], ['space', '人物入驻空间', 400]];
 function openIntimacy(p) {
     if (!p) return;
     push(pg => {
@@ -1974,8 +1989,14 @@ function openIntimacy(p) {
 <div class="pp-it-avs">${avatarHTML(left, 'pp-it-av')}<span class="pp-it-heart">${I.heartF}</span>${avatarHTML(me, 'pp-it-av')}</div>
 <section class="pp-it-card"><div class="pp-it-num"><b>${v}</b><span>亲密度</span></div><p>你们一共聊了${metDays(p.id)}天</p></section>
 <section class="pp-it-card"><h3>今日亲密度</h3>${task('聊天', '每对话1次+1', d.chat, DAY_CAP.chat)}${task('朋友圈互动', '每评论\\点赞1次+1', d.mo, DAY_CAP.mo)}${task('送礼物', '加对应礼物的亲密度', d.gift, DAY_CAP.gift)}</section>
-<section class="pp-it-card"><h3>解锁AI技能</h3>${SKILLS.map(([k, n, need]) => `<div class="pp-it-sk"><i class="pp-it-ic">${SKI[k]}</i><div><b>${n}</b><small>亲密度${need}可解锁该技能</small></div><em class="${v >= need ? 'pp-on' : ''}">${v >= need ? '已解锁' : '待解锁'}</em></div>`).join('')}</section></div>`;
+${giftWallCard(p)}
+<section class="pp-it-card"><h3>解锁AI技能</h3>${skillsFor(p).map(([k, n, need]) => { const un = v >= need; return `<div class="pp-it-sk ${un ? 'pp-un' : ''}"><i class="pp-it-ic">${SKI[k]}</i><div><b>${n}<em class="${un ? 'pp-on' : ''}">${un ? '已解锁' : '待解锁'}</em></b><small>${un ? SKILL_DESC[k] : `亲密度${need}可解锁该技能，还差${need - v}`}</small></div>${un ? `<label class="pp-switch"><input type="checkbox" data-sk="${k}" ${skillOff(p.id, k) ? '' : 'checked'}><i></i></label>` : ''}</div>`; }).join('')}</section></div>`;
             bindBack(pg);
+            pg.querySelector('.pp-gw-hd').addEventListener('click', () => openGiftWall(p));
+            pg.querySelectorAll('input[data-sk]').forEach(i => i.addEventListener('change', () => {
+                const k = i.dataset.sk; setSkillOff(p.id, k, !i.checked);
+                toast(`已${i.checked ? '开启' : '关闭'}「${(SKILLS.find(x => x[0] === k) || [])[1]}」`);
+            }));
         };
         draw();
     });
@@ -1993,10 +2014,13 @@ function openWorld(p, k) {
         pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-list"></div></div>`;
         bindBack(pg);
         const box = pg.querySelector('.pp-w-list');
+        const auto = spaceAuto(p);   // 亲密度 400「人物入驻空间」：每天自动更新，不用点生成
         const get = () => { const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length ? v : null; };
-        const draw = () => { box.innerHTML = get() ? worldItems(k, get()) : emptyHTML(k, true); const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run); };
+        let upd = false;
+        const draw = () => { box.innerHTML = get() ? (upd ? '<div class="pp-w-upd">TA 正在更新…</div>' : '') + worldItems(k, get()) : emptyHTML(k, !auto); const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run); };
         const run = () => lazy(box, () => !!get(), () => once('world:' + p.id + k, () => genWorld(p, k)), draw, 'text');
-        draw();
+        const refresh = () => { upd = true; draw(); once('world:' + p.id + k, () => genWorld(p, k)).catch(e => { console.warn('[捡手机]', e); }).then(() => { upd = false; if (box.isConnected) draw(); }); };
+        if (auto && !get()) run(); else if (auto && worldStale(p, k) && !busy.has('world:' + p.id + k)) refresh(); else draw();
         pg.querySelector('.pp-w-re').addEventListener('click', () => { if (busy.has('world:' + p.id + k)) return; if (D.world[p.id]) delete D.world[p.id][k]; run(); });
     });
 }
@@ -2019,7 +2043,7 @@ JSON：{"days":[{"day":1,"emoji":"😶","mood":"平静","color":"#cfe3ff","text"
     });
     if (!Object.keys(days).length) throw new Error('没有生成出情绪记录');
     if (!D.world[p.id]) D.world[p.id] = {};
-    D.world[p.id].moodcal = { ym: y + '-' + mo, days, sum: stripNarr((j && j.summary) || '') };
+    D.world[p.id].moodcal = { ym: y + '-' + mo, days, sum: stripNarr((j && j.summary) || ''), at: Date.now() };
     saveData();
 }
 function openMood(p) {
@@ -2041,7 +2065,7 @@ function openMood(p) {
             const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
             box.innerHTML = `<div class="pp-md-cal"><div class="pp-md-ym">${y}年${mo + 1}月</div><div class="pp-md-wk">${'一二三四五六日'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="pp-md-grid">${cells}</div></div>
 <section class="pp-md-card"><h3>本月情绪</h3>${m ? `${top.length ? `<div class="pp-md-top">${top.map(([k, v]) => `<span>${esc(k)}<em>×${v}</em></span>`).join('')}</div>` : ''}<p>${esc(m.sum || '')}</p>` : '<p class="pp-md-none">本月还没有记录</p>'}</section>
-<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small><button type="button" class="pp-ypill pp-w-gen">根据角色生成</button></div>`}</section>`;
+<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
             box.querySelectorAll('.pp-md-d[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) dialog({ title: `${mo + 1}月${b.dataset.d}日 ${x.e} ${x.m}`, text: x.t, ok: '好', cancel: false }); }));
             const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run);
         };
@@ -2051,6 +2075,7 @@ function openMood(p) {
             once('mood:' + p.id, () => genMood(p)).then(() => { if (box.isConnected) draw(); }).catch(e => { if (!box.isConnected) return; draw(); toast(e.message); });
         };
         draw();
+        if (spaceAuto(p)) { const m = moodOf(p); if (!m || !m.at || m.at < dayStart()) run(); }
         pg.querySelector('.pp-w-re').addEventListener('click', run);
     });
 }
@@ -2342,6 +2367,164 @@ function openEditPerson(p, after) {
     return entry;
 }
 
+/* ===== 47_skills.js ===== */
+/* ---------------- 亲密度解锁的 AI 技能：主动打招呼 / 主动发朋友圈 / 入驻空间 ---------------- */
+const HI_GAP = 3 * 3600e3;      // 多久没聊算「好久没聊」（真实时间）
+const MO_GAP = 12 * 3600e3;     // 同一个人两条自动朋友圈至少隔多久
+const MO_ANY_GAP = 2 * 3600e3;  // 所有人加起来，两条自动朋友圈至少隔多久（偶尔发，不刷屏）
+const RETRY_GAP = 30 * 60e3;    // 生成失败后多久再试
+const SKILL_DESC = { hi: '好久没聊时，TA会主动发消息给你', moment: 'TA会不定时发新的朋友圈', space: 'TA的空间每天自动更新，不用点生成' };
+function skillNeed(k) { const s = SKILLS.find(x => x[0] === k); return s ? s[2] : Infinity; }
+function skillUnlocked(id, k) { return intimOf(id) >= skillNeed(k); }
+function skillOff(id, k) { return !!(((D && D.skillOff) || {})[id] || {})[k]; }
+function setSkillOff(id, k, off) { D.skillOff = D.skillOff || {}; const o = D.skillOff[id] || (D.skillOff[id] = {}); if (off) o[k] = true; else delete o[k]; saveData(); }
+function skillOn(id, k) { return !!(id && D) && skillUnlocked(id, k) && !skillOff(id, k); }
+// 这个人能不能「自己说话」：AI 人物（不是群、不是你本人、不是做饭模式、不是机主）
+function aiSpeaker(c) { return !!(c && c.id && !c.group && !c.isUser && !isOwnerP(c) && personEdit(c).kind !== 'manual'); }
+// 哪些技能对这个人有意义（你本人 / 机主只有「入驻空间」）
+function skillsFor(p) { return SKILLS.filter(([k]) => k === 'space' || aiSpeaker(p)); }
+function touchChat(c) { if (c && !c.group) c.lastAt = Date.now(); }
+function lastAtOf(c) { if (!c.lastAt) { c.lastAt = Date.now(); saveData(); } return c.lastAt; }
+function dayStart() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+
+/* 主动打招呼 */
+function hiDue(c, now) {
+    if (!aiSpeaker(c) || !skillOn(c.id, 'hi') || !(c.log && c.log.length)) return false;
+    if (busy.has('chat:' + c.id) || busy.has('reply:' + c.id)) return false;
+    const last = lastAtOf(c);
+    if (now - last < HI_GAP) return false;
+    if (c.hiAt && c.hiAt >= last) return false;            // 这次空档已经打过招呼了
+    if (c.hiFail && now - c.hiFail < RETRY_GAP) return false;
+    return true;
+}
+async function genGreet(c) {
+    const ch = curChar() || { name: 'TA' };
+    const h = Math.max(1, Math.floor((Date.now() - (c.lastAt || Date.now())) / 3600e3));
+    const gap = h >= 48 ? `${Math.floor(h / 24)} 天` : `${h} 个小时`;
+    const pc = personCtx(c), rr = replyRules(c);
+    const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
+${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
+${logToText(memLog(c).slice(-30), ch.name, c.name)}
+距离上一次聊天已经过去了大约 ${gap}，现在是 ${bjNow()}（北京时间）。「${c.name}」主动给「${ch.name}」发来消息。
+写出「${c.name}」主动发来的 1-3 条消息：要像TA本人在这个时间点、隔了这么久之后真的会发的——可以接着上次没聊完的话、说说TA自己正在做的事、关心对方，或者找对方有事；内容从TA的人设、你们的关系、记忆库、共同经历和最近剧情里来，不要泛泛的“在吗”“好久不见”。
+${fitRule()}
+只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
+${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 900, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
+    if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
+    log = log.slice(0, 3);
+    if (!log.length) throw new Error('没有生成出消息');
+    const tm = nowHM();
+    log.forEach(x => { x.from = c.name; x.tm = tm; x.hi = true; });
+    c.log = c.log || [];
+    c.log.push({ t: 'time', text: tm }, ...log);
+    delete c.rr; delete c.hiFail;
+    c.last = previewOf(log[log.length - 1]); c.time = tm;
+    c.hiAt = Date.now(); c.unread = (c.unread || 0) + log.length;
+    if (Array.isArray(D.contacts) && D.contacts.includes(c)) D.contacts = [c, ...D.contacts.filter(x => x !== c)];   // 新消息排到最前
+    saveData();
+    return log;
+}
+let hiRunning = false;
+async function runGreetings(after) {
+    if (hiRunning || !D || !Array.isArray(D.contacts)) return 0;
+    const now = Date.now();
+    const due = D.contacts.filter(c => hiDue(c, now)).slice(0, 3);
+    if (!due.length) return 0;
+    hiRunning = true; const key = DKEY; let n = 0;
+    try {
+        for (const c of due) {
+            if (DKEY !== key) break;
+            try { await once('hi:' + c.id, () => genGreet(c)); n++; if (after) after(c); }
+            catch (e) { console.warn('[捡手机] 主动打招呼', e); c.hiFail = Date.now(); saveData(); }
+        }
+    } finally { hiRunning = false; }
+    return n;
+}
+
+/* 人物主动发朋友圈 */
+function lastPostAt(p) {
+    let t = (D.moLast || {})[p.id] || 0;
+    (D.moments || []).forEach(m => { if (m.author === p.name && m.at) t = Math.max(t, m.at); });
+    return t;
+}
+function moDue(p, now) {
+    if (!aiSpeaker(p) || !skillOn(p.id, 'moment')) return false;
+    if (now - lastPostAt(p) < MO_GAP) return false;
+    return now - ((D.moFail || {})[p.id] || 0) >= RETRY_GAP;
+}
+function momentTime(d) { d = d || new Date(); const z = n => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+async function genAutoMoment(p) {
+    const ch = curChar() || { name: 'TA' };
+    const others = (D.contacts || []).filter(x => x !== p && !x.isUser).map(x => x.name);
+    const pc = personCtx(p);
+    const j = await llmJSON(baseSystem(p), `【人物发朋友圈】${personBrief(p)}刚刚发了一条朋友圈，现在是 ${bjNow()}（北京时间）。
+${pc ? pc + '\n' : ''}${fitRule()}
+写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
+再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
+JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
+    const o = Array.isArray(j) ? j[0] : j;
+    const text = stripNarr((o && o.text) || '');
+    if (!text) throw new Error('没有生成出朋友圈');
+    const ok = new Set([...others, p.name]);
+    const post = {
+        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(), at: Date.now(), auto: true,
+        likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
+        comments: ((o && o.comments) || []).map(c => ({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: stripNarr(c && c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
+    };
+    D.moments = [post, ...(D.moments || [])];
+    D.moLast = D.moLast || {}; D.moLast[p.id] = post.at;
+    if (D.moFail) delete D.moFail[p.id];
+    D.moNew = true; D.moAutoAt = post.at;
+    saveData();
+    return post;
+}
+// 每次最多一个人发一条：挑最久没发的那位
+async function runAutoMoments(after) {
+    if (!D || !Array.isArray(D.contacts) || !Array.isArray(D.moments) || busy.has('automo') || busy.has('moments')) return null;
+    const now = Date.now();
+    if (now - (D.moAutoAt || 0) < MO_ANY_GAP) return null;
+    const p = D.contacts.filter(x => moDue(x, now)).sort((a, b) => lastPostAt(a) - lastPostAt(b))[0];
+    if (!p) return null;
+    const key = DKEY;
+    try { const post = await once('automo', () => genAutoMoment(p)); if (after && DKEY === key) after(post); return post; }
+    catch (e) { console.warn('[捡手机] 自动朋友圈', e); D.moFail = D.moFail || {}; D.moFail[p.id] = Date.now(); saveData(); return null; }
+}
+
+/* 人物入驻空间：TA的空间每天自动更新 */
+function spaceAuto(p) { return !!p && skillOn(p.id, 'space'); }
+function worldAt(p, k) { return ((((D.world || {})[p.id] || {})._at) || {})[k] || 0; }
+function stampWorld(p, k) { D.world = D.world || {}; const w = D.world[p.id] || (D.world[p.id] = {}); (w._at || (w._at = {}))[k] = Date.now(); }
+function worldStale(p, k) { return worldAt(p, k) < dayStart(); }
+
+/* ---------------- 礼物墙 ---------------- */
+// 送给某个人的礼物：{ 礼物序号: 次数 }；第一次读取时从聊天记录里补上以前送过的
+function giftsOf(id) {
+    D.gifts = D.gifts || {};
+    if (!D.gifts[id]) {
+        const o = {}; const c = findChat(id);
+        ((c && c.log) || []).forEach(x => { if (x && x.t === 'msg' && x.me && x.k === 'gift' && GIFTS[x.n]) o[x.n] = (o[x.n] || 0) + 1; });
+        D.gifts[id] = o;
+        if (Object.keys(o).length) saveData();
+    }
+    return D.gifts[id];
+}
+function recordGift(id, n) { if (!id || !GIFTS[n]) return; const o = giftsOf(id); o[n] = (o[n] || 0) + 1; saveData(); }
+function giftList(id) { return Object.entries(giftsOf(id)).map(([n, cnt]) => ({ n: +n, cnt: +cnt || 0, g: GIFTS[+n] })).filter(x => x.g && x.cnt > 0).sort((a, b) => b.cnt - a.cnt || b.g.p - a.g.p || a.n - b.n); }
+function giftItemHTML(x) { return `<div class="pp-gw-i"><span class="pp-gf-ic" style="${giftStyle(x.n)}"></span><b>${esc(x.g.n)}</b><small>×${x.cnt}</small></div>`; }
+function giftWallCard(p) {
+    const list = giftList(p.id); const total = list.reduce((s, x) => s + x.cnt, 0);
+    return `<section class="pp-it-card pp-gw"><button type="button" class="pp-gw-hd"><h3>礼物墙</h3><span>${total ? `共${total}件` : ''}<i class="pp-chev">${I.chevR}</i></span></button>${list.length ? `<div class="pp-gw-grid">${list.slice(0, 4).map(giftItemHTML).join('')}</div>` : `<div class="pp-gw-empty"><b>还没有送过礼物</b><small>在聊天里点输入框旁的礼物，送TA第一份礼物吧</small></div>`}</section>`;
+}
+function openGiftWall(p) {
+    push(pg => {
+        pg.classList.add('pp-gray');
+        const list = giftList(p.id); const total = list.reduce((s, x) => s + x.cnt, 0);
+        pg.innerHTML = `${header('礼物墙')}<div class="pp-scroll pp-it">${list.length ? `<section class="pp-it-card pp-gw-sum"><b>${total}</b><span>件礼物 · ${list.length}种</span><p>你送给${esc(pName(p))}的礼物都在这里</p></section><section class="pp-it-card"><div class="pp-gw-grid pp-gw-all">${list.map(giftItemHTML).join('')}</div></section>` : `<div class="pp-gw-none">${EMPTY_IC}<b>还没有送过礼物</b><span>在聊天里点输入框旁的礼物，送TA第一份礼物吧</span></div>`}</div>`;
+        bindBack(pg);
+    });
+}
+
 /* ===== 50_discover.js ===== */
 /* ---------------- 发现 tab ---------------- */
 const DISC_IC = {
@@ -2353,9 +2536,11 @@ const DISC_IC = {
     archive: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#6c9df0"/><path d="M8 10.5a2 2 0 0 1 2-2h3.5l1.8 2H20a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#fff"/></svg>',
 };
 function tabDiscover(page) {
-    const g = (rows) => `<div class="pp-dgroup">${rows.map(([k, n]) => `<button type="button" class="pp-drow" data-k="${k}"><i class="pp-dic">${DISC_IC[k]}</i><span>${n}</span>${k === 'welfare' && !checkedToday() ? '<em class="pp-dot"></em>' : ''}</button>`).join('')}</div>`;
+    const g = (rows) => `<div class="pp-dgroup">${rows.map(([k, n]) => `<button type="button" class="pp-drow" data-k="${k}"><i class="pp-dic">${DISC_IC[k]}</i><span>${n}</span>${(k === 'welfare' && !checkedToday()) || (k === 'moments' && D.moNew) ? '<em class="pp-dot"></em>' : ''}</button>`).join('')}</div>`;
     page.innerHTML = `<div class="pp-tophd"><h1>发现</h1></div><div class="pp-disc">${g([['moments', '朋友圈'], ['forum', '论坛体'], ['space', '空间']])}${g([['company', '陪伴模式'], ['welfare', '福利屋']])}${g([['archive', '存档']])}</div>`;
     page.querySelectorAll('.pp-drow').forEach(b => b.addEventListener('click', () => ({ moments: openMoments, forum: openForum, space: openSpace, company: openCompany, welfare: openWelfare, archive: openArchive })[b.dataset.k]()));
+    // 亲密度 200「人物主动发朋友圈」：打开发现时，久没发圈的人可能会发一条新的
+    runAutoMoments(() => { if (page.isConnected && curTab === 'discover') { const r = page.querySelector('.pp-drow[data-k=moments]'); if (r && !r.querySelector('.pp-dot')) r.insertAdjacentHTML('beforeend', '<em class="pp-dot"></em>'); } stack.forEach(e => { if (e.el._moDraw) try { e.el._moDraw(); } catch (er) { /* ignore */ } }); });
 }
 
 /* 朋友圈 */
@@ -2371,7 +2556,10 @@ function openMoments() {
                 return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
-        const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), draw, 'list');
+        pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
+        const auto = () => runAutoMoments(() => { if (box.isConnected) pg._moDraw(); });
+        const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), () => { draw(); auto(); }, 'list');
+        if (D.moNew) { D.moNew = false; saveData(); }
         run();
         // ·· 点赞 / 评论：算作和发布者的朋友圈互动
         box.addEventListener('click', e => {

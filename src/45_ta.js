@@ -78,11 +78,10 @@ function markMet(id) { D.met = D.met || {}; if (id && !D.met[id]) { D.met[id] = 
 function metDays(id) { const t = (D.met || {})[id]; return t ? Math.max(1, Math.floor((Date.now() - t) / 864e5) + 1) : 0; }
 const SKI = {
     hi: '<svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H12l-4 3.5V16h-.5A2.5 2.5 0 0 1 5 13.5z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8v5M9 10.5h3M12 8v5M15 9.5v3.5" stroke="#222" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="7.6" r=".9" fill="#222"/></svg>',
-    voice: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="none" stroke="#222" stroke-width="1.8"/><path d="M9 10v4M12 8v8M15 10.5v3" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
     moment: '<svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="7" fill="none" stroke="#222" stroke-width="1.8"/><path d="M18 3.5v5M15.5 6h5" stroke="#222" stroke-width="1.8" stroke-linecap="round"/></svg>',
     space: '<svg viewBox="0 0 24 24"><path d="M4.5 11L12 4.5l7.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 14.5c1.4 1.3 3.6 1.3 5 0" stroke="#222" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
 };
-const SKILLS = [['hi', '主动打招呼', 100], ['voice', '语音消息', 100], ['moment', '人物主动发朋友圈', 200], ['space', '人物入驻空间', 400]];
+const SKILLS = [['hi', '主动打招呼', 100], ['moment', '人物主动发朋友圈', 200], ['space', '人物入驻空间', 400]];
 function openIntimacy(p) {
     if (!p) return;
     push(pg => {
@@ -96,8 +95,14 @@ function openIntimacy(p) {
 <div class="pp-it-avs">${avatarHTML(left, 'pp-it-av')}<span class="pp-it-heart">${I.heartF}</span>${avatarHTML(me, 'pp-it-av')}</div>
 <section class="pp-it-card"><div class="pp-it-num"><b>${v}</b><span>亲密度</span></div><p>你们一共聊了${metDays(p.id)}天</p></section>
 <section class="pp-it-card"><h3>今日亲密度</h3>${task('聊天', '每对话1次+1', d.chat, DAY_CAP.chat)}${task('朋友圈互动', '每评论\\点赞1次+1', d.mo, DAY_CAP.mo)}${task('送礼物', '加对应礼物的亲密度', d.gift, DAY_CAP.gift)}</section>
-<section class="pp-it-card"><h3>解锁AI技能</h3>${SKILLS.map(([k, n, need]) => `<div class="pp-it-sk"><i class="pp-it-ic">${SKI[k]}</i><div><b>${n}</b><small>亲密度${need}可解锁该技能</small></div><em class="${v >= need ? 'pp-on' : ''}">${v >= need ? '已解锁' : '待解锁'}</em></div>`).join('')}</section></div>`;
+${giftWallCard(p)}
+<section class="pp-it-card"><h3>解锁AI技能</h3>${skillsFor(p).map(([k, n, need]) => { const un = v >= need; return `<div class="pp-it-sk ${un ? 'pp-un' : ''}"><i class="pp-it-ic">${SKI[k]}</i><div><b>${n}<em class="${un ? 'pp-on' : ''}">${un ? '已解锁' : '待解锁'}</em></b><small>${un ? SKILL_DESC[k] : `亲密度${need}可解锁该技能，还差${need - v}`}</small></div>${un ? `<label class="pp-switch"><input type="checkbox" data-sk="${k}" ${skillOff(p.id, k) ? '' : 'checked'}><i></i></label>` : ''}</div>`; }).join('')}</section></div>`;
             bindBack(pg);
+            pg.querySelector('.pp-gw-hd').addEventListener('click', () => openGiftWall(p));
+            pg.querySelectorAll('input[data-sk]').forEach(i => i.addEventListener('change', () => {
+                const k = i.dataset.sk; setSkillOff(p.id, k, !i.checked);
+                toast(`已${i.checked ? '开启' : '关闭'}「${(SKILLS.find(x => x[0] === k) || [])[1]}」`);
+            }));
         };
         draw();
     });
@@ -115,10 +120,13 @@ function openWorld(p, k) {
         pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-list"></div></div>`;
         bindBack(pg);
         const box = pg.querySelector('.pp-w-list');
+        const auto = spaceAuto(p);   // 亲密度 400「人物入驻空间」：每天自动更新，不用点生成
         const get = () => { const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length ? v : null; };
-        const draw = () => { box.innerHTML = get() ? worldItems(k, get()) : emptyHTML(k, true); const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run); };
+        let upd = false;
+        const draw = () => { box.innerHTML = get() ? (upd ? '<div class="pp-w-upd">TA 正在更新…</div>' : '') + worldItems(k, get()) : emptyHTML(k, !auto); const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run); };
         const run = () => lazy(box, () => !!get(), () => once('world:' + p.id + k, () => genWorld(p, k)), draw, 'text');
-        draw();
+        const refresh = () => { upd = true; draw(); once('world:' + p.id + k, () => genWorld(p, k)).catch(e => { console.warn('[捡手机]', e); }).then(() => { upd = false; if (box.isConnected) draw(); }); };
+        if (auto && !get()) run(); else if (auto && worldStale(p, k) && !busy.has('world:' + p.id + k)) refresh(); else draw();
         pg.querySelector('.pp-w-re').addEventListener('click', () => { if (busy.has('world:' + p.id + k)) return; if (D.world[p.id]) delete D.world[p.id][k]; run(); });
     });
 }
@@ -141,7 +149,7 @@ JSON：{"days":[{"day":1,"emoji":"😶","mood":"平静","color":"#cfe3ff","text"
     });
     if (!Object.keys(days).length) throw new Error('没有生成出情绪记录');
     if (!D.world[p.id]) D.world[p.id] = {};
-    D.world[p.id].moodcal = { ym: y + '-' + mo, days, sum: stripNarr((j && j.summary) || '') };
+    D.world[p.id].moodcal = { ym: y + '-' + mo, days, sum: stripNarr((j && j.summary) || ''), at: Date.now() };
     saveData();
 }
 function openMood(p) {
@@ -163,7 +171,7 @@ function openMood(p) {
             const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
             box.innerHTML = `<div class="pp-md-cal"><div class="pp-md-ym">${y}年${mo + 1}月</div><div class="pp-md-wk">${'一二三四五六日'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="pp-md-grid">${cells}</div></div>
 <section class="pp-md-card"><h3>本月情绪</h3>${m ? `${top.length ? `<div class="pp-md-top">${top.map(([k, v]) => `<span>${esc(k)}<em>×${v}</em></span>`).join('')}</div>` : ''}<p>${esc(m.sum || '')}</p>` : '<p class="pp-md-none">本月还没有记录</p>'}</section>
-<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small><button type="button" class="pp-ypill pp-w-gen">根据角色生成</button></div>`}</section>`;
+<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
             box.querySelectorAll('.pp-md-d[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) dialog({ title: `${mo + 1}月${b.dataset.d}日 ${x.e} ${x.m}`, text: x.t, ok: '好', cancel: false }); }));
             const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run);
         };
@@ -173,6 +181,7 @@ function openMood(p) {
             once('mood:' + p.id, () => genMood(p)).then(() => { if (box.isConnected) draw(); }).catch(e => { if (!box.isConnected) return; draw(); toast(e.message); });
         };
         draw();
+        if (spaceAuto(p)) { const m = moodOf(p); if (!m || !m.at || m.at < dayStart()) run(); }
         pg.querySelector('.pp-w-re').addEventListener('click', run);
     });
 }

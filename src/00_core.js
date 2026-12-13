@@ -4,9 +4,15 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '亲密度「解锁AI技能」真的生效了（每个人物单独算）：亲密度到了就自动解锁，亲密度页可以用开关关掉',
+    '主动打招呼（亲密度100）：好久没聊（3小时以上）时，打开手机 / 聊天列表，TA会按人设、酒馆剧情、记忆库和事件主动发来 1-3 条消息，聊天列表有未读角标；每段空档最多一次',
+    '人物主动发朋友圈（亲密度200）：打开发现 / 朋友圈时，好久没发圈的人偶尔会发一条新动态，内容贴合TA的人设',
+    '人物入驻空间（亲密度400）：TA的浏览记录、消费记录、记事本、位置、信箱、情绪打开时每天自动更新，不用再点「根据角色生成」；没到400仍是手动生成',
+    '去掉「语音消息」技能，聊天里也不再出现语音条（模型写了语音只保留文字）',
+    '亲密度页新增「礼物墙」：你送给TA的礼物按次数排列，点开看全部；以前在聊天里送过的礼物也会算进来',
     '「重回」移到聊天输入框加号面板第二页（第一个）；聊天里不再显示重回小条。不满意就点重回重新生成；长按这批回复可切换上一版 / 下一版',
     '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
     '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
@@ -379,7 +385,6 @@ const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其
 说话人：消息文字
 特殊消息写在冒号后面，格式：
 [图片]图片里拍的是什么
-[语音]秒数|这段语音转成的文字
 [表情包]表情包的描述
 [红包]红包上的祝福语
 [转账]金额|转账备注
@@ -417,7 +422,8 @@ function parseLog(text, meNames, opt) {
         if (sm && SPECIAL[sm[1]]) {
             item.k = SPECIAL[sm[1]];
             const rest = stripNarr(sm[2]);
-            if (item.k === 'voice') { const p = rest.split(/[|｜]/); item.sec = clamp(parseInt(p[0], 10) || 5, 1, 60); item.text = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); }
+            // 不发语音：模型写了语音就只留转成的文字，当普通消息
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; }
             else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
             else item.text = rest;
             out.push(item); continue;

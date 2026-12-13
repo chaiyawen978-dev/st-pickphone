@@ -8,9 +8,11 @@ const DISC_IC = {
     archive: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#6c9df0"/><path d="M8 10.5a2 2 0 0 1 2-2h3.5l1.8 2H20a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="#fff"/></svg>',
 };
 function tabDiscover(page) {
-    const g = (rows) => `<div class="pp-dgroup">${rows.map(([k, n]) => `<button type="button" class="pp-drow" data-k="${k}"><i class="pp-dic">${DISC_IC[k]}</i><span>${n}</span>${k === 'welfare' && !checkedToday() ? '<em class="pp-dot"></em>' : ''}</button>`).join('')}</div>`;
+    const g = (rows) => `<div class="pp-dgroup">${rows.map(([k, n]) => `<button type="button" class="pp-drow" data-k="${k}"><i class="pp-dic">${DISC_IC[k]}</i><span>${n}</span>${(k === 'welfare' && !checkedToday()) || (k === 'moments' && D.moNew) ? '<em class="pp-dot"></em>' : ''}</button>`).join('')}</div>`;
     page.innerHTML = `<div class="pp-tophd"><h1>发现</h1></div><div class="pp-disc">${g([['moments', '朋友圈'], ['forum', '论坛体'], ['space', '空间']])}${g([['company', '陪伴模式'], ['welfare', '福利屋']])}${g([['archive', '存档']])}</div>`;
     page.querySelectorAll('.pp-drow').forEach(b => b.addEventListener('click', () => ({ moments: openMoments, forum: openForum, space: openSpace, company: openCompany, welfare: openWelfare, archive: openArchive })[b.dataset.k]()));
+    // 亲密度 200「人物主动发朋友圈」：打开发现时，久没发圈的人可能会发一条新的
+    runAutoMoments(() => { if (page.isConnected && curTab === 'discover') { const r = page.querySelector('.pp-drow[data-k=moments]'); if (r && !r.querySelector('.pp-dot')) r.insertAdjacentHTML('beforeend', '<em class="pp-dot"></em>'); } stack.forEach(e => { if (e.el._moDraw) try { e.el._moDraw(); } catch (er) { /* ignore */ } }); });
 }
 
 /* 朋友圈 */
@@ -26,7 +28,10 @@ function openMoments() {
                 return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
-        const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), draw, 'list');
+        pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
+        const auto = () => runAutoMoments(() => { if (box.isConnected) pg._moDraw(); });
+        const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), () => { draw(); auto(); }, 'list');
+        if (D.moNew) { D.moNew = false; saveData(); }
         run();
         // ·· 点赞 / 评论：算作和发布者的朋友圈互动
         box.addEventListener('click', e => {

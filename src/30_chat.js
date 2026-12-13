@@ -22,15 +22,21 @@ function drawChatList(box) {
     const items = [];
     // 群聊和私聊交错：按生成时的顺序，群聊插在第 2、4 位附近
     const rest = cs.slice(); gs.forEach((g, i) => rest.splice(Math.min(rest.length, 1 + i * 2), 0, g));
-    rest.forEach(x => items.push(x));
+    // 有未读（主动打招呼）的排到最前面
+    rest.filter(x => x.unread).concat(rest.filter(x => !x.unread)).forEach(x => items.push(x));
     box.innerHTML = `<section class="pp-rec ${recFold ? 'pp-fold' : ''}"><div class="pp-rec-hd"><span>推荐人物</span><button type="button" class="pp-ib pp-rec-t">${recFold ? I.expand : I.collapse}</button></div><div class="pp-rec-row">${rec.map(p => `<button type="button" class="pp-rec-i" data-id="${p.id}">${avatarHTML(p, 'pp-av54')}<span>${esc(p.name)}</span></button>`).join('')}</div></section>
-<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}">${avatarHTML(c, 'pp-av54')}<div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
+<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>` : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
     box.querySelector('.pp-rec-t').addEventListener('click', () => { recFold = !recFold; drawChatList(box); });
     box.querySelectorAll('.pp-rec-i').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     box.querySelectorAll('.pp-ci').forEach(b => b.addEventListener('click', () => {
         const c = b.dataset.g ? gs.find(x => x.id === b.dataset.id) : (cs.find(x => x.id === b.dataset.id));
-        if (c) openChat(c);
+        if (c) { const bd = b.querySelector('.pp-badge'); if (bd) bd.remove(); openChat(c); }
     }));
+    // 亲密度 100「主动打招呼」：好久没聊的人会主动发消息
+    runGreetings(c => {
+        stack.forEach(e => { if (e.el._chatId === c.id && e.el._refresh) { c.unread = 0; saveData(); try { e.el._refresh(); } catch (er) { /* ignore */ } } });
+        if (box.isConnected && !stack.length) drawChatList(box);
+    }).then(n => { if (n && box.isConnected && stack.length) drawChatList(box); });
 }
 function findChat(id) { return (D.contacts || []).find(x => x.id === id) || (D.groups || []).find(x => x.id === id) || (D.extra || []).find(x => x.id === id); }
 
@@ -98,6 +104,8 @@ function openChat(c) {
         if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
         upWho();
         pg._refresh = () => { upWho(); draw(); };
+        pg._chatId = c.id;
+        if (c.unread) { c.unread = 0; saveData(); }
         if (!c.group) markMet(c.id);
         const load = () => {
             if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = g ? [{ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm: nowHM() }] : []; saveData(); draw(); return; }
@@ -128,10 +136,11 @@ function openChat(c) {
             delete c.rr;
             if (manual()) {
                 c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm: nowHM(), ...item } : { t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
-                if (!asThem) bumpIntim(c.id, 'chat');
+                if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
                 c.last = previewOf(item); c.time = nowHM(); saveData(); draw(); return;
             }
             c.log.push({ t: 'msg', me: true, from: '我', tm: nowHM(), ...item });
+            touchChat(c);
             if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = nowHM(); saveData(); draw();
             const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
@@ -155,7 +164,7 @@ function openChat(c) {
             dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
                 if (!r) return;
                 if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; if (c.group) { saveData(); } else bumpIntim(c.id, 'gift', add); drawGift(); closeAll();
+                D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
                 send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
             });
         });

@@ -95,13 +95,14 @@ async function genChat(c, more) {
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
-可以适当穿插图片、语音、表情包、红包、转账、撤回，但以文字消息为主。
+可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${LOG_FORMAT}`, 3500, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
     if (!more) delete c.memCut;
+    touchChat(c);
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
     if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
     saveData();
@@ -123,7 +124,7 @@ ${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
     c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
-    c.time = nowHM();
+    c.time = nowHM(); touchChat(c);
     saveData();
     return log;
 }
@@ -157,7 +158,7 @@ JSON 数组：${def.fmt}`, 2200, modelOf(p));
     const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};
-    D.world[p.id][card] = arr; saveData();
+    D.world[p.id][card] = arr; stampWorld(p, card); saveData();
     return arr;
 }
 
