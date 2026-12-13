@@ -67,7 +67,7 @@ function openPostMoment(after) {
         pg.querySelector('.pp-pub').addEventListener('click', async () => {
             const text = pg.querySelector('.pp-big-ta').value.trim();
             if (!text && !img) return toast('说些什么吧');
-            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: new Date().toTimeString().slice(0, 5), likes: [], comments: [] };
+            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: msgHM(), likes: [], comments: [] };
             D.moments = [post, ...(D.moments || [])]; saveData();
             pop(); after && after(); toast('发布成功', true);
             if (type === 'ai') { try { await once('mreply', () => genMomentReplies(post)); after && after(); } catch (e) { toast(e.message); } }
@@ -202,7 +202,7 @@ function openCompanyRun(p, act) {
         const c = { name: p.name };
         const say = async () => {
             const tip = el(`<div class="pp-typing">对方正在输入…</div>`); inner.appendChild(tip);
-            try { const r = await once('comp', () => genCompany(p, act)); if (r) inner.insertAdjacentHTML('beforeend', r.map(x => bubbleHTML({ ...x, tm: nowHM() }, c)).join('')); }
+            try { const r = await once('comp', () => genCompany(p, act)); if (r) inner.insertAdjacentHTML('beforeend', r.map(x => bubbleHTML({ ...x, tm: msgHM() }, c)).join('')); }
             catch (e) { toast(e.message); }
             tip.remove(); const b = pg.querySelector('.pp-chat-body'); b.scrollTop = b.scrollHeight;
         };

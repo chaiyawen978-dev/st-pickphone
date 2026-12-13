@@ -59,7 +59,9 @@ function replyRules(c) {
     const cs = csOf(c); const nm = pName(c); const r = [];
     r.push(cs.mode === 'story' ? `聊天模式：剧情模式——「${nm}」的消息里可以带简短的（）动作或表情，如（笑）（揉了揉眉心），一条消息最多一处、十个字以内，写在消息文字里；仍然全部是线上消息，不写旁白和叙述句。` : `聊天模式：简洁模式——只写纯台词，像真人在手机上打字，不要任何（）动作、表情或神态说明。`);
     r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包（[表情包]描述）。` : `「${nm}」不发表情包。`);
-    if (cs.timeAware) r.push(`现在的真实时间是 ${bjNow()}（北京时间），回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
+    const stt = storyTime();
+    if (cs.timeAware && stt) r.push(`现在是酒馆剧情里的「${stt.text}」，回复要符合这个时间（以剧情时间为准，不看真实时间）。`);
+    else if (cs.timeAware) r.push(`现在的真实时间是 ${bjNow()}（北京时间），回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
     return r.join('\n');
 }
 

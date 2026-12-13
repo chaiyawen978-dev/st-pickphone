@@ -244,7 +244,7 @@ function settingItem(p, k, pg) {
             chat.log.push({ t: 'time', text: '已重启AI · 之前的聊天记忆已遗忘' });
             chat.memCut = chat.log.length;
             const g = (personEdit(chat).greet || '').trim();
-            if (g) { chat.log.push({ t: 'msg', me: false, from: chat.name, k: 'text', text: g, tm: nowHM() }); chat.last = g; chat.time = nowHM(); }
+            if (g) { chat.log.push({ t: 'msg', me: false, from: chat.name, k: 'text', text: g, tm: msgHM() }); chat.last = g; chat.time = msgHM(); }
         }
         saveData(); toast('已重启', true); refreshTab();
     })();

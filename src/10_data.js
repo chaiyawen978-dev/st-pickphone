@@ -96,7 +96,7 @@ async function genChat(c, more) {
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
-${LOG_FORMAT}`, 3500, modelOf(c));
+${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 3500, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
@@ -117,14 +117,14 @@ async function genReply(c, text) {
 ${pc ? pc + '\n' : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${rr ? rr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
     c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
-    c.time = nowHM(); touchChat(c);
+    c.time = msgHM(); touchChat(c);
     saveData();
     return log;
 }

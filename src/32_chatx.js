@@ -35,7 +35,7 @@ function bindChatX(pg, c, h) {
         const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');
-            out.forEach(x => { x.tm = nowHM(); });
+            out.forEach(x => { x.tm = msgHM(); });
             r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
         } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
         typing.remove(); saveData(); h.draw(); refreshTab();
