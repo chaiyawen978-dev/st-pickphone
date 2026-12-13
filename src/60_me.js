@@ -66,12 +66,13 @@ function openFaq() {
     simplePage('常见问题', `<div class="pp-card pp-st-text">捡到的手机内容从哪来？\n根据当前酒馆角色卡和聊天记录生成。\n\n生成很慢或失败？\n在「更多 → 账号管理」里换用自定义 API，或检查酒馆的连接。\n\n怎么换成我自己的手机？\n「更多 → 账号管理 → 登录账号」选「我自己的号」。</div>`, null, 'pp-gray');
 }
 function openMore() {
-    const L = [['share', '分享给朋友', I.shareBox], ['star', '五星好评', I.star || I.heart], ['faq', '常见问题', I.feedback], ['tos', '用户协议', I.idcard], ['pri', '隐私政策', I.verify], ['acct', '账号管理', I.sos], ['about', '关于我们', I.more]];
+    const L = [['share', '分享给朋友', I.shareBox], ['star', '五星好评', I.star || I.heart], ['faq', '常见问题', I.feedback], ['tos', '用户协议', I.idcard], ['pri', '隐私政策', I.verify], ['acct', '账号管理', I.sos], ['log', '更新记录', I.feedback], ['about', '关于我们', I.more]];
     simplePage('更多', `<div class="pp-morelist">${L.map(([k, n, ic]) => `<button type="button" class="pp-ml-i" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div>`, pg => pg.querySelectorAll('.pp-ml-i').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
         if (k === 'acct') openSettings();
         else if (k === 'faq') openFaq();
         else if (k === 'share') copyText('https://github.com/xingxingxingxiao44-create/st-pickphone');
+        else if (k === 'log') openChangelog();
         else if (k === 'about') toast(`捡手机 v${VERSION}`);
         else if (k === 'star') toast('谢谢你的好评', true);
         else simplePage(b.querySelector('span').textContent, `<div class="pp-card pp-st-text">${k === 'tos' ? '本插件仅供娱乐，手机里的一切内容均由AI根据角色卡生成，与现实无关。' : '本插件不收集任何个人信息，所有数据只保存在你的浏览器本地。'}</div>`, null, 'pp-gray');
@@ -179,7 +180,7 @@ function openSettings() {
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -235,7 +236,7 @@ function openSettings() {
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
-        pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
+        pg.querySelector('.pp-cl-show').addEventListener('click', openChangelog);
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
     });
 }

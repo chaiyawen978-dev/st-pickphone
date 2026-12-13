@@ -375,9 +375,33 @@ async function lazy(box, has, gen, draw, kind) {
     finally { if (tick) clearInterval(tick); }
 }
 
-/* ---------------- 更新说明（每个版本一次） ---------------- */
-function showChangelog() {
-    const s = S(); if (s.seenVersion === VERSION) return;
-    dialog({ title: '此次更新了什么', html: true, text: `<div class="pp-cl-v">v${VERSION}</div><ul class="pp-cl">${CHANGELOG.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, ok: '知道了', cancel: false })
-        .then(() => { s.seenVersion = VERSION; saveSettings(); });
+/* ---------------- 更新说明（每个版本一次）+ 更新记录 ---------------- */
+// 弹窗只列这次更新；「查看历史更新」在同一个弹窗里展开以前的版本，每个版本可单独折叠
+function changelogHTML(showHist) {
+    const cur = CHANGELOG.find(x => x.v === VERSION) || CHANGELOG[0] || { v: VERSION, items: [] };
+    const past = CHANGELOG.filter(x => x !== cur);
+    const ul = it => `<ul class="pp-cl">${it.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    return `<div class="pp-cl-v">v${esc(cur.v)}${cur.d ? `<small>${esc(cur.d)}</small>` : ''}</div>${ul(cur.items)}`
+        + (past.length ? `<button type="button" class="pp-cl-more${showHist ? ' pp-open' : ''}"><span>${showHist ? '收起历史更新' : '查看历史更新'}</span><i class="pp-cl-chev">${I.chevR}</i></button>`
+        + `<div class="pp-cl-hist${showHist ? '' : ' pp-hide'}">${past.map(x => `<div class="pp-cl-ver"><button type="button" class="pp-cl-vh"><b>v${esc(x.v)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}<em>${x.items.length} 项</em><i class="pp-cl-chev">${I.chevR}</i></button><div class="pp-cl-vb pp-hide">${ul(x.items)}</div></div>`).join('')}</div>` : '');
 }
+function bindChangelog() {
+    const box = root && layer() && layer().querySelector('.pp-dlg-x'); if (!box) return;
+    const more = box.querySelector('.pp-cl-more'), hist = box.querySelector('.pp-cl-hist');
+    if (more) more.addEventListener('click', () => {
+        const open = hist.classList.toggle('pp-hide') === false;
+        more.classList.toggle('pp-open', open); more.querySelector('span').textContent = open ? '收起历史更新' : '查看历史更新';
+        if (open) requestAnimationFrame(() => box.scrollTo({ top: more.offsetTop - box.offsetTop - 4, behavior: 'smooth' }));
+    });
+    box.querySelectorAll('.pp-cl-vh').forEach(b => b.addEventListener('click', () => {
+        const open = b.nextElementSibling.classList.toggle('pp-hide') === false;
+        b.classList.toggle('pp-open', open);
+    }));
+}
+function showChangelog(force) {
+    const s = S(); if (!force && s.seenVersion === VERSION) return;
+    const p = dialog({ title: force ? '更新记录' : '此次更新了什么', html: true, text: changelogHTML(!!force), ok: '知道了', cancel: false });
+    bindChangelog();
+    return p.then(() => { s.seenVersion = VERSION; saveSettings(); });
+}
+function openChangelog() { return showChangelog(true); }

@@ -9,60 +9,124 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const MODULE = 'st_pickphone';
-const CHANGELOG = [
-    '亲密度「解锁AI技能」真的生效了（每个人物单独算）：亲密度到了就自动解锁，亲密度页可以用开关关掉',
-    '主动打招呼（亲密度100）：好久没聊（3小时以上）时，打开手机 / 聊天列表，TA会按人设、酒馆剧情、记忆库和事件主动发来 1-3 条消息，聊天列表有未读角标；每段空档最多一次',
-    '人物主动发朋友圈（亲密度200）：打开发现 / 朋友圈时，好久没发圈的人偶尔会发一条新动态，内容贴合TA的人设',
-    '人物入驻空间（亲密度400）：TA的浏览记录、消费记录、记事本、位置、信箱、情绪打开时每天自动更新，不用再点「根据角色生成」；没到400仍是手动生成',
-    '去掉「语音消息」技能，聊天里也不再出现语音条（模型写了语音只保留文字）',
-    '亲密度页新增「礼物墙」：你送给TA的礼物按次数排列，点开看全部；以前在聊天里送过的礼物也会算进来',
-    '「重回」移到聊天输入框加号面板第二页（第一个）；聊天里不再显示重回小条。不满意就点重回重新生成；长按这批回复可切换上一版 / 下一版',
-    '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
-    '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
-    '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
-    'TA 的设定页重做：人物设定 → 编辑人物、对话设定 → 聊天模式、记忆库、长记忆、事件、自设、模型切换、重启、聊天背景',
-    '新增「记忆库」：兴趣爱好、职业、性格、口头禅、MBTI 等 15 个标签，按角色卡自动点亮，点标签可查看、修改或让 AI 单独生成，也能 +添加 自己的标签；点亮的记忆会写进聊天提示词',
-    '新增「人物事件」：记录你们共同经历的重要事件，可手动添加，也可以根据酒馆聊天记录和手机聊天自动整理；事件会写进聊天提示词',
-    '新增「聊天模式」（每个人物单独设置）：剧情模式（消息里可带简短的（）动作表情）/ 简洁模式（纯台词，默认）；语言风格可手写或点 冷酷 / 傲娇 / 强势 / 奶狗 / AI生成 按人设生成；表情回复、时间感知（读真实北京时间）、输入状态（对方正在输入…）开关都会真的生效',
-    '新增「切换大模型」：每个人物可以单独用 酒馆当前 API、或自定义 API 里拉取过的任一模型，不满意就换',
-    '新增「编辑人物」：头像、昵称、性别、类型（AI互动 / 做饭：自己写双方的消息）、出处、人物设定和开场白（都能 AI 按角色生成）、人物状态',
-    '「重启」改成重启AI：TA会忘掉之前的聊天记忆（记录还在），对话跑偏时可以用；「长记忆」打开后回复会参考更多聊天记录',
-    '浏览记录、消费记录、记事本、位置、信箱：没生成前显示空状态，点「根据角色生成」或右上角刷新才生成，内容更贴合角色；空间页也能直接进 TA的空间',
-    '情绪改成月历：本月每天的情绪表情和颜色、今天有标记，下面是「本月情绪」总结和「最近记录」',
-    '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
-    '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
-    '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
-    '新增锁屏：从魔棒打开手机时先显示锁屏，拖动滑块或上滑解锁；不想要可以在 我的 → 更多 → 账号管理 里关掉「锁屏」',
-    '「切换人设」改成酒馆面具选择器的样子：每个人设显示头像、名字和简介，当前选中的高亮；选中的人设头像也会用在手机里',
-    '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
-    '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
-    '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
-    '预设里的思维链、状态栏、小剧场、总结等条目自动跳过，输出里的思考过程和状态栏也会被删掉，不会出现在手机里',
-    '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
-    '修复：「此次更新了什么」等弹窗内容太长时滑不动，现在可以上下滑',
-    '人设（面具）按角色分开记：每个角色卡单独选自己的人设，换角色自动换；没选过的角色跟随酒馆当前面具',
-    '修复：打开「我的人设」等页面时报错的问题',
-    '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，点它回到全屏；两指捏合或拖右下角调大小',
-    '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
-    '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
-    '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
-    '输入栏的语音按钮换成括号按钮，点一下插入（），光标落在括号中间，方便写动作',
-    '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
-    '聊天底部输入栏往下移，贴近屏幕底部',
-    '表情包全部换成新的 45 个高清小鸡表情',
-    '去掉顶部显示时间的状态栏',
-    '全屏时去掉右侧小圆钮；在首页按手机返回键，直接退出全屏、缩成小窗',
-    '表情包不再发透：白色身体是实心的，聊天背景和夜间模式下都能看清',
-    '优化卡顿：加载时的灰色占位不再逐条闪动画，减少手机发热和卡顿；生成联系人时会显示「正在生成…」和已等待秒数，不再像卡死',
-    '手机上也能开小窗：屏幕右侧的小圆钮一点就缩成小窗，可以边玩酒馆边看；拖动小窗顶部的黑条移位置，用 －＋ 调大小，⤢ 回到全屏',
-    '新增表情包（64个）和礼物（96个）：聊天输入框可发表情、送礼物，送礼加亲密度；金币不够可以买（模拟，不扣真钱）',
-    '「我的」页面补全：修改背景、切换人设、紧急联系人、青少年模式、实名认证、问题反馈、关注列表、我的主页、更多',
-    '夜间模式重做：深灰底，聊天区也变暗',
-    '修复：登录账号列表头像被拉成椭圆，现在是正常圆头像',
-    '修复：世界书条目点选后页面跳空白',
-    '去掉底部那条横杠',
+const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.4', d: '2026-12-13', items: [
+        '新增「更新记录」：更新弹窗只显示这次更新的内容，点「查看历史更新」可以看以前每个版本更新了什么；设置里也能随时打开',
+    ] },
+    { v: '1.2.3', d: '2026-12-13', items: [
+        '亲密度「解锁AI技能」真的生效了（每个人物单独算）：亲密度到了就自动解锁，亲密度页可以用开关关掉',
+        '主动打招呼（亲密度100）：好久没聊（3小时以上）时，打开手机 / 聊天列表，TA会按人设、酒馆剧情、记忆库和事件主动发来 1-3 条消息，聊天列表有未读角标；每段空档最多一次',
+        '人物主动发朋友圈（亲密度200）：打开发现 / 朋友圈时，好久没发圈的人偶尔会发一条新动态，内容贴合TA的人设',
+        '人物入驻空间（亲密度400）：TA的浏览记录、消费记录、记事本、位置、信箱、情绪打开时每天自动更新，不用再点「根据角色生成」；没到400仍是手动生成',
+        '去掉「语音消息」技能，聊天里也不再出现语音条（模型写了语音只保留文字）',
+        '亲密度页新增「礼物墙」：你送给TA的礼物按次数排列，点开看全部；以前在聊天里送过的礼物也会算进来',
+    ] },
+    { v: '1.2.2', d: '2026-12-13', items: [
+        '「重回」移到聊天输入框加号面板第二页（第一个）；聊天里不再显示重回小条。不满意就点重回重新生成；长按这批回复可切换上一版 / 下一版',
+    ] },
+    { v: '1.2.1', d: '2026-12-13', items: [
+        '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
+    ] },
+    { v: '1.2.0', d: '2026-12-13', items: [
+        '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
+        '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
+        'TA 的设定页重做：人物设定 → 编辑人物、对话设定 → 聊天模式、记忆库、长记忆、事件、自设、模型切换、重启、聊天背景',
+        '新增「记忆库」：兴趣爱好、职业、性格、口头禅、MBTI 等 15 个标签，按角色卡自动点亮，点标签可查看、修改或让 AI 单独生成，也能 +添加 自己的标签；点亮的记忆会写进聊天提示词',
+        '新增「人物事件」：记录你们共同经历的重要事件，可手动添加，也可以根据酒馆聊天记录和手机聊天自动整理；事件会写进聊天提示词',
+        '新增「聊天模式」（每个人物单独设置）：剧情模式（消息里可带简短的（）动作表情）/ 简洁模式（纯台词，默认）；语言风格可手写或点 冷酷 / 傲娇 / 强势 / 奶狗 / AI生成 按人设生成；表情回复、时间感知（读真实北京时间）、输入状态（对方正在输入…）开关都会真的生效',
+        '新增「切换大模型」：每个人物可以单独用 酒馆当前 API、或自定义 API 里拉取过的任一模型，不满意就换',
+        '新增「编辑人物」：头像、昵称、性别、类型（AI互动 / 做饭：自己写双方的消息）、出处、人物设定和开场白（都能 AI 按角色生成）、人物状态',
+        '「重启」改成重启AI：TA会忘掉之前的聊天记忆（记录还在），对话跑偏时可以用；「长记忆」打开后回复会参考更多聊天记录',
+        '浏览记录、消费记录、记事本、位置、信箱：没生成前显示空状态，点「根据角色生成」或右上角刷新才生成，内容更贴合角色；空间页也能直接进 TA的空间',
+        '情绪改成月历：本月每天的情绪表情和颜色、今天有标记，下面是「本月情绪」总结和「最近记录」',
+    ] },
+    { v: '1.1.9', d: '2026-12-13', items: [
+        '聊天里新增「重回」：对方回复后，最后一批回复下面有 重回 和 ‹ 1/2 › ，不满意可以重新生成，旧版本都保留，可以来回切换',
+        '长按消息 →「多选 · 导出长图」：点消息选一段连续的聊天，一键导出成带头像、气泡和联系人名的长图片（PNG）',
+        '长按消息 →「编辑」：可以修改消息内容和显示的时间，时间分隔条也能改',
+        '新增锁屏：从魔棒打开手机时先显示锁屏，拖动滑块或上滑解锁；不想要可以在 我的 → 更多 → 账号管理 里关掉「锁屏」',
+        '「切换人设」改成酒馆面具选择器的样子：每个人设显示头像、名字和简介，当前选中的高亮；选中的人设头像也会用在手机里',
+    ] },
+    { v: '1.1.8', d: '2026-12-13', items: [
+        '我的人设：直接读取酒馆里的全部用户人设（面具），每个角色单独选一个，不用再自己添加',
+        '小窗：去掉右下角的斜杠和「我的」下面的横线（右下角仍可拖动调大小）',
+    ] },
+    { v: '1.1.7', d: '2026-12-13', items: [
+        '新增「使用酒馆预设」开关（我的 → 更多 → 生成用的 API）：打开后会带上你当前预设的文风和规则',
+        '预设里的思维链、状态栏、小剧场、总结等条目自动跳过，输出里的思考过程和状态栏也会被删掉，不会出现在手机里',
+    ] },
+    { v: '1.1.6', d: '2026-12-13', items: [
+        '小窗点一下顶部小条就回到全屏（拖它是移动位置）',
+        '修复：「此次更新了什么」等弹窗内容太长时滑不动，现在可以上下滑',
+    ] },
+    { v: '1.1.5', d: '2026-12-13', items: [
+        '人设（面具）按角色分开记：每个角色卡单独选自己的人设，换角色自动换；没选过的角色跟随酒馆当前面具',
+        '修复：打开「我的人设」等页面时报错的问题',
+    ] },
+    { v: '1.1.4', d: '2026-12-13', items: [
+        '小窗去掉顶部的 ⤢ 和 ✕，只留一个小拖动条：拖它移位置，双击它回到全屏；两指捏合或拖右下角调大小',
+        '长句不再被拆成两个气泡：一句话会完整放在一个框里，提示词也改成不许把一句话断开发',
+        '世界书可以搜索：世界书列表和条目页顶部都有搜索框，按名字或内容筛选',
+    ] },
+    { v: '1.1.2', d: '2026-12-13', items: [
+        '小窗可自由调整大小：拖小窗右下角的斜纹角标，宽高随意拉；去掉了 －＋ 按钮',
+        '输入栏的语音按钮换成括号按钮，点一下插入（），光标落在括号中间，方便写动作',
+    ] },
+    { v: '1.1.1', d: '2026-12-13', items: [
+        '去掉小窗的黑色手机边框，改成白色圆角卡片+柔和阴影；小窗顶部控制条也改成白色',
+    ] },
+    { v: '1.1.0', d: '2026-12-13', items: [
+        '聊天底部输入栏往下移，贴近屏幕底部',
+    ] },
+    { v: '1.0.9', d: '2026-12-13', items: [
+        '表情包全部换成新的 45 个高清小鸡表情',
+        '去掉顶部显示时间的状态栏',
+        '全屏时去掉右侧小圆钮；在首页按手机返回键，直接退出全屏、缩成小窗',
+    ] },
+    { v: '1.0.8', d: '2026-12-13', items: [
+        '表情包不再发透：白色身体是实心的，聊天背景和夜间模式下都能看清',
+    ] },
+    { v: '1.0.7', d: '2026-12-13', items: [
+        '优化卡顿：加载时的灰色占位不再逐条闪动画，减少手机发热和卡顿；生成联系人时会显示「正在生成…」和已等待秒数，不再像卡死',
+    ] },
+    { v: '1.0.6', d: '2026-12-13', items: [
+        '手机上也能开小窗：屏幕右侧的小圆钮一点就缩成小窗，可以边玩酒馆边看；拖动小窗顶部的黑条移位置，用 －＋ 调大小，⤢ 回到全屏',
+    ] },
+    { v: '1.0.5', d: '2026-12-13', items: [
+        '新增表情包（64个）和礼物（96个）：聊天输入框可发表情、送礼物，送礼加亲密度；金币不够可以买（模拟，不扣真钱）',
+        '「我的」页面补全：修改背景、切换人设、紧急联系人、青少年模式、实名认证、问题反馈、关注列表、我的主页、更多',
+        '夜间模式重做：深灰底，聊天区也变暗',
+        '修复：登录账号列表头像被拉成椭圆，现在是正常圆头像',
+        '修复：世界书条目点选后页面跳空白',
+        '去掉底部那条横杠',
+    ] },
+    { v: '1.0.4', d: '2026-12-13', items: [
+        '设置里新增「登录账号」：可以登角色的号（捡到TA的手机）、登自己的号，或任选一个角色的号',
+        '人物页「TA的设定」按 TalkMaker 重做：基础设定 / 进阶设定 / 其他设置，可查看人物设定、对话设定、记忆库、事件、自设等',
+        '聊天页加号旁边的按钮进入「我的人物」列表',
+        '新增日间 / 夜间模式：「我的」右上角月亮一键切换，设置里也能开关',
+        '人物页右上角和 ☰ 菜单按原样：分享 + 菜单，菜单带 👍点赞 / 🦶踩一下 / 删除人物',
+    ] },
+    { v: '1.0.3', d: '2026-12-13', items: [
+        '聊天气泡按 TalkMaker 重做：顶角小尖、名字在气泡上方、时间在气泡外侧；+ 面板「头像显示」切换我的消息带不带头像',
+        '新增小窗模式：手机变成可拖动的小窗，后面酒馆照常聊；小窗上可放大、缩小、回全屏、关闭',
+        '不再自己退出：点遮罩、切换聊天都不会关掉手机；底部横条改为返回上一页 / 收成小窗',
+        '自定义 API 可选流式或非流式输出',
+        '设置里可以使用世界书：勾选要用的世界书，还能逐条选择条目',
+    ] },
+    { v: '1.0.1', d: '2026-12-13', items: [
+        '修复聊天页一直卡在「正在翻看聊天记录…」：显示已等待秒数，150 秒没返回就报错并给重试按钮',
+        '同一段聊天重复点开时会等同一次生成，不会再空白或重复生成',
+    ] },
+    { v: '1.0.0', d: '2026-12-13', items: [
+        '新插件「捡手机」：捡到当前角色的手机，翻看 TA 的聊天记录',
+        '聊天 / 人物 / 发现 / 我的 四个页面与开屏，按 TalkMaker 的样子还原',
+        '联系人与线上聊天记录按角色卡 + 酒馆聊天记录生成，新增群聊',
+        '只生成线上消息：自动过滤动作、心理、旁白和括号描写',
+        'TA的世界、朋友圈、论坛体、空间、香香饭（捡手机文学）按需生成，每项都能重新生成',
+    ] },
 ];
 const ctx = () => { try { return (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || {}; } catch (e) { return {}; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1093,12 +1157,36 @@ async function lazy(box, has, gen, draw, kind) {
     finally { if (tick) clearInterval(tick); }
 }
 
-/* ---------------- 更新说明（每个版本一次） ---------------- */
-function showChangelog() {
-    const s = S(); if (s.seenVersion === VERSION) return;
-    dialog({ title: '此次更新了什么', html: true, text: `<div class="pp-cl-v">v${VERSION}</div><ul class="pp-cl">${CHANGELOG.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, ok: '知道了', cancel: false })
-        .then(() => { s.seenVersion = VERSION; saveSettings(); });
+/* ---------------- 更新说明（每个版本一次）+ 更新记录 ---------------- */
+// 弹窗只列这次更新；「查看历史更新」在同一个弹窗里展开以前的版本，每个版本可单独折叠
+function changelogHTML(showHist) {
+    const cur = CHANGELOG.find(x => x.v === VERSION) || CHANGELOG[0] || { v: VERSION, items: [] };
+    const past = CHANGELOG.filter(x => x !== cur);
+    const ul = it => `<ul class="pp-cl">${it.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    return `<div class="pp-cl-v">v${esc(cur.v)}${cur.d ? `<small>${esc(cur.d)}</small>` : ''}</div>${ul(cur.items)}`
+        + (past.length ? `<button type="button" class="pp-cl-more${showHist ? ' pp-open' : ''}"><span>${showHist ? '收起历史更新' : '查看历史更新'}</span><i class="pp-cl-chev">${I.chevR}</i></button>`
+        + `<div class="pp-cl-hist${showHist ? '' : ' pp-hide'}">${past.map(x => `<div class="pp-cl-ver"><button type="button" class="pp-cl-vh"><b>v${esc(x.v)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}<em>${x.items.length} 项</em><i class="pp-cl-chev">${I.chevR}</i></button><div class="pp-cl-vb pp-hide">${ul(x.items)}</div></div>`).join('')}</div>` : '');
 }
+function bindChangelog() {
+    const box = root && layer() && layer().querySelector('.pp-dlg-x'); if (!box) return;
+    const more = box.querySelector('.pp-cl-more'), hist = box.querySelector('.pp-cl-hist');
+    if (more) more.addEventListener('click', () => {
+        const open = hist.classList.toggle('pp-hide') === false;
+        more.classList.toggle('pp-open', open); more.querySelector('span').textContent = open ? '收起历史更新' : '查看历史更新';
+        if (open) requestAnimationFrame(() => box.scrollTo({ top: more.offsetTop - box.offsetTop - 4, behavior: 'smooth' }));
+    });
+    box.querySelectorAll('.pp-cl-vh').forEach(b => b.addEventListener('click', () => {
+        const open = b.nextElementSibling.classList.toggle('pp-hide') === false;
+        b.classList.toggle('pp-open', open);
+    }));
+}
+function showChangelog(force) {
+    const s = S(); if (!force && s.seenVersion === VERSION) return;
+    const p = dialog({ title: force ? '更新记录' : '此次更新了什么', html: true, text: changelogHTML(!!force), ok: '知道了', cancel: false });
+    bindChangelog();
+    return p.then(() => { s.seenVersion = VERSION; saveSettings(); });
+}
+function openChangelog() { return showChangelog(true); }
 
 /* ===== 30_chat.js ===== */
 /* ---------------- 聊天 tab ---------------- */
@@ -2879,12 +2967,13 @@ function openFaq() {
     simplePage('常见问题', `<div class="pp-card pp-st-text">捡到的手机内容从哪来？\n根据当前酒馆角色卡和聊天记录生成。\n\n生成很慢或失败？\n在「更多 → 账号管理」里换用自定义 API，或检查酒馆的连接。\n\n怎么换成我自己的手机？\n「更多 → 账号管理 → 登录账号」选「我自己的号」。</div>`, null, 'pp-gray');
 }
 function openMore() {
-    const L = [['share', '分享给朋友', I.shareBox], ['star', '五星好评', I.star || I.heart], ['faq', '常见问题', I.feedback], ['tos', '用户协议', I.idcard], ['pri', '隐私政策', I.verify], ['acct', '账号管理', I.sos], ['about', '关于我们', I.more]];
+    const L = [['share', '分享给朋友', I.shareBox], ['star', '五星好评', I.star || I.heart], ['faq', '常见问题', I.feedback], ['tos', '用户协议', I.idcard], ['pri', '隐私政策', I.verify], ['acct', '账号管理', I.sos], ['log', '更新记录', I.feedback], ['about', '关于我们', I.more]];
     simplePage('更多', `<div class="pp-morelist">${L.map(([k, n, ic]) => `<button type="button" class="pp-ml-i" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div>`, pg => pg.querySelectorAll('.pp-ml-i').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
         if (k === 'acct') openSettings();
         else if (k === 'faq') openFaq();
         else if (k === 'share') copyText('https://github.com/xingxingxingxiao44-create/st-pickphone');
+        else if (k === 'log') openChangelog();
         else if (k === 'about') toast(`捡手机 v${VERSION}`);
         else if (k === 'star') toast('谢谢你的好评', true);
         else simplePage(b.querySelector('span').textContent, `<div class="pp-card pp-st-text">${k === 'tos' ? '本插件仅供娱乐，手机里的一切内容均由AI根据角色卡生成，与现实无关。' : '本插件不收集任何个人信息，所有数据只保存在你的浏览器本地。'}</div>`, null, 'pp-gray');
@@ -2992,7 +3081,7 @@ function openSettings() {
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">此次更新了什么<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;
@@ -3048,7 +3137,7 @@ function openSettings() {
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
-        pg.querySelector('.pp-cl-show').addEventListener('click', () => { s.seenVersion = ''; showChangelog(); });
+        pg.querySelector('.pp-cl-show').addEventListener('click', openChangelog);
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
     });
 }
