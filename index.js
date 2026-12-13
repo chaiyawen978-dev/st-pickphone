@@ -9,9 +9,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.6';
+const VERSION = '1.2.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.7', d: '2026-12-13', items: ['聊天页顶部和导出截图里的「内容由AI生成」字样删掉了'] },
     { v: '1.2.6', d: '2026-12-13', items: [
         '手机消息会读取酒馆最新剧情，时间、地点、发生的事都跟剧情走，不会剧情到白天了手机还在说晚安',
     ] },
@@ -1360,7 +1361,7 @@ function openChat(c) {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(c.name);
         pg.classList.add('pp-chatpage');
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
-        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `<span class="pp-ai-tag">内容由AI生成</span>${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
 <div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
@@ -1762,7 +1763,7 @@ async function exportLongImage(c, items) {
     // 顶栏
     g.strokeStyle = '#222'; g.lineWidth = 1.7; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(26, 16); g.lineTo(18, 26); g.lineTo(26, 36); g.stroke();
     g.fillStyle = '#222'; g.font = F(17, 600); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, W / 2, 26, W - 140);
-    g.fillStyle = 'rgba(40,50,60,.45)'; g.font = F(11); g.textAlign = 'right'; g.fillText('内容由AI生成', W - 14, 26); g.textAlign = 'left';
+    g.fillStyle = 'rgba(40,50,60,.45)'; g.font = F(11); 
     paint(g, true);
     let blob;
     try { blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('图片太大')), 'image/png')); }

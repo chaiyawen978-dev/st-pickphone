@@ -273,7 +273,7 @@ async function exportLongImage(c, items) {
     // 顶栏
     g.strokeStyle = '#222'; g.lineWidth = 1.7; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(26, 16); g.lineTo(18, 26); g.lineTo(26, 36); g.stroke();
     g.fillStyle = '#222'; g.font = F(17, 600); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, W / 2, 26, W - 140);
-    g.fillStyle = 'rgba(40,50,60,.45)'; g.font = F(11); g.textAlign = 'right'; g.fillText('内容由AI生成', W - 14, 26); g.textAlign = 'left';
+    g.fillStyle = 'rgba(40,50,60,.45)'; g.font = F(11); 
     paint(g, true);
     let blob;
     try { blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('图片太大')), 'image/png')); }

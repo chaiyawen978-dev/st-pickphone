@@ -4,9 +4,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.6';
+const VERSION = '1.2.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.7', d: '2026-12-13', items: ['聊天页顶部和导出截图里的「内容由AI生成」字样删掉了'] },
     { v: '1.2.6', d: '2026-12-13', items: [
         '手机消息会读取酒馆最新剧情，时间、地点、发生的事都跟剧情走，不会剧情到白天了手机还在说晚安',
     ] },
