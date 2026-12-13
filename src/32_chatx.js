@@ -19,6 +19,7 @@ function rrGo(c, i) {
     chatLast(c); saveData();
 }
 function rrBarHTML(c) {
+    return ''; // 重回已移到加号面板
     if (!rrOk(c)) return '';
     const r = c.rr, n = r.vers.length;
     return `<div class="pp-rr">${n > 1 ? `<button type="button" class="pp-rr-p" ${r.i ? '' : 'disabled'} aria-label="上一版">‹</button><span>${r.i + 1}/${n}</span><button type="button" class="pp-rr-n" ${r.i < n - 1 ? '' : 'disabled'} aria-label="下一版">›</button><i></i>` : ''}<button type="button" class="pp-rr-go">${I.refresh}<span>重回</span></button></div>`;
@@ -39,6 +40,7 @@ function bindChatX(pg, c, h) {
         } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
+    pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };
     // 长按
     let lpT = 0, lpXY = null, lpFired = false;
     const target = e => e.target.closest('.pp-chat-inner [data-i]');
@@ -67,7 +69,12 @@ function bindChatX(pg, c, h) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
         if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
-        if (rrOk(c) && i >= c.rr.at) items.push({ label: '重回（重新生成这批回复）', fn: reroll });
+        if (rrOk(c) && i >= c.rr.at) {
+            items.push({ label: '重回（重新生成这批回复）', fn: reroll });
+            const r = c.rr, n = r.vers.length;
+            if (r.i > 0) items.push({ label: `上一版（${r.i}/${n}）`, fn: () => { rrGo(c, r.i - 1); h.draw(); refreshTab(); } });
+            if (r.i < n - 1) items.push({ label: `下一版（${r.i + 2}/${n}）`, fn: () => { rrGo(c, r.i + 1); h.draw(); refreshTab(); } });
+        }
         items.push({ label: '多选 · 导出长图', fn: () => selMode(i) });
         actionSheet(items);
     }

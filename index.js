@@ -9,9 +9,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [
+    '「重回」移到聊天输入框加号面板第二页（第一个）；聊天里不再显示重回小条。不满意就点重回重新生成；长按这批回复可切换上一版 / 下一版',
     '小窗长按一下（约半秒不动）就直接关闭，不想玩时不用再放大去点 ✕；点魔棒可重新打开',
     '新增「亲密度」页：人物资料页的爱心、聊天页右上角的爱心都能点开；亲密度按真实互动累计（聊天每条+1、每天最多10；朋友圈点赞/评论+1、每天最多2；送礼物加对应亲密度），显示你们一共聊了几天和「解锁AI技能」进度',
     '朋友圈每条动态右下角的 ·· 可以点赞、评论（算朋友圈互动亲密度）',
@@ -1262,7 +1263,7 @@ function openChat(c) {
         let pidx = 0;
         const P = [
             [['照片', I.photo, 'img'], ['红包', I.redpack, 'hb'], ['转账', I.transfer, 'tf'], ['位置', I.location, 'loc'], ['添加日期', I.calendar, 'date'], ['小剧场', I.theater, 'more'], ['发布香香饭', I.bowl, 'post'], ['快速截图', I.shot, 'shot']],
-            [['快速录屏', I.rec, 'rec'], ['字体大小', I.font, 'font'], ['头像显示', I.avatarShow, 'av']],
+            [['重回', I.refresh, 'rr'], ['快速录屏', I.rec, 'rec'], ['字体大小', I.font, 'font'], ['头像显示', I.avatarShow, 'av']],
         ];
         const drawPanel = () => {
             panel.innerHTML = `<div class="pp-cp-grid">${P[pidx].map(([n, ic, k]) => `<button type="button" class="pp-cp-i" data-k="${k}"><span class="pp-cp-c">${ic}</span><span>${n}</span></button>`).join('')}</div><div class="pp-cp-dots"><i class="${pidx === 0 ? 'pp-on' : ''}"></i><i class="${pidx === 1 ? 'pp-on' : ''}"></i></div>`;
@@ -1280,6 +1281,7 @@ function openChat(c) {
             else if (k === 'tf') { const r = await dialog({ title: '转账', fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (r && r.a) send({ k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n }); }
             else if (k === 'loc') { const r = await dialog({ title: '发送位置', fields: [{ k: 'v', ph: '地点名称' }], ok: '发送' }); if (r && r.v) send({ k: 'loc', text: r.v }); }
             else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); delete c.rr; saveData(); draw(); } }
+            else if (k === 'rr') { pg.classList.remove('pp-panel-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); pg._reroll && pg._reroll(); }
             else if (k === 'more') regen(true);
             else if (k === 'post') { toast('正在把这段聊天改写成香香饭…'); try { const p = await once('post', () => genPost(`以「${c.name}」${c.group ? '这个群' : ''}和${ownerName()}的这段聊天为素材：\n${logToText((c.log || []).slice(-30), ownerName(), c.name)}`)); if (p) { toast('发布成功', true); openPost(p); } } catch (er) { toast(er.message); } }
             else if (k === 'shot' || k === 'rec') toast('请使用手机自带的截图 / 录屏');
@@ -1313,6 +1315,7 @@ function rrGo(c, i) {
     chatLast(c); saveData();
 }
 function rrBarHTML(c) {
+    return ''; // 重回已移到加号面板
     if (!rrOk(c)) return '';
     const r = c.rr, n = r.vers.length;
     return `<div class="pp-rr">${n > 1 ? `<button type="button" class="pp-rr-p" ${r.i ? '' : 'disabled'} aria-label="上一版">‹</button><span>${r.i + 1}/${n}</span><button type="button" class="pp-rr-n" ${r.i < n - 1 ? '' : 'disabled'} aria-label="下一版">›</button><i></i>` : ''}<button type="button" class="pp-rr-go">${I.refresh}<span>重回</span></button></div>`;
@@ -1333,6 +1336,7 @@ function bindChatX(pg, c, h) {
         } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
+    pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };
     // 长按
     let lpT = 0, lpXY = null, lpFired = false;
     const target = e => e.target.closest('.pp-chat-inner [data-i]');
@@ -1361,7 +1365,12 @@ function bindChatX(pg, c, h) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
         if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
-        if (rrOk(c) && i >= c.rr.at) items.push({ label: '重回（重新生成这批回复）', fn: reroll });
+        if (rrOk(c) && i >= c.rr.at) {
+            items.push({ label: '重回（重新生成这批回复）', fn: reroll });
+            const r = c.rr, n = r.vers.length;
+            if (r.i > 0) items.push({ label: `上一版（${r.i}/${n}）`, fn: () => { rrGo(c, r.i - 1); h.draw(); refreshTab(); } });
+            if (r.i < n - 1) items.push({ label: `下一版（${r.i + 2}/${n}）`, fn: () => { rrGo(c, r.i + 1); h.draw(); refreshTab(); } });
+        }
         items.push({ label: '多选 · 导出长图', fn: () => selMode(i) });
         actionSheet(items);
     }
