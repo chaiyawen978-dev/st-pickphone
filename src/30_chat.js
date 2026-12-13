@@ -108,7 +108,7 @@ function openChat(c) {
         if (c.unread) { c.unread = 0; saveData(); }
         if (!c.group) markMet(c.id);
         const load = () => {
-            if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = g ? [{ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm: msgHM() }] : []; saveData(); draw(); return; }
+            if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = []; if (g) { const tm = phoneStamp(c); c.log.push({ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm }); } saveData(); draw(); return; }
             lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
         };
         load();
@@ -134,17 +134,18 @@ function openChat(c) {
         const send = async (item) => {
             if (!c.log) c.log = [];
             delete c.rr;
+            const tm = phoneStamp(c);   // 酒馆剧情往前走了会先插一个新的日期/时间条
             if (manual()) {
-                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm: msgHM(), ...item } : { t: 'msg', me: true, from: '我', tm: msgHM(), ...item });
+                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm, ...item } : { t: 'msg', me: true, from: '我', tm, ...item });
                 if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
-                c.last = previewOf(item); c.time = msgHM(); saveData(); draw(); return;
+                c.last = previewOf(item); c.time = tm; saveData(); draw(); return;
             }
-            c.log.push({ t: 'msg', me: true, from: '我', tm: msgHM(), ...item });
+            c.log.push({ t: 'msg', me: true, from: '我', tm, ...item });
             touchChat(c);
             if (!c.group) bumpIntim(c.id, 'chat');
-            c.last = previewOf(item); c.time = msgHM(); saveData(); draw();
+            c.last = previewOf(item); c.time = tm; saveData(); draw();
             const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
-            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) { r.forEach(x => { x.tm = msgHM(); }); rrSet(c, r); } }
+            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) rrSet(c, r); }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
         };

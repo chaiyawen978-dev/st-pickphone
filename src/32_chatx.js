@@ -34,8 +34,8 @@ function bindChatX(pg, c, h) {
         const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
         const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
-            const out = await genReply(c, '');
-            out.forEach(x => { x.tm = msgHM(); });
+            const out = await genReply(c, '');   // genReply 里已经按剧情时间盖好时间（可能插了新的时间条）
+            r.at = c.log.length - out.length;
             r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
         } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
         typing.remove(); saveData(); h.draw(); refreshTab();

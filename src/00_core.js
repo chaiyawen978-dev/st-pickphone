@@ -4,9 +4,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.7';
+const VERSION = '1.2.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.8', d: '2026-12-13', items: [
+        '修复手机不跟酒馆剧情时间的问题：以酒馆最新剧情时间为准，不会剧情下午了手机还在深夜',
+        '新消息时间不会再比上一条早',
+        '拉取模型改成正常的下拉列表，能看到全部模型',
+    ] },
     { v: '1.2.7', d: '2026-12-13', items: ['聊天页顶部和导出截图里的「内容由AI生成」字样删掉了'] },
     { v: '1.2.6', d: '2026-12-13', items: [
         '手机消息会读取酒馆最新剧情，时间、地点、发生的事都跟剧情走，不会剧情到白天了手机还在说晚安',
@@ -311,7 +316,7 @@ function recentHistory(n) {
 /* ---------------- 跟随酒馆剧情：最新剧情 + 剧情里的时间 ---------------- */
 function followOn() { return S().follow !== false; }
 function stMsgs() { const c = ctx(); return (Array.isArray(c.chat) ? c.chat : []).filter(m => m && !m.is_system && m.mes); }
-function stClean(t) { return String(t || '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim(); }
+function stClean(t) { return stPlain(t).replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
 // 最新的 N 条酒馆消息（最后的最重要：太长时保留开头一点 + 结尾大部分）
 function latestStory() {
     const all = stMsgs(); if (!all.length) return { latest: '', older: '' };
@@ -327,62 +332,174 @@ function latestStory() {
     const olderMsgs = nh > out.length ? all.slice(Math.max(0, i + 1 - (nh - out.length)), i + 1) : [];
     return { latest: out.join('\n'), older: olderMsgs.map(m => line(m, 200)).join('\n') };
 }
-const CN_NUM = { '零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12 };
+const CN_D = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+// 中文数字（0-99）：五 / 十二 / 四十二 / 二十 / 零五
+function cnNum(s) {
+    s = String(s || ''); if (/^\d+$/.test(s)) return +s;
+    if (!s || /[^零〇一二两三四五六七八九十]/.test(s)) return NaN;
+    if (s.includes('十')) { const [a, b] = s.split('十'); return (a ? CN_D[a] : 1) * 10 + (b ? CN_D[b] : 0); }
+    if (s.length === 2) return CN_D[s[0]] * 10 + CN_D[s[1]];
+    return CN_D[s];
+}
 const STORY_SEG = [['凌晨', 3], ['黎明', 5], ['拂晓', 5], ['清晨', 6], ['早晨', 7], ['早上', 7], ['一大早', 7], ['天亮', 7], ['上午', 9], ['中午', 12], ['正午', 12], ['午后', 14], ['下午', 15], ['傍晚', 18], ['黄昏', 18], ['日落', 18], ['入夜', 20], ['晚上', 20], ['夜里', 21], ['夜晚', 21], ['深夜', 23], ['半夜', 0], ['午夜', 0]];
 const SEG_RE = new RegExp('(?<![昨今明前后每])(' + STORY_SEG.map(x => x[0]).join('|') + ')', 'g');
 function segOf(h) { return h < 5 ? '凌晨' : h < 8 ? '早上' : h < 11 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : h < 23 ? '晚上' : '深夜'; }
-function fixH(h, pre) { if (/下午|傍晚|晚|夜/.test(pre || '') && h < 12 && !/半夜|午夜|凌晨/.test(pre || '')) return h + 12; if (/凌晨|早|上午/.test(pre || '') && h === 12) return 0; return h; }
-// 从一段文字里找时间：HH:MM（可带前面的 下午/晚上）> X点 > 时间段词
+const PRE_W = '凌晨|清晨|早上|早晨|一早|上午|中午|正午|午后|下午|傍晚|黄昏|晚上|夜里|夜晚|夜间|深夜|半夜|午夜|今早|今晨|今天下午|今天上午|今天中午|今天早上';
+function fixH(h, pre, ap) {
+    pre = pre || ''; ap = String(ap || '').toLowerCase().replace(/\./g, '');
+    if (ap === 'pm') return h < 12 ? h + 12 : h;
+    if (ap === 'am') return h === 12 ? 0 : h;
+    if (/半夜|午夜|凌晨/.test(pre)) return h === 12 ? 0 : h;
+    if (/晚|夜/.test(pre)) return h === 12 ? 0 : h >= 4 && h < 12 ? h + 12 : h;
+    if (/下午|午后|傍晚|黄昏/.test(pre)) return h < 12 ? h + 12 : h;
+    if (/中午|正午/.test(pre)) return h < 5 ? h + 12 : h;
+    if (/早|上午|晨/.test(pre)) return h === 12 ? 0 : h;
+    return h;
+}
+const NOT_NOW = /(明[天早晚日]|后天|昨[天晚日夜]|前天|上次|那天|那晚|约好|约在|定在|改到|推到|等到|直到|截止|之前|以前)\s*$/;
+// 从一段文字里找最后提到的时间。loose：标注过的「时间：」文字，可以放宽（裸的「五点」也算）
 function timeIn(t, loose) {
-    let r = null;
-    const re = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|深夜|半夜)?\s*(?<!\d)([01]?\d|2[0-3])[:：]([0-5]\d)(?!\d)/g; let m;
-    while ((m = re.exec(t))) { if (/明[天早晚]|后天|昨[天晚]/.test(t.slice(Math.max(0, m.index - 4), m.index))) continue; r = { h: fixH(+m[2], m[1]), m: +m[3] }; }
-    if (r) return r;
-    if (loose) {
-        const re2 = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|深夜|半夜)?\s*(\d{1,2}|十[一二]?|[一二两三四五六七八九])点(半|(\d{1,2})分)?/g;
-        while ((m = re2.exec(t))) { const h = /\d/.test(m[2]) ? +m[2] : CN_NUM[m[2]]; if (h > 24) continue; r = { h: fixH(h % 24, m[1]), m: m[3] === '半' ? 30 : m[4] ? +m[4] : 0 }; }
-        if (r) return r;
+    t = String(t || ''); let best = null;
+    const take = (idx, h, m, pre) => { if (!(h >= 0 && h <= 24) || !(m >= 0 && m < 60)) return; if (NOT_NOW.test(t.slice(Math.max(0, idx - 6), idx))) return; if (!best || idx >= best.idx) best = { idx, h: h % 24, m, pre }; };
+    // 17:42 / 下午5:42 / 5:42 PM / PM 5:42 / 17:42:30
+    const reA = new RegExp(`(${PRE_W})?\\s*(AM|PM|am|pm|A\\.M\\.|P\\.M\\.)?\\s*(?<![\\d:：.])(\\d{1,2})\\s*[:：]\\s*(\\d{2})(?:[:：]\\d{2})?(?![\\d:：])\\s*(AM|PM|am|pm|a\\.m\\.|p\\.m\\.)?`, 'g');
+    let m;
+    while ((m = reA.exec(t))) take(m.index, fixH(+m[3], m[1], m[5] || m[2]), +m[4], m[1]);
+    // 17点42分 / 17时42分 / 下午五点四十二 / 五点半 / 下午5点
+    const N = '(\\d{1,2}|[零〇一二两三四五六七八九十]{1,3})';
+    const reB = new RegExp(`(${PRE_W})?\\s*${N}\\s*[点點时時](?:(半|一刻|三刻|${N}分?)|(钟|整))?`, 'g');
+    while ((m = reB.exec(t))) {
+        const h = cnNum(m[2]); if (isNaN(h)) continue;
+        const mm = m[3] === '半' ? 30 : m[3] === '一刻' ? 15 : m[3] === '三刻' ? 45 : m[4] != null ? cnNum(m[4]) : 0;
+        if (isNaN(mm)) continue;
+        // 「一点」「快一点」之类：没有时间段词、没有分钟、也不是「钟/整」时，只在标注过的时间里才算
+        if (!loose && !m[1] && m[3] == null && !m[5] && !(/\d/.test(m[2]) && /[时時]/.test(m[0]))) continue;
+        take(m.index, fixH(h, m[1]), mm, m[1]);
     }
+    if (best) return { h: best.h, m: best.m };
     let seg = null; SEG_RE.lastIndex = 0;
     while ((m = SEG_RE.exec(t))) seg = m[1];
     if (seg) return { h: STORY_SEG.find(x => x[0] === seg)[1], m: null, seg };
     return null;
 }
-// 推断酒馆剧情当前的时间：先看状态栏 / 时间记录（时间：……），再看最新几条消息里的钟点和时间段词
+// 日期：6月22日 / 六月二十二日 / 2026-06-22 / 6/22
+function dateIn(t) {
+    t = String(t || ''); let r = null, m;
+    const re1 = /(\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日号號]/g;
+    while ((m = re1.exec(t))) { const mo = cnNum(m[1]), d = cnNum(m[2]); if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) r = { mo, d, idx: m.index }; }
+    const re2 = /(?<!\d)(?:\d{4}[-/.年])(\d{1,2})[-/.月](\d{1,2})(?!\d)/g;
+    while ((m = re2.exec(t))) { const mo = +m[1], d = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && (!r || m.index > r.idx)) r = { mo, d, idx: m.index }; }
+    return r ? `${r.mo}月${r.d}日` : '';
+}
+// 一条酒馆消息的纯文字：去掉思维链、注释、HTML 标签（状态栏、代码块里的字保留）
+function stPlain(raw) {
+    return String(raw || '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/```[\w-]*/g, '\n')
+        .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|td|th|span|section|details|summary|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+const TIME_LABEL = /(?:【\s*(?:当前|现在)?\s*(?:时间|时刻|日期|Time)\s*】\s*[:：]?|\[\s*(?:当前|现在)?\s*(?:时间|时刻|日期|Time)\s*\]\s*[:：]?|(?:⏰|🕐|🕒|🕘|⌚)\s*[:：]?|(?:当前时间|现在时间|当前时刻|时间|时刻|日期|Time|time|TIME)\s*[:：|｜])\s*([^\n|｜<>]{1,60})/g;
+function z2(n) { return String(n).padStart(2, '0'); }
+// 推断酒馆剧情当前的时间：从最新一条往前看，最新的那条只要有时间就以它为准
+// （状态栏 / 时间：…… > 钟点 > 时间段词）
 function storyTime() {
     if (!followOn()) return null;
-    const all = stMsgs().slice(-4).reverse();
+    const all = stMsgs().slice(-6).reverse();
     for (const msg of all) {
-        const raw = String(msg.mes || '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '');
-        const st = [...raw.matchAll(/(?:当前时间|时间|时刻|Time|time)\s*[:：]\s*([^\n|<>]{1,60})/g)].pop();
-        let r = st ? timeIn(st[1], true) : null;
-        if (!r) r = timeIn(stClean(raw), false);
-        if (r) { const z = n => String(n).padStart(2, '0'); r.seg = r.m == null ? (r.seg || segOf(r.h)) : segOf(r.h); r.text = r.m == null ? r.seg : `${r.seg} ${z(r.h)}:${z(r.m)}`; return r; }
+        const txt = stPlain(msg.mes);
+        let r = null, date = '';
+        const labs = [...txt.matchAll(TIME_LABEL)];
+        for (let i = labs.length - 1; i >= 0 && !r; i--) { r = timeIn(labs[i][1], true); if (r) date = dateIn(labs[i][1]); }
+        if (!r) r = timeIn(txt, false);
+        if (!r) continue;
+        if (!date) { for (const l of labs) date = dateIn(l[1]) || date; }
+        if (!date) date = dateIn(txt);
+        r.seg = r.m == null ? (r.seg || segOf(r.h)) : segOf(r.h);
+        r.date = date;
+        r.text = (date ? date + ' ' : '') + (r.m == null ? r.seg : `${r.seg} ${z2(r.h)}:${z2(r.m)}`);
+        r.chip = (date ? date + ' ' : '') + (r.m == null ? r.seg : `${r.seg}${z2(r.h)}:${z2(r.m)}`);
+        return r;
     }
     return null;
 }
-// 新手机消息的时间：开着「跟随酒馆剧情」且推断出剧情时间时用剧情时间，否则用真实时间
+// 酒馆剧情有没有往前走：消息条数 + 最后一条的内容
+function storySig() { const all = stMsgs(); const l = all[all.length - 1]; return l ? all.length + ':' + hash(String(l.mes)) : ''; }
+// 新手机消息的时间（不改聊天记录）：开着「跟随酒馆剧情」且推断出剧情时间时用剧情时间，否则用真实时间
 function msgHM() {
     const t = storyTime(); if (!t) return nowHM();
-    const z = n => String(n).padStart(2, '0');
-    return z(t.h) + ':' + z(t.m == null ? new Date().getMinutes() : t.m);
+    return z2(t.h) + ':' + z2(t.m == null ? new Date().getMinutes() : t.m);
 }
 function storyDate() { const d = new Date(); const t = storyTime(); if (t) d.setHours(t.h, t.m == null ? d.getMinutes() : t.m); return d; }
+const hmMin = s => { const m = String(s || '').match(/(\d{1,2})[:：](\d{2})/); return m ? (+m[1] % 24) * 60 + (+m[2] % 60) : null; };
+const minHM = v => { v = ((v % 1440) + 1440) % 1440; return z2(Math.floor(v / 60)) + ':' + z2(v % 60); };
+// 手机聊天最后的时间：最后一个时间条 + 它之后最后一条消息的时间
+function phoneLast(c) {
+    const L = typeof stampTimes === 'function' ? stampTimes(c.log || []) : (c.log || []);
+    let last = null, chip = null;
+    for (let i = L.length - 1; i >= 0; i--) {
+        const x = L[i];
+        if (x.t === 'time') { chip = x; if (last == null) last = hmMin(x.text); break; }
+        if (x.t === 'msg' && last == null && x.tm) last = hmMin(x.tm);
+    }
+    return { last, chip };
+}
+// 要往手机聊天里加新消息前调用：以酒馆最新剧情时间为准，必要时插一个日期/时间条，返回新消息该用的时间（HH:MM）。
+// 不会让新消息比上一条早（同一个剧情时间里用 max(上一条+1分钟, 剧情时间)）；剧情往前走了、时间对不上时插时间条从剧情时间重新开始。
+function phoneStamp(c, opt) {
+    opt = opt || {};
+    c.log = c.log || [];
+    const st = storyTime();
+    const now = new Date();
+    const t = st || { h: now.getHours(), m: now.getMinutes(), seg: segOf(now.getHours()), date: `${now.getMonth() + 1}月${now.getDate()}日`, real: true };
+    if (t.real) t.chip = `${t.date} ${t.seg}${z2(t.h)}:${z2(t.m)}`;
+    const sm = t.h * 60 + (t.m == null ? now.getMinutes() : t.m);
+    const sig = st ? storySig() : '';
+    const moved = !!st && c.stSig !== sig && (c.stMin !== (t.m == null ? 'seg:' + t.seg : sm) || (c.stDate || '') !== (t.date || ''));
+    if (st) { c.stSig = sig; c.stMin = t.m == null ? 'seg:' + t.seg : sm; c.stDate = t.date || ''; }
+    const { last, chip } = phoneLast(c);
+    const chipDate = chip ? dateIn(chip.text) : '';
+    let need = !!opt.chip, next;
+    if (last == null) need = true;
+    else if (t.date && chipDate && t.date !== chipDate) need = true;
+    else {
+        const ahead = ((sm - last) % 1440 + 1440) % 1440;   // 剧情比手机晚多少分钟（0-1439）
+        const behind = ahead > 720 ? 1440 - ahead : 0;      // 剧情比手机早多少分钟
+        if (t.m == null && segOf(Math.floor(last / 60)) === t.seg) next = last + 1;   // 只知道时间段，且手机已经在这个时间段里
+        else if (behind > 0) { if (moved || behind > 180) need = true; else next = last + 1; }
+        else if (ahead > 30) need = true;
+        else next = Math.max(last + 1, last + ahead);
+    }
+    if (need) {
+        c.log.push({ t: 'time', text: t.chip || minHM(sm) });
+        delete c.rr;
+        next = sm;
+    }
+    return minHM(next);
+}
 function storyBlock() {
     const { latest, older } = latestStory(); if (!latest) return '';
     const t = storyTime(); const ch = rawChar(); const cn = ch ? ch.name : 'TA';
     return [
         older ? `【更早的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${older}` : '',
         `【当前主线剧情（酒馆最新进展，按时间顺序，最后一条就是此刻）】\n${latest}`,
-        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」此刻的状态完全一致：现在是一天里的什么时候、${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新进展为准，绝不能矛盾。${t ? `剧情里现在大约是「${t.text}」，消息要符合这个时间。` : '从剧情里判断现在的时间（白天还是夜里），消息要符合这个时间。'}剧情已经到了白天，就不要再说晚安、去睡了、早点休息；剧情里刚发生的事，消息里要接得上。如果剧情和更早的手机聊天记录冲突，以剧情为准，旧的手机聊天只当作过去的事。`,
+        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：现在是一天里的什么时候、${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。'}${dayGuard(t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
     ].filter(Boolean).join('\n\n');
+}
+// 白天 / 夜里的硬性提醒
+function dayGuard(t) {
+    if (!t) return '';
+    const h = t.h;
+    if (h >= 5 && h < 18) return `现在是白天（${t.seg}），绝对不要说晚安、早点睡、去睡吧、今晚先睡、今晚先不说了、明早见、夜深了这类夜里才说的话，也不要提“今晚”已经过去的事情当作刚刚发生；`;
+    if (h >= 18 && h < 23) return `现在是${t.seg}，不要说早安、早上好、中午吃什么这类白天的话；`;
+    return `现在是${t.seg}，不要说早安、早上好、下午好这类白天的话；`;
 }
 // 写在用户提示词末尾的一句提醒（靠后的内容模型更重视）
 function storyNote(log) {
     if (!followOn() || !stMsgs().length) return '';
     const t = storyTime();
-    if (log) return `【注意】聊天记录最后一段要停在酒馆剧情的最新时刻${t ? `（剧情时间：${t.text}）` : ''}，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。`;
-    return `【注意】这条内容发生在酒馆剧情的最新时刻${t ? `（剧情时间：${t.text}）` : ''}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。`;
+    const tt = t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
+    if (log) return `【注意】聊天记录最后一段要停在酒馆剧情的最新时刻${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
+    return `【注意】这条内容发生在酒馆剧情的最新时刻${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
 }
 
 /* ---------------- AI ---------------- */
@@ -420,11 +537,15 @@ function withPreset(system) {
 }
 function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }
 async function fetchModels(url, key) {
-    const r = await fetch(apiBase(url) + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} });
-    if (!r.ok) throw new Error('返回 ' + r.status);
-    const j = await r.json();
-    const arr = Array.isArray(j) ? j : (j.data || j.models || []);
-    return arr.map(m => typeof m === 'string' ? m : (m.id || m.name)).filter(Boolean).sort();
+    let r;
+    try { r = await fetch(apiBase(url) + '/models', { headers: key ? { Authorization: 'Bearer ' + key } : {} }); }
+    catch (e) { throw new Error('连不上接口（' + (e.message || e) + '）'); }
+    if (!r.ok) throw new Error('接口返回 ' + r.status);
+    let j; try { j = await r.json(); } catch (e) { throw new Error('接口返回的不是模型列表'); }
+    // 兼容 {data:[...]} / [...] / {models:[...]}，以及多包一层的 {data:{data:[...]}}
+    const pick = o => Array.isArray(o) ? o : o && typeof o === 'object' ? (Array.isArray(o.data) ? o.data : Array.isArray(o.models) ? o.models : o.data && typeof o.data === 'object' ? pick(o.data) : o.result ? pick(o.result) : []) : [];
+    const arr = pick(j);
+    return [...new Set(arr.map(m => typeof m === 'string' ? m : m && (m.id || m.name || m.model)).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))].sort((a, b) => a.localeCompare(b));
 }
 async function quietly(fn) {
     const t = window.toastr; let saved = null;

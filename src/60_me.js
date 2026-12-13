@@ -172,7 +172,7 @@ function openSettings() {
 <div class="pp-set-card"><div class="pp-seg pp-acct-seg">${[['char', '角色的号'], ['user', '我自己的号'], ['other', '其他角色']].map(([v, n]) => `<button type="button" data-v="${v}" class="${s.account.mode === v ? 'pp-on' : ''}">${n}</button>`).join('')}</div><small class="pp-acct-tip">${s.account.mode === 'user' ? '现在是你自己的手机，联系人里有当前角色' : s.account.mode === 'other' ? '登任意一个角色的号' : '捡到当前聊天角色的手机'}</small><div class="pp-acct-list ${s.account.mode === 'other' ? '' : 'pp-hide'}"></div></div>
 <div class="pp-set-h">生成用的 API</div>
 <div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div><div class="pp-set-row"><span>使用酒馆预设</span><div class="pp-seg pp-preset-seg"><button type="button" data-v="0" class="${s.api.preset ? '' : 'pp-on'}">关</button><button type="button" data-v="1" class="${s.api.preset ? 'pp-on' : ''}">开</button></div></div><small class="pp-acct-tip">打开后带上当前预设的文风和规则；思维链、状态栏不会显示</small>
-<div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><label>模型<div class="pp-model-row"><input class="pp-set-in" data-a="model" list="pp-models" placeholder="模型名" value="${esc(s.api.model)}"><datalist id="pp-models">${s.api.models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button type="button" class="pp-pill pp-fetch">拉取模型</button></div></label><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
+<div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><div class="pp-mfield"><span class="pp-mlab">模型</span><div class="pp-model-row"><div class="pp-mbox"><input class="pp-set-in pp-model-in" data-a="model" placeholder="模型名" autocomplete="off" value="${esc(s.api.model)}"><button type="button" class="pp-mdd-t" aria-label="选择模型">${I.chevR}</button></div><button type="button" class="pp-pill pp-fetch">拉取模型</button></div><div class="pp-mdd pp-hide"><input type="search" class="pp-mdd-q pp-hide" placeholder="搜索模型" autocomplete="off"><div class="pp-mdd-list"></div></div></div><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
@@ -188,11 +188,35 @@ function openSettings() {
         pg.querySelectorAll('.pp-set-in').forEach(i => i.addEventListener('change', () => { ap[i.dataset.a] = i.value.trim(); saveSettings(); }));
         const rg = pg.querySelector('.pp-range');
         rg.addEventListener('input', () => { ap.temp = +rg.value; pg.querySelector('.pp-temp-v').textContent = rg.value; saveSettings(); });
+        // 模型下拉：页面里的列表（不用系统原生下拉，安卓上原生下拉会错位、只显示一个）
+        const mdd = pg.querySelector('.pp-mdd'), mList = mdd.querySelector('.pp-mdd-list'), mQ = mdd.querySelector('.pp-mdd-q'), mIn = pg.querySelector('.pp-model-in'), mT = pg.querySelector('.pp-mdd-t');
+        const drawM = () => {
+            const all = ap.models || []; const q = mQ.value.trim().toLowerCase();
+            mQ.classList.toggle('pp-hide', all.length <= 10); mQ.placeholder = `搜索模型（共 ${all.length} 个）`;
+            const list = q ? all.filter(m => m.toLowerCase().includes(q)) : all;
+            mList.innerHTML = all.length ? (list.map(m => `<button type="button" class="pp-mdd-i ${m === ap.model ? 'pp-on' : ''}" data-m="${esc(m)}">${esc(m)}</button>`).join('') || '<div class="pp-mdd-empty">没有匹配的模型</div>') : '<div class="pp-mdd-empty">还没有模型列表，点「拉取模型」</div>';
+        };
+        const openM = on => {
+            mdd.classList.toggle('pp-hide', !on); mT.classList.toggle('pp-on', on);
+            if (on) { drawM(); const cur = mList.querySelector('.pp-on'); if (cur) mList.scrollTop = cur.offsetTop - mList.clientHeight / 2 + cur.offsetHeight / 2; }
+        };
+        mT.addEventListener('click', () => openM(mdd.classList.contains('pp-hide')));
+        mQ.addEventListener('input', drawM);
+        mList.addEventListener('click', e => {
+            const b = e.target.closest('.pp-mdd-i'); if (!b) return;
+            ap.model = b.dataset.m; mIn.value = ap.model; saveSettings(); openM(false); mQ.value = ''; toast('已选择 ' + ap.model);
+        });
         pg.querySelector('.pp-fetch').addEventListener('click', async e => {
-            const b = e.currentTarget; b.textContent = '拉取中…';
-            try { ap.models = await fetchModels(ap.url, ap.key); saveSettings(); pg.querySelector('#pp-models').innerHTML = ap.models.map(m => `<option value="${esc(m)}">`).join(''); toast(`拉取到 ${ap.models.length} 个模型`); if (!ap.model && ap.models[0]) { ap.model = ap.models[0]; pg.querySelector('[data-a=model]').value = ap.model; } }
-            catch (er) { toast('拉取失败：' + er.message); }
-            b.textContent = '拉取模型';
+            const b = e.currentTarget; if (b.disabled) return; b.disabled = true; b.textContent = '拉取中…';
+            try {
+                if (!ap.url) throw new Error('请先填写 API 地址');
+                const ms = await fetchModels(ap.url, ap.key);
+                if (!ms.length) throw new Error('接口没有返回任何模型');
+                ap.models = ms; saveSettings();
+                if (!ap.model && ms[0]) { ap.model = ms[0]; mIn.value = ap.model; saveSettings(); }
+                toast(`拉取到 ${ms.length} 个模型`); mQ.value = ''; openM(true);
+            } catch (er) { toast('拉取失败：' + (er && er.message || er)); }
+            b.disabled = false; b.textContent = '拉取模型';
         });
         pg.querySelectorAll('.pp-seg[data-k]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
             const k = sg.dataset.k; s[k] = k === 'strict' ? b.dataset.v : +b.dataset.v; saveSettings();

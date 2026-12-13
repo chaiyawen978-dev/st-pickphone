@@ -44,10 +44,10 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     log = log.slice(0, 3);
     if (!log.length) throw new Error('没有生成出消息');
-    const tm = msgHM();
-    log.forEach(x => { x.from = c.name; x.tm = tm; x.hi = true; });
     c.log = c.log || [];
-    c.log.push({ t: 'time', text: tm }, ...log);
+    const tm = phoneStamp(c, { chip: true });   // 隔了很久：插一个剧情时间的时间条
+    log.forEach(x => { x.from = c.name; x.tm = tm; x.hi = true; });
+    c.log.push(...log);
     delete c.rr; delete c.hiFail;
     c.last = previewOf(log[log.length - 1]); c.time = tm;
     c.hiAt = Date.now(); c.unread = (c.unread || 0) + log.length;

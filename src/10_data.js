@@ -121,10 +121,12 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
+    const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
+    log.forEach(x => { x.tm = tm; });
     c.log.push(...log);
     const lastMsg = log[log.length - 1];
     c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
-    c.time = msgHM(); touchChat(c);
+    c.time = tm; touchChat(c);
     saveData();
     return log;
 }
