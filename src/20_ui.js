@@ -122,12 +122,29 @@ function mount() {
     bindMiniHold();
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
-    ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
+    // 触摸/点击只在手机里处理，不冒泡到酒馆（防止误触重新生成 / 侧边栏滑动等）；pointermove / pointerup 要给拖动用，不拦
+    ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation(), t.indexOf('touch') === 0 || t === 'wheel' ? { passive: true } : false));
+    bindTapFallback();
     const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
     tick(); setInterval(tick, 20000);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
     return root;
 }
+// 部分 WebView 会丢掉 touchend 之后的 click：手指没动、400ms 内没收到 click 就补一次（收到了就不补，不会触发两次）
+function bindTapFallback() {
+    let tap = null;
+    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true, capture: true });
+    root.addEventListener('touchmove', e => { const t = e.touches[0]; if (tap && t && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) > 10) tap = null; }, { passive: true, capture: true });
+    root.addEventListener('touchcancel', () => { tap = null; }, { passive: true, capture: true });
+    root.addEventListener('touchend', () => {
+        const tg = tap && tap.el; tap = null; if (!tg || !tg.closest) return;
+        const b = tg.closest('button, [role="button"], .pp-tab, .pp-ci, .pp-pi'); if (!b || !root.contains(b) || b.disabled) return;
+        let got = false; const on = () => { got = true; };
+        root.addEventListener('click', on, true);
+        setTimeout(() => { root.removeEventListener('click', on, true); if (!got && document.body.contains(b) && !root.classList.contains('pp-hidden')) { try { b.click(); } catch (e) { /* ignore */ } } }, 400);
+    }, { passive: true, capture: true });
+}
+function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
@@ -176,6 +193,7 @@ function bindPinch(el) {
 }
 function fit() {
     if (!root) return;
+    setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
     root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
@@ -200,7 +218,7 @@ function fit() {
 async function open(opt) {
     const fresh = !root || root.classList.contains('pp-hidden');
     mount(); fit();
-    root.classList.remove('pp-hidden');
+    root.classList.remove('pp-hidden'); fit();
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
@@ -217,7 +235,7 @@ async function open(opt) {
     switchTab('chat');
     setTimeout(showChangelog, 200);
 }
-function close() { if (root) root.classList.add('pp-hidden'); closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
+function close() { if (root) root.classList.add('pp-hidden'); try { document.documentElement.classList.remove('pp-open-full'); } catch (e) { /* ignore */ } closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
 // 全屏时按手机的「返回」：先关弹层 / 返回上一页；已在首页就退出全屏，收成小窗
 let histArmed = false;
 function armBack() { if (histArmed) return; try { history.pushState({ ppPhone: 1 }, ''); histArmed = true; } catch (e) { /* ignore */ } }
@@ -352,8 +370,9 @@ function toast(msg, logo) {
     setTimeout(() => t.remove(), 2100);
 }
 async function copyText(t) {
-    try { await navigator.clipboard.writeText(t); toast('已复制'); }
-    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
+    // http（非安全上下文，如局域网 IP 打开 Termux 酒馆）没有 navigator.clipboard，退回 execCommand
+    try { if (!window.isSecureContext || !navigator.clipboard) throw new Error('no clipboard'); await navigator.clipboard.writeText(t); toast('已复制'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.setSelectionRange(0, t.length); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
 }
 function skeleton(kind, n = 6) {
     if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: Math.min(n, 4) }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}<div class="pp-sk-tip">正在根据角色卡生成联系人…</div></div>`;

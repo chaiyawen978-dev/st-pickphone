@@ -118,7 +118,7 @@ function openPersonas() {
     push(pg => {
         pg.classList.add('pp-white');
         const s = S();
-        const pav = f => f ? `/thumbnail?type=persona&file=${encodeURIComponent(f)}` : '';
+        const pav = f => f ? `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}` : '';
         const draw = () => {
             const list = stPersonas(); const cur = personaSel();
             const stName = ctx().name1 || '用户';
@@ -234,7 +234,7 @@ ${memCardHTML()}
         const drawAcct = () => {
             const cs = (ctx().characters || []).filter(x => x && x.name);
             if (!cs.length) { al.innerHTML = '<p class="pp-wi-empty">酒馆里没有角色</p>'; return; }
-            al.innerHTML = cs.map(x => { const av = x.avatar && x.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(x.avatar)}` : ''; return `<button type="button" class="pp-acct-i ${s.account.avatar === x.avatar ? 'pp-on' : ''}" data-a="${esc(x.avatar)}">${avatarHTML({ name: x.name, avatar: av }, 'pp-av38')}<span>${esc(x.name)}</span><i></i></button>`; }).join('');
+            al.innerHTML = cs.map(x => { const av = x.avatar && x.avatar !== 'none' ? `${stUrl('thumbnail')}?type=avatar&file=${encodeURIComponent(x.avatar)}` : ''; return `<button type="button" class="pp-acct-i ${s.account.avatar === x.avatar ? 'pp-on' : ''}" data-a="${esc(x.avatar)}">${avatarHTML({ name: x.name, avatar: av }, 'pp-av38')}<span>${esc(x.name)}</span><i></i></button>`; }).join('');
             al.querySelectorAll('.pp-acct-i').forEach(b => b.addEventListener('click', () => { s.account.avatar = b.dataset.a; saveSettings(); relogin(); }));
         };
         drawAcct();

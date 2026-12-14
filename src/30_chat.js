@@ -58,7 +58,7 @@ function bubbleHTML(x, c, opt = {}) {
     }
     const showAv = !x.me || opt.myAv;
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
 }
 function stickerFace(t) {
     const h = hash(t || 'x') % 4;
@@ -171,7 +171,7 @@ function openChat(c) {
             });
         });
         scroller.addEventListener('click', () => { if (pg.classList.contains('pp-gift-on') || pg.classList.contains('pp-stk-on')) closeAll(); });
-        pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });
+        pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, b = inp.selectionEnd != null ? inp.selectionEnd : a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });
         pg.querySelector('.pp-ci-gift').addEventListener('click', () => { drawGift(); openP('pp-gift-on'); });
         // 加号面板
         const panel = pg.querySelector('.pp-cpanel');

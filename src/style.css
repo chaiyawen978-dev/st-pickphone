@@ -1,5 +1,5 @@
 /* 捡手机 · 所有样式都限定在 #pp-root 内，前缀 pp- */
-#pp-root { all: initial; position: fixed; inset: 0; z-index: 10050; display: block; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-size: 15px; line-height: 1.45; color: #1f1f1f; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+#pp-root { all: initial; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; width: 100%; height: 100vh; height: 100dvh; height: calc(var(--pp-vh, 1vh) * 100); overscroll-behavior: contain; touch-action: manipulation; display: block; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-size: 15px; line-height: 1.45; color: #1f1f1f; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 #pp-root.pp-hidden { display: none; }
 #pp-root *, #pp-root *::before, #pp-root *::after { box-sizing: border-box; margin: 0; padding: 0; border: 0; font: inherit; color: inherit; line-height: inherit; letter-spacing: normal; text-transform: none; text-shadow: none; text-align: inherit; background: none; box-shadow: none; outline: none; min-width: 0; min-height: 0; max-width: none; float: none; filter: none; backdrop-filter: none; transition: none; animation: none; opacity: 1; vertical-align: baseline; text-decoration: none; list-style: none; border-radius: 0; }
 #pp-root button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; -webkit-appearance: none; appearance: none; user-select: none; }
@@ -11,18 +11,18 @@
 #pp-root [hidden] { display: none; }
 
 /* ---- 外壳 ---- */
-#pp-root .pp-backdrop { position: absolute; inset: 0; background: rgba(20, 22, 28, .55); display: none; }
-#pp-root .pp-phone { position: absolute; inset: 0; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+#pp-root .pp-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(20, 22, 28, .55); display: none; }
+#pp-root .pp-phone { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
 #pp-root .pp-xbtn { display: none; }
 #pp-root.pp-framed .pp-backdrop { display: block; }
-#pp-root.pp-framed .pp-phone { inset: auto; left: 50%; top: 50%; width: 390px; height: 844px; border-radius: 36px; box-shadow: 0 20px 60px rgba(0, 0, 0, .2), 0 0 0 1px rgba(0, 0, 0, .05); transform-origin: center center; }
+#pp-root.pp-framed .pp-phone { top: auto; right: auto; bottom: auto; left: auto; left: 50%; top: 50%; width: 390px; height: 844px; border-radius: 36px; box-shadow: 0 20px 60px rgba(0, 0, 0, .2), 0 0 0 1px rgba(0, 0, 0, .05); transform-origin: center center; }
 #pp-root.pp-framed .pp-xbtn { display: flex; position: absolute; right: 22px; top: 22px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; }
 #pp-root .pp-xbtn svg { width: 22px; height: 22px; }
 #pp-root.pp-framed .pp-tomini { right: 72px; font-size: 18px; }
 #pp-root .pp-minibar { display: none; }
-#pp-root.pp-mini { pointer-events: none; inset: 0; }
+#pp-root.pp-mini { pointer-events: none; top: 0; right: 0; bottom: 0; left: 0; }
 #pp-root.pp-mini .pp-backdrop, #pp-root.pp-mini .pp-xbtn { display: none; }
-#pp-root.pp-mini .pp-phone { touch-action: pan-y; pointer-events: auto; position: fixed; inset: auto; width: 250px; height: 470px; transform-origin: 0 0; border-radius: 22px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
+#pp-root.pp-mini .pp-phone { touch-action: pan-y; pointer-events: auto; position: fixed; top: auto; right: auto; bottom: auto; left: auto; width: 250px; height: 470px; transform-origin: 0 0; border-radius: 22px; box-shadow: 0 10px 36px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
 #pp-root.pp-mini .pp-status { cursor: move; touch-action: none; }
 #pp-root.pp-mini .pp-minibar { pointer-events: auto; position: fixed; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 4px; background: rgba(255, 255, 255, .95); border-radius: 13px; color: #333; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 13px; min-width: 90px; }
 #pp-root .pp-mb-grip { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: move; touch-action: none; }
@@ -41,11 +41,11 @@
 #pp-root.pp-framed .pp-screen { padding-top: 0; }
 #pp-root .pp-homebar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 40; cursor: pointer; padding-bottom: env(safe-area-inset-bottom, 0px); }
 #pp-root .pp-homebar i { width: 134px; height: 5px; border-radius: 3px; background: #c4c4c4; }
-#pp-root .pp-tabsview { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; }
+#pp-root .pp-tabsview { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #fff; }
 #pp-root .pp-tabpage { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 #pp-root .pp-tabpage::-webkit-scrollbar, #pp-root .pp-scroll::-webkit-scrollbar, #pp-root .pp-chat-body::-webkit-scrollbar { display: none; }
-#pp-root .pp-stack { position: absolute; inset: 0; pointer-events: none; }
-#pp-root .pp-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+#pp-root .pp-stack { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+#pp-root .pp-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 30; }
 #pp-root .pp-layer > * { pointer-events: auto; }
 
 /* 底部栏 */
@@ -59,7 +59,7 @@
 #pp-root .pp-tab.pp-on span { color: #111; }
 
 /* 页面（推入） */
-#pp-root .pp-page { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; overflow: hidden; z-index: 0; isolation: isolate; }
+#pp-root .pp-page { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #fff; display: flex; flex-direction: column; overflow: hidden; z-index: 0; isolation: isolate; }
 #pp-root .pp-push { transform: translateX(100%); transition: transform .26s cubic-bezier(.3, .7, .3, 1); pointer-events: auto; box-shadow: -6px 0 24px rgba(0, 0, 0, .06); padding-bottom: 22px; }
 #pp-root .pp-push.pp-in { transform: none; }
 #pp-root .pp-gray { background: #f6f6f6; }
@@ -104,7 +104,7 @@
 #pp-root .pp-av38.pp-av-grid i, #pp-root .pp-av32.pp-av-grid i { font-size: 8px; }
 
 /* ---- 开屏 ---- */
-#pp-root .pp-splash { position: absolute; inset: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; align-items: center; transition: opacity .3s; }
+#pp-root .pp-splash { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; align-items: center; transition: opacity .3s; }
 #pp-root .pp-splash.pp-out { opacity: 0; }
 #pp-root .pp-splash-logo { position: absolute; top: 27%; left: 50%; transform: translateX(-50%); }
 #pp-root .pp-splash-txt { position: absolute; bottom: 62px; font-size: 16px; color: #8a8a8a; letter-spacing: .3px; font-family: "Avenir Next", "Nunito", "Helvetica Neue", Arial, sans-serif; font-weight: 500; }
@@ -162,8 +162,8 @@
 #pp-root .pp-wave i:nth-child(2) { height: 11px; }
 #pp-root .pp-wave i:nth-child(3) { height: 15px; }
 #pp-root .pp-mv-txt { font-size: 13px; color: #555; background: rgba(255, 255, 255, .7); border-radius: 10px; padding: 6px 10px; margin-top: 5px; line-height: 1.5; }
-#pp-root .pp-mrow:has(.pp-mv-txt) { flex-direction: column; align-items: flex-start; }
-#pp-root .pp-msg.pp-r .pp-mrow:has(.pp-mv-txt) { align-items: flex-end; }
+#pp-root .pp-mrow.pp-mrow-col { flex-direction: column; align-items: flex-start; }
+#pp-root .pp-msg.pp-r .pp-mrow.pp-mrow-col { align-items: flex-end; }
 #pp-root .pp-mimg { width: 150px; height: 112px; border-radius: 12px; background: linear-gradient(135deg, #e9eef3, #d4dde6); padding: 10px; display: flex; }
 #pp-root .pp-mimg-in { display: flex; flex-direction: column; gap: 6px; color: #7a8796; font-size: 12px; line-height: 1.4; overflow: hidden; }
 #pp-root .pp-mimg-in svg { width: 22px; height: 22px; }
@@ -205,7 +205,7 @@
 #pp-root .pp-cp-dots i.pp-on { background: #999; width: 12px; }
 
 /* ---- 浮层 ---- */
-#pp-root .pp-ov { position: absolute; inset: 0; background: rgba(0, 0, 0, 0); display: flex; flex-direction: column; justify-content: flex-end; transition: background .2s; }
+#pp-root .pp-ov { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0); display: flex; flex-direction: column; justify-content: flex-end; transition: background .2s; }
 #pp-root .pp-ov.pp-in { background: rgba(0, 0, 0, .45); }
 #pp-root .pp-sheet { background: #fff; border-radius: 22px 22px 0 0; padding: 8px 0 26px; transform: translateY(100%); transition: transform .22s ease; }
 #pp-root .pp-ov.pp-in .pp-sheet, #pp-root .pp-ov.pp-in .pp-share { transform: none; }
@@ -318,7 +318,7 @@
 #pp-root .pp-pd-id .pp-ib svg { width: 15px; height: 15px; }
 #pp-root .pp-heart { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 #pp-root .pp-heart-i { position: relative; width: 48px; height: 44px; color: #ff6b81; display: flex; align-items: center; justify-content: center; }
-#pp-root .pp-heart-i svg { position: absolute; inset: 0; width: 48px; height: 44px; filter: drop-shadow(0 3px 6px rgba(255, 107, 129, .35)); }
+#pp-root .pp-heart-i svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 48px; height: 44px; filter: drop-shadow(0 3px 6px rgba(255, 107, 129, .35)); }
 #pp-root .pp-heart-i span { position: relative; color: #fff; font-weight: 700; font-size: 13px; margin-top: -2px; }
 #pp-root .pp-heart em { font-style: normal; font-size: 12px; color: #ff6b81; }
 #pp-root .pp-pd-tabs { display: flex; gap: 24px; padding: 0 20px; margin-bottom: 14px; align-items: baseline; }
@@ -364,8 +364,8 @@
 
 /* 角色扩列 */
 #pp-root .pp-orbit { position: relative; width: 370px; height: 370px; margin: 18px auto 0; }
-#pp-root .pp-orb1 { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(253, 229, 91, .05) 40%, rgba(253, 229, 91, .2)); border: 1px solid rgba(253, 229, 91, .35); }
-#pp-root .pp-orb2 { position: absolute; inset: 56px; border-radius: 50%; border: 1.5px dashed rgba(240, 200, 40, .45); }
+#pp-root .pp-orb1 { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; background: radial-gradient(circle, rgba(253, 229, 91, .05) 40%, rgba(253, 229, 91, .2)); border: 1px solid rgba(253, 229, 91, .35); }
+#pp-root .pp-orb2 { position: absolute; top: 56px; right: 56px; bottom: 56px; left: 56px; border-radius: 50%; border: 1.5px dashed rgba(240, 200, 40, .45); }
 #pp-root .pp-orb-av { position: absolute; transform: translate(-50%, -50%); border-radius: 38%; padding: 2px; background: #fde55b; }
 #pp-root .pp-orb-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fde55b; transform: translate(-50%, -50%); }
 #pp-root .pp-orb-dot.pp-sm { width: 6px; height: 6px; }
@@ -599,7 +599,7 @@
 #pp-root .pp-task b { font-size: 16px; display: block; }
 #pp-root .pp-task span { font-size: 12.5px; color: #aaa; }
 #pp-root .pp-ad { width: 42px; height: 42px; border-radius: 50%; background: #9cf0c4; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; position: relative; }
-#pp-root .pp-ad::before { content: ""; position: absolute; inset: 11px 9px; border-radius: 4px; background: #1d4a3a; z-index: 0; }
+#pp-root .pp-ad::before { content: ""; position: absolute; top: 11px; right: 9px; bottom: 11px; left: 9px; border-radius: 4px; background: #1d4a3a; z-index: 0; }
 #pp-root .pp-ad { z-index: 0; }
 #pp-root .pp-ad { text-indent: 0; }
 
@@ -861,7 +861,7 @@
 #pp-root .pp-selbar .pp-sb-go:disabled { background: #f0f0f0; color: #aaa; box-shadow: none; }
 #pp-root .pp-dlg-l { font-size: 12.5px; color: #888; margin: 0 0 -6px 4px; }
 /* 锁屏 */
-#pp-root .pp-lock { position: absolute; inset: 0; z-index: 60; background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 55%, #eef1f6 100%); display: flex; flex-direction: column; align-items: center; transition: transform .35s cubic-bezier(.3, .7, .3, 1), opacity .35s; touch-action: none; -webkit-user-select: none; user-select: none; }
+#pp-root .pp-lock { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 55%, #eef1f6 100%); display: flex; flex-direction: column; align-items: center; transition: transform .35s cubic-bezier(.3, .7, .3, 1), opacity .35s; touch-action: none; -webkit-user-select: none; user-select: none; }
 #pp-root .pp-lock.pp-out { transform: translateY(-100%) !important; opacity: 0; }
 #pp-root .pp-lk-top { margin-top: 18%; text-align: center; }
 #pp-root .pp-lk-t { font-size: 76px; font-weight: 300; letter-spacing: 1px; color: #1f1f1f; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -1084,3 +1084,10 @@
 #pp-root .pp-ep .pp-ep-s { max-height: 380px; overflow-y: auto; }
 #pp-root .pp-ep-sync { margin-left: 8px; }
 #pp-root .pp-ep-lh > span { flex: 1; }
+
+/* ---- 1.3.4 手机端兼容：安全区、滚动、手势、长按 ---- */
+#pp-root:not(.pp-framed) .pp-phone { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+#pp-root .pp-tabpage, #pp-root .pp-scroll, #pp-root .pp-chat-body, #pp-root .pp-pd, #pp-root .pp-dlg-x, #pp-root .pp-mdd-list, #pp-root .pp-acct-list { touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#pp-root .pp-spanel, #pp-root .pp-gpanel, #pp-root .pp-share-txt, #pp-root .pp-ep-s { overscroll-behavior: contain; }
+#pp-root button, #pp-root [role="button"], #pp-root .pp-tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }

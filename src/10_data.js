@@ -24,7 +24,11 @@ async function loadData() {
     return D;
 }
 let saveT = 0;
-function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveT = setTimeout(() => { if (d && k) KV.set(k, JSON.parse(JSON.stringify(d))); }, 250); }
+let saveP = null;
+function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveP = { d, k }; saveT = setTimeout(flushData, 250); }
+// 立刻写入（切到后台 / 页面被系统回收前，低内存 WebView 会直接重载页面）
+function flushData() { clearTimeout(saveT); const p = saveP; saveP = null; if (!p || !p.d || !p.k) return; let v; try { v = JSON.parse(JSON.stringify(p.d)); } catch (e) { return; } KV.set(p.k, v); }
+try { window.addEventListener('pagehide', flushData); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
 function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }

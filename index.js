@@ -1,17 +1,50 @@
 // 捡手机 · SillyTavern 扩展（由 build.py 生成，改 src/ 里的文件）
 (function () {
 'use strict';
+var ppRescue = function (e) {
+    var msg = '捡手机加载失败：' + ((e && (e.message || e)) || '未知错误');
+    try { console.error('[捡手机] 加载失败', e); } catch (x) { /* ignore */ }
+    var show = function () { try { if (window.toastr) window.toastr.error(msg, '', { timeOut: 10000 }); else alert(msg); } catch (x) { /* ignore */ } };
+    var add = function () {
+        if (document.getElementById('pp-wand')) return true;
+        var menu = document.getElementById('extensionsMenu'); if (!menu) return false;
+        var it = document.createElement('div'); it.id = 'pp-wand'; it.className = 'list-group-item flex-container flexGap5 interactable'; it.title = '捡手机';
+        it.innerHTML = '<div class="fa-solid fa-mobile-screen-button extensionsMenuExtensionButton"></div><span>捡手机</span>';
+        it.addEventListener('click', show); menu.appendChild(it); return true;
+    };
+    try { if (window.toastr) show(); } catch (x) { /* ignore */ }
+    if (!add()) { var n = 0; var t = setInterval(function () { if (add() || ++n > 60) clearInterval(t); }, 1000); }
+};
+try {
 
 /* ===== 00_core.js ===== */
+// 扩展所在目录：不写死路径。兼容安装器改了文件夹名（大小写 / 改名）、酒馆部署在子路径（/st/）、https 页面
 const PP_BASE = (() => {
-    const cs = document.currentScript && document.currentScript.src;
-    const t = [...document.querySelectorAll('script[src*="pickphone"],link[href*="pickphone"]')].map(x => x.src || x.href)[0] || cs;
-    return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
+    const dir = u => String(u || '').split(/[?#]/)[0].replace(/[^/]*$/, '');
+    const fix = u => { try { const x = new URL(u, location.href); if (location.protocol === 'https:' && x.protocol === 'http:' && x.host === location.host) x.protocol = 'https:'; return x.href; } catch (e) { return u; } };
+    let u = '';
+    try { u = document.currentScript && document.currentScript.src; } catch (e) { /* ignore */ }
+    if (!u) { try { const sc = [].slice.call(document.querySelectorAll('script[src]')).map(x => x.src).filter(x => /pick-?phone/i.test(x) && /index\.js(\?|#|$)/i.test(x)); u = sc[sc.length - 1] || ''; } catch (e) { /* ignore */ } }
+    if (!u) { try { const st = String(new Error().stack || ''); const m = st.match(/(https?:\/\/[^\s()'"]+?\/index\.js)/i); if (m) u = m[1]; } catch (e) { /* ignore */ } }
+    if (!u) { try { const l = [].slice.call(document.querySelectorAll('link[href]')).map(x => x.href).filter(x => /pick-?phone/i.test(x) && /style\.css/i.test(x)); u = l[0] || ''; } catch (e) { /* ignore */ } }
+    return fix(u ? dir(u) : new URL('scripts/extensions/third-party/st-pickphone/', location.href).href);
 })();
+// 酒馆根目录（子路径部署时是 /st/），用来拼 /scripts、/thumbnail
+const ST_ROOT = (() => { const i = PP_BASE.toLowerCase().indexOf('/scripts/extensions/'); if (i >= 0) return PP_BASE.slice(0, i + 1); try { return new URL('/', location.href).href.replace(location.origin, '') || '/'; } catch (e) { return '/'; } })();
+const stUrl = path => (ST_ROOT === '/' ? '/' : ST_ROOT) + String(path).replace(/^\//, '');
+// 出错时给个看得见的提示（toastr → 手机内 toast → alert）
+function ppErr(where, e) {
+    const msg = '捡手机' + (where ? '（' + where + '）' : '') + '出错：' + ((e && (e.message || e)) || '未知错误');
+    try { console.error('[捡手机]', where, e); } catch (x) { /* ignore */ }
+    try { if (window.toastr) { window.toastr.error(msg, '', { timeOut: 8000 }); return; } } catch (x) { /* ignore */ }
+    try { if (typeof toast === 'function' && root) { toast(msg); return; } } catch (x) { /* ignore */ }
+    try { alert(msg); } catch (x) { /* ignore */ }
+}
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.4', d: '2026-12-15', items: ['修复部分安卓手机（如小米 MIUI / 澎湃系统的浏览器或内置 WebView）上手机打不开、点不动的问题：兼容较旧的浏览器内核，扩展文件夹被改名或酒馆部署在子路径下也能正常加载', '手机打开时点击、滑动不会再穿透到下面的酒馆（不会误触重新生成 / 侧边栏）；按钮点一下就有反应', '适配刘海屏 / 底部手势条的安全区，地址栏伸缩时高度不再错位', '加载或打开出错时会弹出提示，魔棒里的「捡手机」入口一直都在；浏览器禁用存储时也能用（本次关闭前有效）'] },
     { v: '1.3.3', d: '2026-12-14', items: ['编辑人物 · 人物设定直接显示酒馆里的原文：手机主人显示角色卡的描述 + 性格（+ 简短场景），联系人显示世界书里名字对得上的条目（找不到就取角色卡描述里提到TA的句子），上限提到 5000 字、输入框会自动变高可滚动', '人物设定旁新增「从酒馆同步」按钮，随时重新拉取；你手动改过的设定会一直保留，直到你再点同步', '生成聊天和手机内容时用的也是这份完整设定'] },
     { v: '1.3.2', d: '2026-12-14', items: [
         '「时间模式」「所在地区」「记忆系统」更好找了：TA的设定 里在「角色母语」下面直接加了这三行，点进去就能改（所在地区可搜索）',
@@ -219,38 +252,46 @@ const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { 
 
 /* ---------------- 存储（IndexedDB，失败退回 localStorage） ---------------- */
 const KV = {
-    db: null,
+    db: null, bad: false, mem: {},   // IndexedDB 不可用 / 卡住 → localStorage → 内存
     open() {
         if (this.db) return Promise.resolve(this.db);
+        if (this.bad) return Promise.reject(new Error('no idb'));
         return new Promise((res, rej) => {
-            if (!window.indexedDB) return rej(new Error('no idb'));
-            const r = indexedDB.open('st_pickphone', 1);
-            r.onupgradeneeded = () => r.result.createObjectStore('kv');
-            r.onsuccess = () => { this.db = r.result; res(this.db); };
-            r.onerror = () => rej(r.error);
+            const fail = e => { this.bad = true; clearTimeout(to); rej(e || new Error('idb')); };
+            const to = setTimeout(() => fail(new Error('idb timeout')), 3000);
+            try {
+                if (!window.indexedDB) return fail(new Error('no idb'));
+                const r = indexedDB.open('st_pickphone', 1);
+                r.onupgradeneeded = () => r.result.createObjectStore('kv');
+                r.onsuccess = () => { clearTimeout(to); this.db = r.result; res(this.db); };
+                r.onerror = () => fail(r.error);
+                r.onblocked = () => fail(new Error('idb blocked'));
+            } catch (e) { fail(e); }
         });
     },
     async get(k) {
         try {
             const db = await this.open();
-            return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-        } catch (e) { try { const v = localStorage.getItem('pp:' + k); return v ? JSON.parse(v) : undefined; } catch (e2) { return undefined; } }
+            const v = await new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('idb slow')), 4000); const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { clearTimeout(to); res(q.result); }; q.onerror = () => { clearTimeout(to); rej(q.error); }; });
+            if (v === undefined) { try { const l = localStorage.getItem('pp:' + k); if (l) return JSON.parse(l); } catch (e2) { /* ignore */ } return this.mem[k]; }
+            return v;
+        } catch (e) { try { const v = localStorage.getItem('pp:' + k); if (v) return JSON.parse(v); } catch (e2) { /* ignore */ } return this.mem[k]; }
     },
     async set(k, v) {
         try {
             const db = await this.open();
             await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
-        } catch (e) { try { localStorage.setItem('pp:' + k, JSON.stringify(v)); } catch (e2) { /* ignore */ } }
+        } catch (e) { this.mem[k] = v; try { localStorage.setItem('pp:' + k, JSON.stringify(v)); } catch (e2) { /* ignore */ } }
     },
     async del(k) {
         try { const db = await this.open(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ }
-        try { localStorage.removeItem('pp:' + k); } catch (e) { /* ignore */ }
+        delete this.mem[k]; try { localStorage.removeItem('pp:' + k); } catch (e) { /* ignore */ }
     },
 };
 
 /* ---------------- 角色 / 用户 ---------------- */
 let wiMod = null;
-try { import('/scripts/world-info.js').then(m => { wiMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+try { import(stUrl('scripts/world-info.js')).then(m => { wiMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
 function wiNames() { try { const n = (wiMod && wiMod.world_names) || ctx().worldNames || []; return Array.isArray(n) ? [...n] : []; } catch (e) { return []; } }
 const wiCache = {};
 async function wiEntries(book, force) {
@@ -269,7 +310,7 @@ function wiText(cn) {
     return clip(out.join('\n'), 5000);
 }
 let personaMod = null;
-try { import('/scripts/personas.js').then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+try { import(stUrl('scripts/personas.js')).then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
 function rawChar() {
     const c = ctx();
     let ch = null;
@@ -309,7 +350,7 @@ function charCard() {
     if (!ch) return null;
     const name = ch.name || 'TA';
     const d = ch.data || {};
-    const avatar = ch.avatar && ch.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
+    const avatar = ch.avatar && ch.avatar !== 'none' ? `${stUrl('thumbnail')}?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
     const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
     return {
         key: ch.avatar || name, name, avatar,
@@ -327,7 +368,7 @@ function realUser() {
     let avatar = '';
     const sp0 = selPersona();
     const f = (sp0 && sp0.key) || (personaMod && personaMod.user_avatar);
-    if (f) avatar = `/thumbnail?type=persona&file=${encodeURIComponent(f)}`;
+    if (f) avatar = `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}`;
     else {
         const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');
         if (img && img.getAttribute('src')) avatar = img.getAttribute('src');
@@ -373,7 +414,7 @@ function cnNum(s) {
     return CN_D[s];
 }
 const STORY_SEG = [['凌晨', 3], ['黎明', 5], ['拂晓', 5], ['清晨', 6], ['早晨', 7], ['早上', 7], ['一大早', 7], ['天亮', 7], ['上午', 9], ['中午', 12], ['正午', 12], ['午后', 14], ['下午', 15], ['傍晚', 18], ['黄昏', 18], ['日落', 18], ['入夜', 20], ['晚上', 20], ['夜里', 21], ['夜晚', 21], ['深夜', 23], ['半夜', 0], ['午夜', 0]];
-const SEG_RE = new RegExp('(?<![昨今明前后每])(' + STORY_SEG.map(x => x[0]).join('|') + ')', 'g');
+const SEG_RE = new RegExp('(' + STORY_SEG.map(x => x[0]).join('|') + ')', 'g');   // 前一个字不能是 昨今明前后每（不用后行断言，兼容旧 WebView）
 function segOf(h) { return h < 5 ? '凌晨' : h < 8 ? '早上' : h < 11 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : h < 23 ? '晚上' : '深夜'; }
 const PRE_W = '凌晨|清晨|早上|早晨|一早|上午|中午|正午|午后|下午|傍晚|黄昏|晚上|夜里|夜晚|夜间|深夜|半夜|午夜|今早|今晨|今天下午|今天上午|今天中午|今天早上';
 function fixH(h, pre, ap) {
@@ -393,9 +434,9 @@ function timeIn(t, loose) {
     t = String(t || ''); let best = null;
     const take = (idx, h, m, pre) => { if (!(h >= 0 && h <= 24) || !(m >= 0 && m < 60)) return; if (NOT_NOW.test(t.slice(Math.max(0, idx - 6), idx))) return; if (!best || idx >= best.idx) best = { idx, h: h % 24, m, pre }; };
     // 17:42 / 下午5:42 / 5:42 PM / PM 5:42 / 17:42:30
-    const reA = new RegExp(`(${PRE_W})?\\s*(AM|PM|am|pm|A\\.M\\.|P\\.M\\.)?\\s*(?<![\\d:：.])(\\d{1,2})\\s*[:：]\\s*(\\d{2})(?:[:：]\\d{2})?(?![\\d:：])\\s*(AM|PM|am|pm|a\\.m\\.|p\\.m\\.)?`, 'g');
+    const reA = new RegExp(`(${PRE_W})?\\s*(AM|PM|am|pm|A\\.M\\.|P\\.M\\.)?\\s*(\\d{1,2})\\s*[:：]\\s*(\\d{2})(?:[:：]\\d{2})?(?![\\d:：])\\s*(AM|PM|am|pm|a\\.m\\.|p\\.m\\.)?`, 'g');
     let m;
-    while ((m = reA.exec(t))) take(m.index, fixH(+m[3], m[1], m[5] || m[2]), +m[4], m[1]);
+    while ((m = reA.exec(t))) { const g3 = m.index + m[0].search(/\d/); if (g3 > 0 && /[\d:：.]/.test(t[g3 - 1])) { reA.lastIndex = m.index + 1; continue; } take(m.index, fixH(+m[3], m[1], m[5] || m[2]), +m[4], m[1]); }
     // 17点42分 / 17时42分 / 下午五点四十二 / 五点半 / 下午5点
     const N = '(\\d{1,2}|[零〇一二两三四五六七八九十]{1,3})';
     const reB = new RegExp(`(${PRE_W})?\\s*${N}\\s*[点點时時](?:(半|一刻|三刻|${N}分?)|(钟|整))?`, 'g');
@@ -409,7 +450,7 @@ function timeIn(t, loose) {
     }
     if (best) return { h: best.h, m: best.m };
     let seg = null; SEG_RE.lastIndex = 0;
-    while ((m = SEG_RE.exec(t))) seg = m[1];
+    while ((m = SEG_RE.exec(t))) { if (m.index > 0 && '昨今明前后每'.indexOf(t[m.index - 1]) >= 0) { SEG_RE.lastIndex = m.index + 1; continue; } seg = m[1]; }
     if (seg) return { h: STORY_SEG.find(x => x[0] === seg)[1], m: null, seg };
     return null;
 }
@@ -418,8 +459,8 @@ function dateIn(t) {
     t = String(t || ''); let r = null, m;
     const re1 = /(\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日号號]/g;
     while ((m = re1.exec(t))) { const mo = cnNum(m[1]), d = cnNum(m[2]); if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) r = { mo, d, idx: m.index }; }
-    const re2 = /(?<!\d)(?:\d{4}[-/.年])(\d{1,2})[-/.月](\d{1,2})(?!\d)/g;
-    while ((m = re2.exec(t))) { const mo = +m[1], d = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && (!r || m.index > r.idx)) r = { mo, d, idx: m.index }; }
+    const re2 = /(?:\d{4}[-/.年])(\d{1,2})[-/.月](\d{1,2})(?!\d)/g;
+    while ((m = re2.exec(t))) { if (m.index > 0 && /\d/.test(t[m.index - 1])) { re2.lastIndex = m.index + 1; continue; } const mo = +m[1], d = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && (!r || m.index > r.idx)) r = { mo, d, idx: m.index }; }
     return r ? `${r.mo}月${r.d}日` : '';
 }
 // 一条酒馆消息的纯文字：去掉思维链、注释、HTML 标签（状态栏、代码块里的字保留）
@@ -864,7 +905,11 @@ async function loadData() {
     return D;
 }
 let saveT = 0;
-function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveT = setTimeout(() => { if (d && k) KV.set(k, JSON.parse(JSON.stringify(d))); }, 250); }
+let saveP = null;
+function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveP = { d, k }; saveT = setTimeout(flushData, 250); }
+// 立刻写入（切到后台 / 页面被系统回收前，低内存 WebView 会直接重载页面）
+function flushData() { clearTimeout(saveT); const p = saveP; saveP = null; if (!p || !p.d || !p.k) return; let v; try { v = JSON.parse(JSON.stringify(p.d)); } catch (e) { return; } KV.set(p.k, v); }
+try { window.addEventListener('pagehide', flushData); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
 function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }
@@ -1284,12 +1329,29 @@ function mount() {
     bindMiniHold();
     root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if (stack.length) pop(); else close(); } });
     // 拦截点击，避免冒泡到酒馆（例如关闭抽屉的全局监听）
-    ['click', 'mousedown', 'touchstart', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
+    // 触摸/点击只在手机里处理，不冒泡到酒馆（防止误触重新生成 / 侧边栏滑动等）；pointermove / pointerup 要给拖动用，不拦
+    ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation(), t.indexOf('touch') === 0 || t === 'wheel' ? { passive: true } : false));
+    bindTapFallback();
     const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
     tick(); setInterval(tick, 20000);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
     return root;
 }
+// 部分 WebView 会丢掉 touchend 之后的 click：手指没动、400ms 内没收到 click 就补一次（收到了就不补，不会触发两次）
+function bindTapFallback() {
+    let tap = null;
+    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true, capture: true });
+    root.addEventListener('touchmove', e => { const t = e.touches[0]; if (tap && t && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) > 10) tap = null; }, { passive: true, capture: true });
+    root.addEventListener('touchcancel', () => { tap = null; }, { passive: true, capture: true });
+    root.addEventListener('touchend', () => {
+        const tg = tap && tap.el; tap = null; if (!tg || !tg.closest) return;
+        const b = tg.closest('button, [role="button"], .pp-tab, .pp-ci, .pp-pi'); if (!b || !root.contains(b) || b.disabled) return;
+        let got = false; const on = () => { got = true; };
+        root.addEventListener('click', on, true);
+        setTimeout(() => { root.removeEventListener('click', on, true); if (!got && document.body.contains(b) && !root.classList.contains('pp-hidden')) { try { b.click(); } catch (e) { /* ignore */ } } }, 400);
+    }, { passive: true, capture: true });
+}
+function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
@@ -1338,6 +1400,7 @@ function bindPinch(el) {
 }
 function fit() {
     if (!root) return;
+    setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
     root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
@@ -1362,7 +1425,7 @@ function fit() {
 async function open(opt) {
     const fresh = !root || root.classList.contains('pp-hidden');
     mount(); fit();
-    root.classList.remove('pp-hidden');
+    root.classList.remove('pp-hidden'); fit();
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
     stack.splice(0).forEach(p => p.el.remove());
     stackEl.innerHTML = '';
@@ -1379,7 +1442,7 @@ async function open(opt) {
     switchTab('chat');
     setTimeout(showChangelog, 200);
 }
-function close() { if (root) root.classList.add('pp-hidden'); closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
+function close() { if (root) root.classList.add('pp-hidden'); try { document.documentElement.classList.remove('pp-open-full'); } catch (e) { /* ignore */ } closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
 // 全屏时按手机的「返回」：先关弹层 / 返回上一页；已在首页就退出全屏，收成小窗
 let histArmed = false;
 function armBack() { if (histArmed) return; try { history.pushState({ ppPhone: 1 }, ''); histArmed = true; } catch (e) { /* ignore */ } }
@@ -1514,8 +1577,9 @@ function toast(msg, logo) {
     setTimeout(() => t.remove(), 2100);
 }
 async function copyText(t) {
-    try { await navigator.clipboard.writeText(t); toast('已复制'); }
-    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
+    // http（非安全上下文，如局域网 IP 打开 Termux 酒馆）没有 navigator.clipboard，退回 execCommand
+    try { if (!window.isSecureContext || !navigator.clipboard) throw new Error('no clipboard'); await navigator.clipboard.writeText(t); toast('已复制'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.setSelectionRange(0, t.length); ta.select(); try { document.execCommand('copy'); toast('已复制'); } catch (e2) { toast('复制失败'); } ta.remove(); }
 }
 function skeleton(kind, n = 6) {
     if (kind === 'list') return `<div class="pp-skel">${Array.from({ length: Math.min(n, 4) }, () => '<div class="pp-sk-row"><i class="pp-sk-av"></i><div><i class="pp-sk-l1"></i><i class="pp-sk-l2"></i></div></div>').join('')}<div class="pp-sk-tip">正在根据角色卡生成联系人…</div></div>`;
@@ -1634,7 +1698,7 @@ function bubbleHTML(x, c, opt = {}) {
     }
     const showAv = !x.me || opt.myAv;
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
 }
 function stickerFace(t) {
     const h = hash(t || 'x') % 4;
@@ -1747,7 +1811,7 @@ function openChat(c) {
             });
         });
         scroller.addEventListener('click', () => { if (pg.classList.contains('pp-gift-on') || pg.classList.contains('pp-stk-on')) closeAll(); });
-        pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });
+        pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, b = inp.selectionEnd != null ? inp.selectionEnd : a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });
         pg.querySelector('.pp-ci-gift').addEventListener('click', () => { drawGift(); openP('pp-gift-on'); });
         // 加号面板
         const panel = pg.querySelector('.pp-cpanel');
@@ -3776,7 +3840,7 @@ function openPersonas() {
     push(pg => {
         pg.classList.add('pp-white');
         const s = S();
-        const pav = f => f ? `/thumbnail?type=persona&file=${encodeURIComponent(f)}` : '';
+        const pav = f => f ? `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}` : '';
         const draw = () => {
             const list = stPersonas(); const cur = personaSel();
             const stName = ctx().name1 || '用户';
@@ -3892,7 +3956,7 @@ ${memCardHTML()}
         const drawAcct = () => {
             const cs = (ctx().characters || []).filter(x => x && x.name);
             if (!cs.length) { al.innerHTML = '<p class="pp-wi-empty">酒馆里没有角色</p>'; return; }
-            al.innerHTML = cs.map(x => { const av = x.avatar && x.avatar !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(x.avatar)}` : ''; return `<button type="button" class="pp-acct-i ${s.account.avatar === x.avatar ? 'pp-on' : ''}" data-a="${esc(x.avatar)}">${avatarHTML({ name: x.name, avatar: av }, 'pp-av38')}<span>${esc(x.name)}</span><i></i></button>`; }).join('');
+            al.innerHTML = cs.map(x => { const av = x.avatar && x.avatar !== 'none' ? `${stUrl('thumbnail')}?type=avatar&file=${encodeURIComponent(x.avatar)}` : ''; return `<button type="button" class="pp-acct-i ${s.account.avatar === x.avatar ? 'pp-on' : ''}" data-a="${esc(x.avatar)}">${avatarHTML({ name: x.name, avatar: av }, 'pp-av38')}<span>${esc(x.name)}</span><i></i></button>`; }).join('');
             al.querySelectorAll('.pp-acct-i').forEach(b => b.addEventListener('click', () => { s.account.avatar = b.dataset.a; saveSettings(); relogin(); }));
         };
         drawAcct();
@@ -4044,14 +4108,14 @@ function addWandItem() {
     if (document.getElementById('pp-wand')) return;
     const menu = document.getElementById('extensionsMenu'); if (!menu) return;
     const it = el('<div id="pp-wand" class="list-group-item flex-container flexGap5 interactable" tabindex="0" title="捡手机"><div class="fa-solid fa-mobile-screen-button extensionsMenuExtensionButton"></div><span>捡手机</span></div>');
-    it.addEventListener('click', () => { try { document.getElementById('extensionsMenu').style.display = 'none'; } catch (e) { /* ignore */ } open({ lock: true }); });
+    it.addEventListener('click', () => { try { document.getElementById('extensionsMenu').style.display = 'none'; } catch (e) { /* ignore */ } safeOpen({ lock: true }); });
     menu.appendChild(it);
 }
 function addSettingsPanel() {
     if (document.getElementById('pp-settings')) return;
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings'); if (!host) return;
     const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div></div></div>`);
-    box.querySelector('.pp-st-open').addEventListener('click', () => open({ lock: true }));
+    box.querySelector('.pp-st-open').addEventListener('click', () => safeOpen({ lock: true }));
     host.appendChild(box);
 }
 // 切换聊天时不再关闭手机；只有换了角色才换手机
@@ -4059,23 +4123,38 @@ function onCharChanged() {
     const ch = curChar(); const key = 'phone:' + (ch ? ch.key : '_none');
     if (key === DKEY) return;
     D = null; DKEY = '';
-    if (root && !root.classList.contains('pp-hidden')) open();
+    if (root && !root.classList.contains('pp-hidden')) safeOpen();
 }
-function init() {
-    S();
-    const ui = () => { addWandItem(); addSettingsPanel(); };
-    ui();
-    let tries = 0;
-    const t = setInterval(() => { ui(); if ((document.getElementById('pp-wand') && document.getElementById('pp-settings')) || ++tries > 30) clearInterval(t); }, 1000);
+// 打开手机出错时弹提示，不会一直白屏
+function safeOpen(opt) { try { const r = open(opt); if (r && r.catch) r.catch(e => ppErr('打开', e)); return r; } catch (e) { ppErr('打开', e); return null; } }
+let ppInited = false, ppHooked = false;
+function hookST() {
+    if (ppHooked) return;
     try {
         const { eventSource, eventTypes: E } = ctx();
         if (eventSource && E) {
-            if (E.APP_READY) eventSource.on(E.APP_READY, ui);
-            if (E.CHAT_CHANGED) eventSource.on(E.CHAT_CHANGED, onCharChanged);
+            ppHooked = true;
+            if (E.APP_READY) eventSource.on(E.APP_READY, ppUI);
+            if (E.CHAT_CHANGED) eventSource.on(E.CHAT_CHANGED, () => { try { onCharChanged(); } catch (e) { ppErr('切换角色', e); } });
         }
-    } catch (e) { /* ignore */ }
-    window.PickPhone = { open, close, version: VERSION, _parse: parseLog, _strip: stripNarr };
+    } catch (e) { /* 酒馆还没就绪，稍后再试 */ }
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+// 入口按钮各自 try，一个出错不影响另一个
+function ppUI() {
+    try { addWandItem(); } catch (e) { ppErr('魔棒入口', e); }
+    try { addSettingsPanel(); } catch (e) { console.warn('[捡手机] 设置面板', e); }
+    hookST();
+}
+function init() {
+    if (ppInited) return; ppInited = true;
+    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, _parse: parseLog, _strip: stripNarr };
+    try { S(); } catch (e) { ppErr('读取设置', e); }
+    ppUI();
+    let tries = 0;
+    const t = setInterval(() => { ppUI(); if ((document.getElementById('pp-wand') && document.getElementById('pp-settings') && ppHooked) || ++tries > 60) clearInterval(t); }, 1000);
+    try { if (window.jQuery) window.jQuery(ppUI); } catch (e) { /* ignore */ }
+}
+try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); } catch (e) { ppErr('初始化', e); }
 
+} catch (e) { ppRescue(e); }
 })();
