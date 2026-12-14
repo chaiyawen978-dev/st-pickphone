@@ -4,9 +4,10 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.2';
+const VERSION = '1.3.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.3', d: '2026-12-14', items: ['编辑人物 · 人物设定直接显示酒馆里的原文：手机主人显示角色卡的描述 + 性格（+ 简短场景），联系人显示世界书里名字对得上的条目（找不到就取角色卡描述里提到TA的句子），上限提到 5000 字、输入框会自动变高可滚动', '人物设定旁新增「从酒馆同步」按钮，随时重新拉取；你手动改过的设定会一直保留，直到你再点同步', '生成聊天和手机内容时用的也是这份完整设定'] },
     { v: '1.3.2', d: '2026-12-14', items: [
         '「时间模式」「所在地区」「记忆系统」更好找了：TA的设定 里在「角色母语」下面直接加了这三行，点进去就能改（所在地区可搜索）',
         '设置里的「时间」「记忆系统」两块挪到了「双语翻译」下面',
@@ -252,7 +253,7 @@ async function wiEntries(book, force) {
     const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
     if (!f) return [];
     let d = null; try { d = await f(book); } catch (e) { d = null; }
-    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), content: e.content, disable: !!e.disable })) : [];
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String) : [], content: e.content, disable: !!e.disable })) : [];
     wiCache[book] = arr; return arr;
 }
 async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }

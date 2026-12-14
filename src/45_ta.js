@@ -46,7 +46,7 @@ function personCtx(c) {
     if (!c || c.group) return '';
     const nm = pName(c); const out = [];
     const pe = personEdit(c);
-    if (pe.setting) out.push(`人物设定：${pe.setting}`);
+    const st = isOwnerP(c) ? pe.setting : settingOf(c); if (st) out.push(`人物设定：${st}`);
     if (pe.origin) out.push(`出处：${pe.origin}`);
     const mem = litMem(c); if (mem.length) out.push('记忆库（已点亮的记忆，必须保持一致）：\n' + mem.map(([k, v]) => `· ${k}：${v}`).join('\n'));
     const ev = (D.events || {})[c.id] || []; if (ev.length) out.push('共同经历过的重要事件：\n' + ev.slice(0, 15).map(e => `· ${e.time ? e.time + ' ' : ''}${e.title}${e.text ? '：' + e.text : ''}`).join('\n'));
@@ -397,13 +397,43 @@ function openModelSwitch(p) {
 }
 
 /* ---------------- 编辑人物 ---------------- */
-function ownerDefaultSetting() { const ch = curChar() || {}; return clip([ch.desc, ch.personality && ('性格：' + ch.personality)].filter(Boolean).join('\n'), 500).replace(/…$/, ''); }
+// v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目
+const SET_MAX = 5000;
+function ownerDefaultSetting() {
+    if (isUserAcct()) { const ch = curChar() || {}; return clip(ch.desc || '', SET_MAX).replace(/…$/, ''); }
+    const ch = rawChar(); if (!ch) return '';
+    const d = ch.data || {}; const nm = ch.name || 'TA';
+    const desc = sub(ch.description || d.description, nm), per = sub(ch.personality || d.personality, nm), sc = sub(ch.scenario || d.scenario, nm);
+    return clip([desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n'), SET_MAX).replace(/…$/, '');
+}
+function stBooks() {
+    const c = ctx(); const ch = rawChar() || {}; const ex = (ch.data && ch.data.extensions) || {}; const out = [...(S().wi.books || [])];
+    try { out.push((c.chatMetadata || c.chat_metadata || {}).world_info); } catch (e) { /* ignore */ }
+    out.push(ex.world);
+    try { const cl = (wiMod && wiMod.world_info && wiMod.world_info.charLore) || []; const f = cl.find(x => x && x.name && ch.avatar && x.name.replace(/\.[^.]+$/, '') === ch.avatar.replace(/\.[^.]+$/, '')); if (f) out.push(...(f.extraBooks || [])); } catch (e) { /* ignore */ }
+    try { out.push(...((wiMod && wiMod.selected_world_info) || [])); } catch (e) { /* ignore */ }
+    return [...new Set(out.filter(x => typeof x === 'string' && x))];
+}
+async function stWarm() { for (const b of stBooks()) await wiEntries(b); }
+function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').includes(nm) || (keys || []).some(k => { k = String(k || '').trim(); return k && (k.includes(nm) || (k.length >= 2 && nm.includes(k))); })); }
+function stNpcSetting(p) {
+    const nm = String(p.name || '').trim(); if (!nm) return '';
+    const ch = rawChar() || {}; const cn = ch.name || 'TA'; const out = [];
+    const cb = ch.data && ch.data.character_book && Array.isArray(ch.data.character_book.entries) ? ch.data.character_book.entries : [];
+    cb.forEach(e => { if (e && e.enabled !== false && e.content && nameHit(nm, e.comment || e.name, e.keys || e.key)) out.push(sub(e.content, cn)); });
+    stBooks().forEach(b => (wiCache[b] || []).forEach(e => { if (!e.disable && nameHit(nm, e.comment, e.keys)) out.push(sub(e.content, cn)); }));
+    if (!out.length) { const desc = sub(ch.description || (ch.data || {}).description, cn); desc.split(/\r?\n/).filter(l => l.includes(nm)).forEach(l => out.push(l.trim())); }
+    return clip([...new Set(out)].join('\n'), SET_MAX).replace(/…$/, '');
+}
+function stSetting(p) { try { return isOwnerP(p) ? ownerDefaultSetting() : (p.group ? '' : stNpcSetting(p)); } catch (e) { return ''; } }
+function oldSummary(p) { const ch = curChar() || { name: 'TA' }; return clip([p.relation && ('和' + ch.name + '的关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / '))].filter(Boolean).join('\n'), 500).replace(/…$/, ''); }
+function settingOf(p) { const pe = personEdit(p); return pe.setting || stSetting(p); }
 async function genPersonSetting(p) {
     const ch = curChar() || { name: 'TA' }; const nm = pName(p); const [a, b] = pairOf(p);
     const t = await llm(baseSystem(p), `【人物设定】为${personBrief(p)}写一段人物设定，200-400 字：身份来历、性格、说话方式、和「${a === nm ? b : a}」的关系、最近的处境，写成第三人称的设定说明。${isOwnerP(p) ? '' : `TA是「${ch.name}」手机里的联系人，要和${ch.name}的人设、世界和剧情严丝合缝。`}
 ${fitRule()}
 只输出设定正文，不要标题，不要分点编号。`, 1200);
-    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 500);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, SET_MAX);
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -426,7 +456,7 @@ function openEditPerson(p, after) {
         pg.classList.add('pp-white');
         const own = isOwnerP(p); const ch = curChar() || { name: 'TA' };
         const pe = personEdit(p);
-        const defSet = own ? ownerDefaultSetting() : clip([p.relation && ('和' + ch.name + '的关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / '))].filter(Boolean).join('\n'), 500).replace(/…$/, '');
+        let defSet = stSetting(p) || (own ? '' : oldSummary(p));
         let av = own ? (D.profile.avatar || '') : (p.avatar || '');
         let gender = (own ? D.profile.gender : p.gender) || '无';
         let kind = pe.kind === 'manual' ? 'manual' : 'ai';
@@ -439,7 +469,7 @@ function openEditPerson(p, after) {
 <div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
 <div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
 <div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
-<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="500" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/500</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="${SET_MAX}" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/${SET_MAX}</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
 ${natIsUser(p) ? '' : natChipsHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
@@ -447,7 +477,12 @@ ${natIsUser(p) ? '' : natChipsHTML(p)}
         const natVal = pg.querySelector('.pp-nat-ch') ? bindNatChips(pg) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
         const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
-        cnt(n, 12); cnt(o, 12); cnt(s, 500); cnt(g, 50);
+        cnt(n, 12); cnt(o, 12); cnt(s, SET_MAX); cnt(g, 50);
+        const fit = () => { s.style.height = 'auto'; s.style.height = Math.min(Math.max(s.scrollHeight, 110), 380) + 'px'; }; s.addEventListener('input', fit); requestAnimationFrame(fit);
+        let touched = false; s.addEventListener('input', e => { if (e.isTrusted) touched = true; });
+        const pull = async () => { try { await stWarm(); } catch (e) { /* ignore */ } return stSetting(p); };
+        if (!pe.setting) pull().then(v => { if (v && !touched && v !== s.value) { defSet = v; s.value = v; s.dispatchEvent(new Event('input')); } });
+        pg.querySelector('.pp-ep-sync').addEventListener('click', async () => { const v = await pull(); if (!v) return toast('酒馆里没找到TA的设定（角色卡 / 世界书）'); defSet = v; s.value = v; touched = false; s.dispatchEvent(new Event('input')); toast('已从酒馆同步', true); });
         pg.querySelectorAll('.pp-ep-ch').forEach(box => box.addEventListener('click', e => {
             const b = e.target.closest('.pp-chip'); if (!b) return;
             box.querySelectorAll('.pp-chip').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); });

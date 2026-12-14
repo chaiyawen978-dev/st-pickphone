@@ -1081,6 +1081,10 @@
 #pp-root .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(0, 0, 0, .45); border-top-color: rgba(0, 0, 0, .1); }
 #pp-root .pp-zh-row { display: flex; flex-direction: row; align-items: center; }
 
+#pp-root .pp-ep .pp-ep-s { max-height: 380px; overflow-y: auto; }
+#pp-root .pp-ep-sync { margin-left: 8px; }
+#pp-root .pp-ep-lh > span { flex: 1; }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }

@@ -1080,3 +1080,7 @@
 #pp-root .pp-ep-nat .pp-nat-in.pp-hide { display: none; }
 #pp-root .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(0, 0, 0, .45); border-top-color: rgba(0, 0, 0, .1); }
 #pp-root .pp-zh-row { display: flex; flex-direction: row; align-items: center; }
+
+#pp-root .pp-ep .pp-ep-s { max-height: 380px; overflow-y: auto; }
+#pp-root .pp-ep-sync { margin-left: 8px; }
+#pp-root .pp-ep-lh > span { flex: 1; }
