@@ -137,11 +137,14 @@ async function genReply(c, text) {
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${qRule}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
     log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
+    let wantCall = false;
+    if (!c.group) { const cs0 = callTagStrip(log); log = cs0.log; wantCall = cs0.want; }
+    if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
@@ -151,6 +154,7 @@ ${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '
     c.time = tm; touchChat(c);
     saveData();
     maybeSummarize(c);   // 后台总结，不阻塞聊天
+    if (wantCall) log.call = true;
     return log;
 }
 // 模型写的 [引用:前几个字] → 找到聊天里对应的那条（优先“我”的消息，从新到旧）
@@ -165,7 +169,7 @@ function resolveQuote(x, c) {
 }
 function previewOf(x) {
     if (!x) return '';
-    return { img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
+    return { call: '[语音通话]', img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
 }
 function nowHM() { return zHM(); }   // 所选地区的现实时间
 

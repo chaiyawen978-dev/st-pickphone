@@ -4,7 +4,7 @@ LIGHT_BG = {'#fff','#ffffff','white','#fafafa','#f8f8f8','#f7f7f7','#f6f6f6','#f
 DARK_TXT = {'#000','#111','#1a1a1a','#1b1b1b','#222','#232323','#2a2a2a','#333','#3a3a3a','#1f1f1f','#161616','#121212','#202020','#252525'}
 MID_TXT = {'#444','#555','#666','#6b6b6b','#777'}
 LINES = {'#f0f0f0','#f2f2f2','#f4f4f4','#eee','#eeeeee','#e8e8e8','#ececec','#e5e5e5','#ebebeb','#f1f1f1','#e6e6e6','#ddd','#e0e0e0','#f5f5f5','#f6f6f6'}
-KEEP = re.compile(r'pp-bb|pp-msg|pp-chat-body|pp-chat-inner|pp-intro|pp-mode-pill|pp-mpay|pp-mimg|pp-mloc|pp-mstk|pp-mgift|pp-mvoice|pp-mv-txt|pp-tsep|pp-typing|pp-gen-tip|pp-yellow|pp-buy-b|pp-toast|pp-dlg-ok|pp-on\.pp-dark|pp-mn\b|pp-recall|pp-mb\b|pp-mrow')
+KEEP = re.compile(r'pp-bb|pp-msg|pp-chat-body|pp-chat-inner|pp-intro|pp-mode-pill|pp-mpay|pp-mimg|pp-mloc|pp-mstk|pp-mgift|pp-mvoice|pp-mv-txt|pp-tsep|pp-typing|pp-gen-tip|pp-yellow|pp-buy-b|pp-toast|pp-dlg-ok|pp-on\.pp-dark|pp-mn\b|pp-recall|pp-mb\b|pp-mrow|pp-call-|pp-mcall')
 def strip_comments(c): return re.sub(r'/\*.*?\*/', '', c, flags=re.S)
 def gen(css):
     css = strip_comments(css)

@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.6';
+const VERSION = '1.3.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.7', d: '2026-12-15', items: ['新增「语音通话」：聊天加号面板第二页 →「语音通话」打给TA；TA也会主动来电（亲密度越高越常打，可在 TA的设定 关掉「主动来电」）。通话中有计时、字幕，可以打字或按住说话，TA的话会用手机自带的朗读念出来；静音 / 免提 / 语速可调', '挂断后聊天里留下通话记录（通话时长 / 已取消 / 已拒绝 / 未接听），点开能看这通电话说了什么，TA之后也会记得', '新增「气泡皮肤」：TA的设定 →「气泡皮肤」，粉 / 蓝 / 绿 / 紫 / 黑夜、圆角大 / 方角 / 描边 / 渐变 / 便签，只对这个人的聊天生效；部分皮肤要亲密度解锁'] },
     { v: '1.3.6', d: '2026-12-15', items: ['新增「备注」：TA的设定 → 备注，可随时改，留空显示原名；聊天列表、聊天标题、气泡名字、人物列表都显示备注，生成时仍用真名。登角色的号时可以给角色的联系人改备注（按账号分开保存）', '新增群聊管理：群聊菜单 →「群聊设置」，群主可设置管理员、踢人、禁言（10分钟～永久）、全员禁言；管理员可禁言 / 踢出普通成员；名字旁显示群主 / 管理员标签', '被禁言、被踢出的成员不会在群聊回复里说话；你被禁言时输入框显示「你已被禁言」'] },
     { v: '1.3.5', d: '2026-12-15', items: ['消息引用：长按任意气泡 →「引用」，输入框上方出现引用预览（点 ✕ 取消），发出的消息上方带灰色引用块，点一下跳到原消息；TA会针对你引用的那句话回复，TA也会引用你的消息', '角色母语改成单独一页（和「所在地区」一样：顶部搜索 + 可滚动列表，当前语言高亮），手机上也能顺畅滑动；「让角色说中文」开关保留', '人物设定不再限制 5000 字，从酒馆同步会拉取完整设定，保存和生成时都不截断'] },
     { v: '1.3.4', d: '2026-12-15', items: ['修复部分安卓手机（如小米 MIUI / 澎湃系统的浏览器或内置 WebView）上手机打不开、点不动的问题：兼容较旧的浏览器内核，扩展文件夹被改名或酒馆部署在子路径下也能正常加载', '手机打开时点击、滑动不会再穿透到下面的酒馆（不会误触重新生成 / 侧边栏）；按钮点一下就有反应', '适配刘海屏 / 底部手势条的安全区，地址栏伸缩时高度不再错位', '加载或打开出错时会弹出提示，魔棒里的「捡手机」入口一直都在；浏览器禁用存储时也能用（本次关闭前有效）'] },
@@ -823,6 +824,7 @@ function logToText(log, meName, otherName, plain) {
         if (x.t === 'time') return `#时间 ${x.text}`;
         if (x.t === 'sys') return `（群系统消息：${x.text}）`;
         const who = x.me ? '我' : (x.from || otherName);
+        if (x.k === 'call') return `${who}：${callLogText(x, otherName)}`;
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
         const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
         const q = x.quote && x.quote.text ? (plain ? `「引用 ${x.quote.from}：${clip(x.quote.text, 30)}」` : `[引用:${clip(x.quote.text, 30).replace(/[\[\]]/g, '')}]`) : '';
@@ -1026,11 +1028,14 @@ async function genReply(c, text) {
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${qRule}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
     log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
+    let wantCall = false;
+    if (!c.group) { const cs0 = callTagStrip(log); log = cs0.log; wantCall = cs0.want; }
+    if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
@@ -1040,6 +1045,7 @@ ${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '
     c.time = tm; touchChat(c);
     saveData();
     maybeSummarize(c);   // 后台总结，不阻塞聊天
+    if (wantCall) log.call = true;
     return log;
 }
 // 模型写的 [引用:前几个字] → 找到聊天里对应的那条（优先“我”的消息，从新到旧）
@@ -1054,7 +1060,7 @@ function resolveQuote(x, c) {
 }
 function previewOf(x) {
     if (!x) return '';
-    return { img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
+    return { call: '[语音通话]', img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
 }
 function nowHM() { return zHM(); }   // 所选地区的现实时间
 
@@ -1730,6 +1736,7 @@ function bubbleHTML(x, c, opt = {}) {
         case 'voice': inner = `<div class="pp-bb pp-mvoice" style="width:${Math.min(210, 76 + x.sec * 4)}px"><span class="pp-wave"><i></i><i></i><i></i></span><span>${x.sec}''</span></div>${x.text ? `<div class="pp-mv-txt">${esc(x.text)}</div>` : ''}`; break;
         case 'hb': inner = `<div class="pp-mpay pp-hb"><div class="pp-mpay-t"><span class="pp-hb-ic"></span><b>${esc(x.text || '恭喜发财，大吉大利')}</b></div><div class="pp-mpay-b">红包</div></div>`; break;
         case 'tf': inner = `<div class="pp-mpay pp-tf"><div class="pp-mpay-t"><span class="pp-tf-ic">¥</span><div><b>¥${esc(x.amount || '0')}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></div><div class="pp-mpay-b">转账</div></div>`; break;
+        case 'call': inner = callBubbleHTML(x); break;
         case 'loc': inner = `<div class="pp-mloc"><b>${esc(x.text || '位置')}</b><div class="pp-mloc-map">${I.location}</div></div>`; break;
         default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${esc(x.text)}</div>`;
     }
@@ -1783,6 +1790,8 @@ function openChat(c) {
         };
         bindChatX(pg, c, { draw, body, scroller });
         bindTrToggle(pg, c, draw);
+        bindCallRecords(pg, c, body);
+        applySkin(pg, c);
         const manual = () => !c.group && personEdit(c).kind === 'manual';
         let asThem = false;
         const whoBtn = pg.querySelector('.pp-ci-who');
@@ -1845,7 +1854,7 @@ function openChat(c) {
             if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = tm; saveData(); draw();
             const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
-            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r) rrSet(c, r); }
+            try { const r = await once('reply:' + c.id, () => genReply(c, item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''))); if (r && r.length) rrSet(c, r); if (r && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
         };
@@ -1883,7 +1892,7 @@ function openChat(c) {
         let pidx = 0;
         const P = [
             [['照片', I.photo, 'img'], ['红包', I.redpack, 'hb'], ['转账', I.transfer, 'tf'], ['位置', I.location, 'loc'], ['添加日期', I.calendar, 'date'], ['小剧场', I.theater, 'more'], ['发布香香饭', I.bowl, 'post'], ['快速截图', I.shot, 'shot']],
-            [['重回', I.refresh, 'rr'], ['快速录屏', I.rec, 'rec'], ['字体大小', I.font, 'font'], ['头像显示', I.avatarShow, 'av']],
+            [['重回', I.refresh, 'rr'], ['快速录屏', I.rec, 'rec'], ['字体大小', I.font, 'font'], ['头像显示', I.avatarShow, 'av'], ['语音通话', I.call, 'call']],
         ];
         const drawPanel = () => {
             panel.innerHTML = `<div class="pp-cp-grid">${P[pidx].map(([n, ic, k]) => `<button type="button" class="pp-cp-i" data-k="${k}"><span class="pp-cp-c">${ic}</span><span>${n}</span></button>`).join('')}</div><div class="pp-cp-dots"><i class="${pidx === 0 ? 'pp-on' : ''}"></i><i class="${pidx === 1 ? 'pp-on' : ''}"></i></div>`;
@@ -1906,6 +1915,7 @@ function openChat(c) {
             else if (k === 'post') { toast('正在把这段聊天改写成香香饭…'); try { const p = await once('post', () => genPost(`以「${c.name}」${c.group ? '这个群' : ''}和${ownerName()}的这段聊天为素材：\n${logToText((c.log || []).slice(-30), ownerName(), c.name)}`)); if (p) { toast('发布成功', true); openPost(p); } } catch (er) { toast(er.message); } }
             else if (k === 'shot' || k === 'rec') toast('请使用手机自带的截图 / 录屏');
             else if (k === 'font') { D.fontBig = !D.fontBig; saveData(); pg.querySelector('.pp-chat-body').classList.toggle('pp-big', D.fontBig); toast(D.fontBig ? '已切换为大字体' : '已切换为标准字体'); }
+            else if (k === 'call') { if (c.group) { toast('群聊暂不支持语音通话'); return; } closeAll(); if (!openCall(c, 'out')) toast('正在通话中'); }
             else if (k === 'av') { D.showMyAvatar = !D.showMyAvatar; saveData(); draw(); toast(D.showMyAvatar ? '已显示我的头像' : '已隐藏我的头像'); }
         });
         pg.querySelector('.pp-cplus').addEventListener('click', () => { pg.classList.remove('pp-stk-on', 'pp-gift-on'); const on = pg.classList.toggle('pp-panel-on'); pg.querySelector('.pp-cplus').classList.toggle('pp-rot', on); if (on) setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); });
@@ -1986,7 +1996,7 @@ function bindChatX(pg, c, h) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
         if (x.t === 'msg' && x.k !== 'recall' && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
-        if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
+        if (x.k !== 'recall' && x.k !== 'call') items.push({ label: '编辑', fn: () => editMsg(i) });
         if (rrOk(c) && i >= c.rr.at) {
             items.push({ label: '重回（重新生成这批回复）', fn: reroll });
             const r = c.rr, n = r.vers.length;
@@ -2169,7 +2179,7 @@ async function exportLongImage(c, items) {
                 g.font = F(13); const wl = x.words ? wrapText(g, x.words, 150) : [];
                 bw = Math.min(maxW, 10 + 46 + 10 + Math.max(t1, t2, ...wl.map(l => g.measureText(l).width)) + 14); bh = Math.max(66, 20 + 20 + 16 + wl.length * 18);
                 if (real) { const X = bx(bw); g.fillStyle = '#fff'; rrect(g, X, cy, bw, bh, 14); g.fill(); if (gft) { const n = x.n || 0; const cw = gft.naturalWidth / 8, ch = gft.naturalHeight / 12; g.drawImage(gft, (n % 8) * cw, Math.floor(n / 8) * ch, cw, ch, X + 10, cy + (bh - 46) / 2, 46, 46); } g.textBaseline = 'top'; g.fillStyle = '#222'; g.font = F(15, 600); g.fillText(x.text || '', X + 66, cy + 10); g.fillStyle = '#999'; g.font = F(11.5); g.fillText(sub, X + 66, cy + 31); g.fillStyle = '#444'; g.font = F(13); wl.forEach((l, j) => g.fillText(l, X + 66, cy + 50 + j * 18)); }
-            } else drawBubble(x.text || '', right ? '#fbe54f' : '#fff');
+            } else drawBubble(k === 'call' ? '📞 ' + callLabel(x) : (x.text || ''), right ? '#fbe54f' : '#fff');
             // 时间
             if (x.tm && real) { g.font = F(10); g.fillStyle = 'rgba(40,50,60,.5)'; g.textBaseline = 'alphabetic'; g.textAlign = right ? 'right' : 'left'; g.fillText(x.tm, right ? bx(bw) - 6 : colX + bw + 6, cy + bh - 1); g.textAlign = 'left'; }
             if (showAv) avatar(p, right ? W - 15 - 38 : 15, y0);
@@ -2791,8 +2801,9 @@ function drawSettingTab(p, body) {
     body.innerHTML = `<div class="pp-st">
 <h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
-<h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
+<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>`}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
+    const ci = body.querySelector('.pp-callin'); if (ci) ci.addEventListener('change', () => { csOf(p).callIn = ci.checked; saveData(); toast(ci.checked ? '已开启主动来电：TA偶尔会给你打语音电话' : '已关闭主动来电'); });
     body.querySelectorAll('button.pp-st-r').forEach(b => b.addEventListener('click', () => settingItem(p, b.dataset.k, body.closest('.pp-page'))));
 }
 function settingItem(p, k, pg) {
@@ -2807,6 +2818,7 @@ function settingItem(p, k, pg) {
     const reTab = () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
     if (k === 'tmode') return actionSheet([['real', '现实时间（按所在地区的真实时间走）'], ['story', '跟剧情时间（按酒馆剧情里写的时间）']].map(([v, n]) => ({ label: (timeMode() === v ? '✓ ' : '') + n, fn: () => { S().timeMode = v; saveSettings(); reTab(); toast('时间模式：' + (v === 'real' ? '现实时间' : '跟剧情时间')); } })));
     if (k === 'tz') return openTzPage(reTab);
+    if (k === 'skin') return openSkinPage(p, reTab);
     if (k === 'memsys') return openMemPage(reTab);
     if (k === 'mem') return openMemory(p);
     if (k === 'event') return openEvents(p);
@@ -3618,6 +3630,345 @@ function openGiftWall(p) {
         const list = giftList(p.id); const total = list.reduce((s, x) => s + x.cnt, 0);
         pg.innerHTML = `${header('礼物墙')}<div class="pp-scroll pp-it">${list.length ? `<section class="pp-it-card pp-gw-sum"><b>${total}</b><span>件礼物 · ${list.length}种</span><p>你送给${esc(pName(p))}的礼物都在这里</p></section><section class="pp-it-card"><div class="pp-gw-grid pp-gw-all">${list.map(giftItemHTML).join('')}</div></section>` : `<div class="pp-gw-none">${EMPTY_IC}<b>还没有送过礼物</b><span>在聊天里点输入框旁的礼物，送TA第一份礼物吧</span></div>`}</div>`;
         bindBack(pg);
+    });
+}
+
+/* ===== 48_call.js ===== */
+/* ---------------- 语音通话（1.3.7） ----------------
+ * 加号面板第二页「语音通话」= 你打给TA；TA也会主动来电（亲密度越高几率越大，或模型写 [语音通话]）。
+ * 通话中：计时、字幕、打字 / 按住说话；TA的话用浏览器自带朗读（speechSynthesis）念出来。
+ * 挂断后在聊天里留一条通话记录（点开看通话内容），并简要进入后续提示词。
+ * 只用浏览器标准接口，全部带判断：不支持朗读 / 语音识别 / 震动 / WebAudio 的环境照样能用（打字）。
+ */
+I.call = sv('<path d="M6.6 3.6h2.6l1.5 4-2 1.4a11 11 0 0 0 6.3 6.3l1.4-2 4 1.5V17.4a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.8a2 2 0 0 1 2-2.2z"/>');
+const CALL_I = {
+    hang: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 9c-3.3 0-6.3 1-8.6 2.8-.6.5-.7 1.3-.3 2l1.3 2c.4.6 1.2.8 1.9.5l2.4-1.1c.5-.2.8-.7.8-1.3v-1.6c1.6-.5 3.4-.5 5 0v1.6c0 .6.3 1.1.8 1.3l2.4 1.1c.7.3 1.5.1 1.9-.5l1.3-2c.4-.7.3-1.5-.3-2C18.3 10 15.3 9 12 9z"/></svg>',
+    pick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 3.6h2.6l1.5 4-2 1.4a11 11 0 0 0 6.3 6.3l1.4-2 4 1.5V17.4a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.8a2 2 0 0 1 2-2.2z"/></svg>',
+    mic: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>'),
+    micOff: sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M4 4l16 16"/>'),
+    spk: sv('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    bell: sv('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'),
+    bellOff: sv('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4M4 4l16 16"/>'),
+};
+let callCur = null;
+function callOn(c) { return !!c && !c.group && csOf(c).callIn !== false; }
+function mmss(s) { s = Math.max(0, Math.round(s || 0)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+// 记录上显示的字：me = 这通电话是“我”打出去的
+function callLabel(x) {
+    if (x.st === 'done') return '通话时长 ' + mmss(x.dur);
+    if (x.st === 'cancel') return x.me ? '已取消' : '对方已取消';
+    if (x.st === 'reject') return x.me ? '对方已拒绝' : '已拒绝';
+    if (x.st === 'miss') return x.me ? '对方无应答' : '未接听';
+    return '语音通话';
+}
+function callBubbleHTML(x) { return `<div class="pp-bb pp-mcall" role="button">${I.call}<span>${esc(callLabel(x))}</span></div>`; }
+// 给提示词用：通话记录 + 简短通话内容
+function callLogText(x, otherName) {
+    const ls = (x.lines || []).map(l => (l.me ? '我' : otherName) + '：' + l.text).join('／');
+    return `[语音通话·${callLabel(x)}]${ls ? `（通话内容：${clip(ls, 160)}）` : ''}`;
+}
+const CALL_TAG = /[\[【［]\s*(?:语音通话|打电话|语音电话|视频通话)[^\]】］]{0,24}[\]】］]/g;
+const CALL_GO = /[\[【［]\s*(?:语音通话|打电话|语音电话|视频通话)\s*[\]】］]/;
+// genReply 用：去掉回复里的 [语音通话] 标记，返回TA是否想打电话
+function callTagStrip(log) {
+    let want = false;
+    const out = log.filter(x => {
+        if (x.k !== 'text' || !x.text || String(x.text).indexOf('通话') < 0 && String(x.text).indexOf('电话') < 0) return true;
+        if (CALL_GO.test(x.text)) want = true;
+        CALL_TAG.lastIndex = 0;
+        x.text = String(x.text).replace(CALL_TAG, '').trim();
+        if (x.tr) x.tr = String(x.tr).replace(CALL_TAG, '').trim();
+        return !!x.text;
+    });
+    return { log: out, want };
+}
+function callPromptRule(c) { return callOn(c) ? `如果「${c.name}」很想直接听到“我”的声音、或有事想在电话里说，可以单独写一行「${c.name}：[语音通话]」发起语音通话（很少用，大多数时候不用）。\n` : ''; }
+
+/* ---------- 朗读 / 语音识别 / 铃声 ---------- */
+const TTS_LANG = { ko: 'ko-KR', ja: 'ja-JP', 'en-us': 'en-US', 'en-gb': 'en-GB', 'en-au': 'en-AU', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', ru: 'ru-RU', th: 'th-TH', vi: 'vi-VN', yue: 'zh-HK', 'zh-tw': 'zh-TW', pt: 'pt-PT', 'pt-br': 'pt-BR', it: 'it-IT', nl: 'nl-NL', sv: 'sv-SE', no: 'nb-NO', da: 'da-DK', fi: 'fi-FI', pl: 'pl-PL', cs: 'cs-CZ', el: 'el-GR', tr: 'tr-TR', ar: 'ar-SA', he: 'he-IL', fa: 'fa-IR', hi: 'hi-IN', id: 'id-ID', ms: 'ms-MY', fil: 'fil-PH', mn: 'mn-MN', uk: 'uk-UA', hu: 'hu-HU', ro: 'ro-RO', sw: 'sw-KE' };
+function ttsOk() { try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) { return false; } }
+function callLang(c) { const n = natOf(c); if (!n) return 'zh-CN'; return TTS_LANG[n.k] || (n.k && TTS_LANG[String(n.k).split('-')[0]]) || 'zh-CN'; }
+function pickVoice(lang) {
+    try {
+        const vs = window.speechSynthesis.getVoices() || []; const L = lang.toLowerCase(), base = L.split('-')[0];
+        const norm = v => String(v.lang || '').replace('_', '-').toLowerCase();
+        return vs.find(v => norm(v) === L) || vs.find(v => norm(v).indexOf(base) === 0) || null;
+    } catch (e) { return null; }
+}
+function callRate() { const r = +S().callRate; return r >= 0.5 && r <= 2 ? r : 1; }
+function speakLine(st, text) {
+    return new Promise(res => {
+        let done = false; const fin = () => { if (!done) { done = true; res(); } };
+        // 兜底：朗读不回调 onend 的环境（部分安卓 WebView）按字数估个时间
+        const est = Math.min(15000, 600 + String(text).length * 230 / callRate());
+        if (!ttsOk() || st.ended) { setTimeout(fin, ttsOk() ? 0 : Math.min(1500, 300 + String(text).length * 40)); return; }
+        try {
+            const u = new window.SpeechSynthesisUtterance(text);
+            u.lang = st.lang; const v = pickVoice(st.lang); if (v) u.voice = v;
+            u.rate = callRate(); u.volume = st.spk ? 1 : 0.55;
+            u.onend = fin; u.onerror = fin;
+            window.speechSynthesis.speak(u);
+            setTimeout(fin, est + 1500);
+        } catch (e) { fin(); }
+    });
+}
+function ttsStop() { try { if (ttsOk()) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+function srClass() { try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; } catch (e) { return null; } }
+function srOk() { return !!srClass() && window.isSecureContext !== false; }
+function ringStart(st) {
+    const vib = () => { try { if (navigator.vibrate) navigator.vibrate([500, 300, 500]); } catch (e) { /* ignore */ } };
+    let beep = () => {};
+    if (S().ring !== false) {
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+                const ac = new AC(); st.ac = ac;
+                beep = () => {
+                    try {
+                        if (ac.state === 'suspended' && ac.resume) ac.resume().catch(() => {});
+                        const t = ac.currentTime;
+                        [0, 0.45].forEach(o => {
+                            const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t + o);
+                            g.gain.exponentialRampToValueAtTime(0.16, t + o + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + o + 0.38);
+                            g.connect(ac.destination);
+                            [660, 880].forEach(f => { const os = ac.createOscillator(); os.type = 'sine'; os.frequency.value = f; os.connect(g); os.start(t + o); os.stop(t + o + 0.4); });
+                        });
+                    } catch (e) { /* ignore */ }
+                };
+            }
+        } catch (e) { /* ignore */ }
+    }
+    const tick = () => { if (S().ring !== false) beep(); vib(); };
+    tick(); st.ringT = setInterval(tick, 2400);
+}
+function ringStop(st) {
+    clearInterval(st.ringT); st.ringT = 0;
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) { /* ignore */ }
+    try { if (st.ac && st.ac.close) st.ac.close(); } catch (e) { /* ignore */ }
+    st.ac = null;
+}
+
+/* ---------- 生成：通话模式 ---------- */
+async function genCallLines(c, st) {
+    const ch = curChar() || { name: 'TA' };
+    const sumT = sumText(c), pc = personCtx(c);
+    const recent = logToText(memLog(c).slice(-16), ch.name, c.name, true);
+    const conv = st.lines.map(l => (l.me ? '我' : c.name) + '：' + l.text).join('\n');
+    const n = natOf(c);
+    const lang = n ? `「${c.name}」在电话里说${n.lang}：每句写成「${n.lang}原文|||中文翻译」。\n` : '';
+    const t = await llm(baseSystem(c), `【语音通话】${chatTarget(c)}
+此刻两个人正在打语音电话（${st.dir === 'in' ? `是「${c.name}」主动打过来的` : '是“我”打过去的'}），不是打字聊天。
+${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结】\n${sumT}\n` : ''}【打电话之前最近的文字聊天】
+${recent || '（无）'}
+【这通电话到现在说过的话】
+${conv || `（刚接通，还没人说话，「${c.name}」先开口）`}
+请写出「${c.name}」在电话里接下来说的话，1-3 句：口语、短句，像真人讲电话（可以有“喂”“嗯”“啊”之类的语气词）；只写说出口的话，不要动作、表情、旁白、括号、markdown，也不要图片、表情包、红包等特殊消息。
+${lang}输出格式：每行一句，写成「${c.name}：说的话」，不要任何别的文字。`, 500, modelOf(c));
+    let out = parseLog(t, [ch.name], { nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k === 'text' && x.text);
+    if (!out.length) out = String(t || '').split(/\r?\n/).map(s => ({ text: stripNarr(s.replace(/^[^：:]{1,16}[：:]/, '')) })).filter(x => x.text);
+    return out.slice(0, 3).map(x => ({ me: false, text: String(x.text).replace(CALL_TAG, '').trim(), tr: x.tr || '' })).filter(x => x.text);
+}
+
+/* ---------- 通话界面 ---------- */
+// dir: 'out' 我打给TA；'in' TA打给我
+function openCall(c, dir) {
+    if (callCur || !c || c.group || !root) return null;
+    const scr = root.querySelector('.pp-screen'); if (!scr) return null;
+    const st = { c, dir, phase: 'ring', t0: 0, lines: [], muted: false, spk: false, busy: false, pend: false, ended: false, lang: callLang(c), timers: [] };
+    callCur = st;
+    const ov = el(`<div class="pp-call pp-call-ring">
+<div class="pp-call-bg">${avatarHTML(c, 'pp-call-bgav')}</div>
+<div class="pp-call-top"><span class="pp-call-tm"></span><button type="button" class="pp-call-x pp-call-bell" aria-label="铃声"></button><button type="button" class="pp-call-x pp-call-rate" aria-label="语速"></button></div>
+<div class="pp-call-who">${avatarHTML(c, 'pp-call-av')}<b>${esc(dn(c))}</b><span class="pp-call-st">${dir === 'out' ? '正在呼叫…' : '邀请你语音通话…'}</span></div>
+<div class="pp-call-tr"></div>
+<div class="pp-call-in"><div class="pp-call-bar">${srOk() ? '<button type="button" class="pp-call-ptt">按住 说话</button>' : ''}<input type="text" class="pp-call-txt" maxlength="200" placeholder="${srOk() ? '或者打字说…' : '打字说话…'}"><button type="button" class="pp-call-send">发送</button></div><small class="pp-call-hint">${srOk() ? '' : '当前浏览器不支持语音输入，只能打字'}${ttsOk() ? '' : (srOk() ? '' : '；') + '不支持朗读，只显示字幕'}</small></div>
+<div class="pp-call-btns"></div></div>`);
+    scr.appendChild(ov); st.el = ov;
+    requestAnimationFrame(() => ov.classList.add('pp-in'));
+    const $ = s => ov.querySelector(s);
+    const tr = $('.pp-call-tr'), inp = $('.pp-call-txt');
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); st.timers.push(t); return t; };
+    const upTop = () => {
+        $('.pp-call-bell').innerHTML = S().ring === false ? CALL_I.bellOff : CALL_I.bell;
+        $('.pp-call-bell').style.display = st.phase === 'ring' && dir === 'in' ? '' : 'none';
+        $('.pp-call-rate').textContent = '语速 ' + callRate() + 'x';
+        $('.pp-call-rate').style.display = st.phase === 'live' && ttsOk() ? '' : 'none';
+    };
+    const btn = (k, ic, n, on) => `<button type="button" class="pp-call-b pp-cb-${k}${on ? ' pp-on' : ''}" data-k="${k}"><i>${ic}</i><span>${n}</span></button>`;
+    const drawBtns = () => {
+        let h = '';
+        if (st.phase === 'ring') h = dir === 'in' ? btn('hang', CALL_I.hang, '挂断') + btn('pick', CALL_I.pick, '接听') : btn('hang', CALL_I.hang, '挂断');
+        else h = btn('mute', st.muted ? CALL_I.micOff : CALL_I.mic, st.muted ? '已静音' : '静音', st.muted) + btn('hang', CALL_I.hang, '挂断') + btn('spk', CALL_I.spk, st.spk ? '免提已开' : '免提', st.spk);
+        $('.pp-call-btns').innerHTML = h; upTop();
+    };
+    const addLine = l => {
+        st.lines.push(l);
+        const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
+        tr.appendChild(d); tr.scrollTop = tr.scrollHeight;
+    };
+    // TA说话：一句一句出字幕并朗读；说话期间你说的会排队，说完再回
+    const talk = async () => {
+        if (st.busy || st.ended) { st.pend = true; return; }
+        st.busy = true; st.pend = false; ov.classList.add('pp-call-think');
+        try {
+            const ls = await genCallLines(c, st);
+            ov.classList.remove('pp-call-think');
+            for (const l of ls) { if (st.ended) break; addLine(l); await speakLine(st, l.text); }
+        } catch (e) { if (!st.ended) toast(e.message || '对方没听清'); }
+        ov.classList.remove('pp-call-think');
+        st.busy = false;
+        if (st.pend && !st.ended) talk();
+    };
+    const say = t => { t = String(t || '').trim(); if (!t || st.ended || st.phase !== 'live') return; addLine({ me: true, text: t }); talk(); };
+    const connect = () => {
+        if (st.ended || st.phase === 'live') return;
+        ringStop(st); st.phase = 'live'; st.t0 = Date.now();
+        ov.classList.remove('pp-call-ring'); ov.classList.add('pp-call-live');
+        const tm = $('.pp-call-tm'), stx = $('.pp-call-st');
+        const tick = () => { const s = (Date.now() - st.t0) / 1000; tm.textContent = mmss(s); stx.textContent = mmss(s); };
+        tick(); st.tickT = setInterval(tick, 1000);
+        drawBtns();
+        talk();
+    };
+    const end = (how) => {
+        if (st.ended) return; st.ended = true;
+        ringStop(st); ttsStop(); clearInterval(st.tickT); st.timers.forEach(clearTimeout); srStop();
+        const dur = st.phase === 'live' ? Math.round((Date.now() - st.t0) / 1000) : 0;
+        const stt = st.phase === 'live' ? 'done' : how;
+        callRecord(c, { st: stt, dur, me: dir === 'out', lines: st.lines });
+        ov.classList.remove('pp-in'); ov.classList.add('pp-out');
+        setTimeout(() => ov.remove(), 260);
+        callCur = null;
+        toast(stt === 'done' ? '通话结束 ' + mmss(dur) : callLabel({ st: stt, me: dir === 'out' }));
+    };
+    st.end = end;
+    // 按住说话（SpeechRecognition）；静音时不能说
+    let rec = null, heard = '';
+    function srStop() { if (rec) { try { rec.stop(); } catch (e) { /* ignore */ } } }
+    const srStart = () => {
+        if (st.muted) { toast('已静音，先关闭静音再说话'); return; }
+        const SR = srClass(); if (!SR || rec) return;
+        try {
+            rec = new SR(); heard = '';
+            rec.lang = 'zh-CN'; rec.interimResults = true; rec.continuous = true;
+            rec.onresult = e => { let f = '', it = ''; for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) f += r[0].transcript; else it += r[0].transcript; } heard = f + it; inp.placeholder = heard || '正在听…'; };
+            rec.onerror = e => { const er = e && e.error; if (er === 'not-allowed' || er === 'service-not-allowed') { $('.pp-call-hint').textContent = '没有麦克风权限，只能打字'; } else if (er && er !== 'no-speech' && er !== 'aborted') toast('语音识别出错：' + er); };
+            rec.onend = () => { const t = heard; rec = null; heard = ''; ov.classList.remove('pp-call-rec'); inp.placeholder = '或者打字说…'; if (t.trim()) say(t); };
+            rec.start(); ov.classList.add('pp-call-rec'); inp.placeholder = '正在听…';
+        } catch (e) { rec = null; toast('无法启动语音输入'); }
+    };
+    const ptt = $('.pp-call-ptt');
+    if (ptt) {
+        ptt.addEventListener('touchstart', e => { e.preventDefault(); srStart(); }, { passive: false });
+        ptt.addEventListener('touchend', e => { e.preventDefault(); srStop(); }, { passive: false });
+        ptt.addEventListener('touchcancel', srStop);
+        ptt.addEventListener('mousedown', srStart);
+        ptt.addEventListener('mouseup', srStop);
+        ptt.addEventListener('mouseleave', () => { if (rec) srStop(); });
+        ptt.addEventListener('contextmenu', e => e.preventDefault());
+    }
+    const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; say(v); };
+    $('.pp-call-send').addEventListener('click', doSend);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
+    $('.pp-call-btns').addEventListener('click', e => {
+        const b = e.target.closest('.pp-call-b'); if (!b) return;
+        const k = b.dataset.k;
+        if (k === 'hang') end(dir === 'out' ? 'cancel' : 'reject');
+        else if (k === 'pick') connect();
+        else if (k === 'mute') { st.muted = !st.muted; if (st.muted) srStop(); drawBtns(); toast(st.muted ? '已静音（麦克风关闭）' : '已取消静音'); }
+        else if (k === 'spk') { st.spk = !st.spk; drawBtns(); toast(st.spk ? '免提已开（音量调大）' : '免提已关'); }
+    });
+    $('.pp-call-bell').addEventListener('click', () => { const s = S(); s.ring = s.ring === false; saveSettings(); if (s.ring === false) { ringStop(st); } else if (st.phase === 'ring') ringStart(st); upTop(); toast(s.ring === false ? '来电铃声已关闭' : '来电铃声已打开'); });
+    $('.pp-call-rate').addEventListener('click', () => { const R = [0.8, 1, 1.2, 1.5]; const i = R.indexOf(callRate()); S().callRate = R[(i + 1) % R.length]; saveSettings(); upTop(); });
+    drawBtns();
+    if (dir === 'out') later(connect, 1000 + Math.floor(Math.random() * 2000));
+    else { ringStart(st); later(() => end('miss'), 30000); }
+    return st;
+}
+// 挂断后写进聊天记录
+function callRecord(c, r) {
+    if (!c.log) c.log = [];
+    delete c.rr;
+    const tm = phoneStamp(c);
+    const x = { t: 'msg', me: !!r.me, from: r.me ? '我' : c.name, k: 'call', st: r.st, dur: r.dur || 0, lines: (r.lines || []).map(l => ({ me: !!l.me, text: l.text, tr: l.tr || '' })), tm, id: uid() };
+    c.log.push(x);
+    c.last = '[语音通话]'; c.time = tm; touchChat(c);
+    if (r.st === 'done' && r.dur > 0) bumpIntim(c.id, 'chat');
+    saveData();
+    let shown = false;
+    stack.forEach(e => { if (e.el._chatId === c.id && e.el._refresh) { shown = true; try { e.el._refresh(); } catch (er) { /* ignore */ } } });
+    if (!shown && !stack.length) refreshTab();
+    if (x.lines.length) maybeSummarize(c);
+}
+// 对方回复之后：小几率主动来电（亲密度越高越容易）；模型写了 [语音通话] 就一定来电
+function maybeIncomingCall(c, want) {
+    if (!callOn(c) || callCur) return false;
+    const p = Math.min(0.08, 0.015 + intimOf(c.id) / 4000);
+    if (!want && Math.random() >= p) return false;
+    setTimeout(() => { if (!callCur && root && !root.classList.contains('pp-hidden')) openCall(c, 'in'); }, 1400);
+    return true;
+}
+// 点通话记录：看这通电话说了什么
+function openCallDetail(c, x) {
+    push(pg => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('通话记录')}<div class="pp-scroll"><div class="pp-card pp-cd"><div class="pp-cd-hd">${avatarHTML(c, 'pp-av54')}<div><b>${esc(dn(c))}</b><span>${x.me ? '我打给TA' : 'TA打给我'} · ${esc(callLabel(x))}${x.tm ? ' · ' + esc(x.tm) : ''}</span></div></div>
+${(x.lines || []).length ? `<div class="pp-cd-ls">${x.lines.map(l => `<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`).join('')}</div>` : '<p class="pp-cd-empty">这通电话没有说话内容</p>'}</div></div>`;
+        bindBack(pg);
+    });
+}
+// 聊天页：点通话记录打开详情
+function bindCallRecords(pg, c, body) {
+    body.addEventListener('click', e => {
+        if (pg._sel) return;
+        const b = e.target.closest('.pp-mcall'); if (!b) return;
+        const row = b.closest('[data-i]'); const x = row && (c.log || [])[+row.dataset.i];
+        if (x && x.k === 'call') openCallDetail(c, x);
+    });
+}
+
+/* ===== 49_skin.js ===== */
+/* ---------------- 气泡皮肤（1.3.7）：每个联系人单独设置，部分皮肤要亲密度解锁 ---------------- */
+// [键, 名字, 需要的亲密度]
+const SKINS = [
+    ['def', '默认', 0], ['pink', '粉色', 0], ['blue', '蓝色', 0], ['green', '绿色', 10], ['purple', '紫色', 30], ['night', '黑夜', 60],
+    ['round', '圆角大', 0], ['square', '方角', 20], ['line', '描边', 50], ['grad', '渐变', 100], ['note', '便签', 200],
+];
+function skinOf(p) { const k = p && (D.skin || {})[p.id]; return SKINS.some(s => s[0] === k) ? k : 'def'; }
+function skinName(p) { const k = skinOf(p); return (SKINS.find(s => s[0] === k) || SKINS[0])[1]; }
+// 聊天页挂上皮肤 class（只影响这个联系人的聊天页）
+function applySkin(pg, c) {
+    if (!pg) return;
+    SKINS.forEach(s => pg.classList.remove('pp-skin-' + s[0]));
+    if (c && !c.group) { const k = skinOf(c); if (k !== 'def') pg.classList.add('pp-skin-' + k); }
+}
+function skinPreview(k) {
+    const b = (side, t) => `<div class="pp-msg ${side} pp-noav"><div class="pp-mb"><div class="pp-mrow"><div class="pp-bb">${t}</div></div></div></div>`;
+    return `<div class="pp-skin-pv pp-skin-${k}">${b('pp-l', '在干嘛呀')}${b('pp-r', '想你了')}</div>`;
+}
+function openSkinPage(p, after) {
+    push((pg, entry) => {
+        entry.onPop = () => { stack.forEach(e => { if (e.el._chatId === p.id) applySkin(e.el, p); }); if (after) after(); };
+        pg.classList.add('pp-gray', 'pp-skinpg');
+        const draw = () => {
+            const v = intimOf(p.id), cur = skinOf(p);
+            pg.innerHTML = `${header('气泡皮肤')}<div class="pp-scroll"><p class="pp-skin-tip">只对和「${esc(dn(p))}」的聊天生效 · 当前亲密度 <b>${v}</b></p><div class="pp-skin-grid">${SKINS.map(([k, n, need]) => {
+                const lock = v < need;
+                return `<button type="button" class="pp-skin-i ${k === cur ? 'pp-on' : ''} ${lock ? 'pp-lock' : ''}" data-k="${k}">${skinPreview(k)}<span class="pp-skin-n">${lock ? '🔒 ' : ''}${n}${k === cur ? '<em>使用中</em>' : ''}</span>${lock ? `<small>亲密度达到${need}解锁</small>` : ''}</button>`;
+            }).join('')}</div></div>`;
+            bindBack(pg);
+        };
+        draw();
+        pg.addEventListener('click', e => {
+            const b = e.target.closest('.pp-skin-i'); if (!b) return;
+            const s = SKINS.find(x => x[0] === b.dataset.k); if (!s) return;
+            if (intimOf(p.id) < s[2]) { toast(`亲密度达到${s[2]}解锁「${s[1]}」`); return; }
+            D.skin = D.skin || {};
+            if (s[0] === 'def') delete D.skin[p.id]; else D.skin[p.id] = s[0];
+            saveData(); draw();
+            stack.forEach(x => { if (x.el._chatId === p.id) applySkin(x.el, p); });
+            toast('已换成「' + s[1] + '」气泡');
+        });
     });
 }
 

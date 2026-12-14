@@ -1134,6 +1134,100 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-gmuted .pp-ci-in { background: transparent; color: #999; text-align: center; }
 #pp-root .pp-gmuted .pp-cplus, #pp-root .pp-gmuted .pp-ci-send, #pp-root .pp-gmuted .pp-ci-v, #pp-root .pp-gmuted .pp-ci-gift { opacity: .35; pointer-events: none; }
 
+/* 1.3.7 语音通话 */
+#pp-root .pp-call { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 35; display: flex; flex-direction: column; align-items: center; color: #fff; background: #1c1d22; overflow: hidden; opacity: 0; transform: scale(1.04); transition: opacity .22s, transform .22s; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-call.pp-in { opacity: 1; transform: none; }
+#pp-root .pp-call.pp-out { opacity: 0; transform: scale(.98); pointer-events: none; }
+#pp-root .pp-call-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; z-index: 0; }
+#pp-root .pp-call-bg .pp-call-bgav { position: absolute; top: -15%; left: -15%; width: 130%; height: 130%; border-radius: 0; font-size: 0; filter: blur(32px) brightness(.5) saturate(1.2); -webkit-filter: blur(32px) brightness(.5) saturate(1.2); }
+#pp-root .pp-call-bg .pp-call-bgav img { width: 100%; height: 100%; object-fit: cover; }
+#pp-root .pp-call-bg::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .15), rgba(0, 0, 0, .55)); }
+#pp-root .pp-call > *:not(.pp-call-bg) { position: relative; z-index: 1; }
+#pp-root .pp-call-top { width: 100%; height: 44px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px; }
+#pp-root .pp-call-tm { margin-right: auto; font-size: 14px; opacity: .85; font-variant-numeric: tabular-nums; }
+#pp-root .pp-call-x { height: 30px; min-width: 30px; padding: 0 10px; border-radius: 15px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 12.5px; display: flex; align-items: center; justify-content: center; }
+#pp-root .pp-call-x svg { width: 18px; height: 18px; }
+#pp-root .pp-call-who { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8vh; transition: margin .25s; }
+#pp-root .pp-call-av { width: 104px; height: 104px; border-radius: 22px; font-size: 40px; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+#pp-root .pp-call-who b { font-size: 24px; font-weight: 600; }
+#pp-root .pp-call-st { font-size: 15px; opacity: .8; }
+#pp-root .pp-call-ring .pp-call-st { animation: ppCallBlink 1.6s ease-in-out infinite; }
+@keyframes ppCallBlink { 50% { opacity: .4; } }
+#pp-root .pp-call-tr, #pp-root .pp-call-in { display: none; }
+#pp-root .pp-call-live .pp-call-who { flex-direction: row; margin-top: 4px; gap: 12px; }
+#pp-root .pp-call-live .pp-call-av { width: 52px; height: 52px; border-radius: 14px; font-size: 22px; }
+#pp-root .pp-call-live .pp-call-who b { font-size: 18px; }
+#pp-root .pp-call-live .pp-call-tr { display: flex; flex-direction: column; gap: 10px; flex: 1; width: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 18px; }
+#pp-root .pp-call-live .pp-call-in { display: block; width: 100%; padding: 0 14px; }
+#pp-root .pp-call-l { max-width: 86%; align-self: flex-start; background: rgba(255, 255, 255, .14); border-radius: 4px 14px 14px 14px; padding: 7px 11px; font-size: 15px; line-height: 1.4; }
+#pp-root .pp-call-l b { display: block; font-size: 11.5px; font-weight: 500; opacity: .65; margin-bottom: 2px; }
+#pp-root .pp-call-l small { display: block; font-size: 12.5px; opacity: .7; margin-top: 3px; }
+#pp-root .pp-call-l.pp-me { align-self: flex-end; background: rgba(251, 229, 79, .88); color: #222; border-radius: 14px 4px 14px 14px; }
+#pp-root .pp-call-think .pp-call-tr::after { content: '对方正在说话…'; align-self: flex-start; font-size: 12.5px; opacity: .6; }
+#pp-root .pp-call-bar { display: flex; gap: 8px; align-items: center; }
+#pp-root .pp-call-ptt { flex: 0 0 auto; height: 38px; padding: 0 12px; border-radius: 19px; background: rgba(255, 255, 255, .2); color: #fff; font-size: 13.5px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pp-root .pp-call-rec .pp-call-ptt { background: #34c759; }
+#pp-root .pp-call-txt { flex: 1; min-width: 0; height: 38px; border-radius: 19px; border: 0; padding: 0 14px; background: rgba(255, 255, 255, .92); color: #222; font-size: 16px; outline: none; }
+#pp-root .pp-call-send { flex: 0 0 auto; height: 38px; padding: 0 14px; border-radius: 19px; background: #fbe54f; color: #222; font-size: 14px; font-weight: 600; }
+#pp-root .pp-call-hint { display: block; min-height: 16px; margin-top: 5px; font-size: 11.5px; opacity: .6; text-align: center; }
+#pp-root .pp-call-btns { display: flex; justify-content: space-around; width: 100%; padding: 14px 24px 10px; margin-top: auto; }
+#pp-root .pp-call-live .pp-call-btns { margin-top: 0; }
+#pp-root .pp-call-b { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 12.5px; min-width: 72px; }
+#pp-root .pp-call-b i { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .2); }
+#pp-root .pp-call-b i svg { width: 28px; height: 28px; }
+#pp-root .pp-call-b.pp-on i { background: #fff; color: #222; }
+#pp-root .pp-cb-hang i { background: #ff3b30; }
+#pp-root .pp-cb-hang i svg { width: 34px; height: 34px; }
+#pp-root .pp-cb-pick i { background: #34c759; }
+#pp-root .pp-call-ring .pp-cb-pick i { animation: ppCallPulse 1.2s ease-in-out infinite; }
+@keyframes ppCallPulse { 50% { transform: scale(1.08); } }
+#pp-root .pp-mcall { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#pp-root .pp-mcall svg { width: 17px; height: 17px; flex: 0 0 auto; }
+#pp-root .pp-msg.pp-r .pp-mcall { flex-direction: row-reverse; }
+#pp-root .pp-cd { padding: 16px; }
+#pp-root .pp-cd-hd { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+#pp-root .pp-cd-hd b { display: block; font-size: 16px; }
+#pp-root .pp-cd-hd span { font-size: 12.5px; color: #8e8e93; }
+#pp-root .pp-cd-ls { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+#pp-root .pp-cd-ls .pp-call-l { background: #f2f2f4; color: #222; }
+#pp-root .pp-cd-ls .pp-call-l.pp-me { background: #fbe54f; }
+#pp-root .pp-cd-empty { color: #999; font-size: 13.5px; padding-top: 12px; }
+
+/* 1.3.7 气泡皮肤（挂在聊天页 / 预览上：.pp-skin-xxx） */
+#pp-root .pp-skin-tip { padding: 12px 16px 4px; font-size: 13px; color: #8e8e93; }
+#pp-root .pp-skin-tip b { color: #ff5a7a; }
+#pp-root .pp-skin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 14px 24px; }
+#pp-root .pp-skin-i { display: flex; flex-direction: column; align-items: stretch; background: #fff; border-radius: 14px; padding: 8px 8px 10px; border: 2px solid transparent; text-align: left; position: relative; }
+#pp-root .pp-skin-i.pp-on { border-color: #f5cf2a; }
+#pp-root .pp-skin-i.pp-lock .pp-skin-pv { opacity: .45; }
+#pp-root .pp-skin-pv { background: #eef0f3; border-radius: 10px; padding: 10px 8px 4px; pointer-events: none; }
+#pp-root .pp-skin-pv .pp-msg { margin: 0 0 8px; padding: 0; }
+#pp-root .pp-skin-pv .pp-bb { font-size: 13px; min-height: 30px; padding: 6px 9px; }
+#pp-root .pp-skin-n { margin-top: 8px; font-size: 14px; color: #222; display: flex; align-items: center; gap: 6px; }
+#pp-root .pp-skin-n em { font-style: normal; font-size: 11px; color: #b08d00; background: #fff6c7; border-radius: 8px; padding: 1px 6px; }
+#pp-root .pp-skin-i small { font-size: 11.5px; color: #999; margin-top: 2px; }
+#pp-root .pp-skin-pink .pp-msg.pp-l .pp-bb { background: #ffe6ef; color: #4a2633; }
+#pp-root .pp-skin-pink .pp-msg.pp-r .pp-bb { background: #ff8fb1; color: #fff; }
+#pp-root .pp-skin-blue .pp-msg.pp-l .pp-bb { background: #e6f0ff; color: #1d3557; }
+#pp-root .pp-skin-blue .pp-msg.pp-r .pp-bb { background: #4a8fe7; color: #fff; }
+#pp-root .pp-skin-green .pp-msg.pp-l .pp-bb { background: #fff; color: #1f2a1c; }
+#pp-root .pp-skin-green .pp-msg.pp-r .pp-bb { background: #95ec69; color: #111; }
+#pp-root .pp-skin-purple .pp-msg.pp-l .pp-bb { background: #f0e9ff; color: #33235a; }
+#pp-root .pp-skin-purple .pp-msg.pp-r .pp-bb { background: #8a6cf0; color: #fff; }
+#pp-root .pp-skin-night .pp-msg.pp-l .pp-bb { background: #2b2e37; color: #e9e9ef; }
+#pp-root .pp-skin-night .pp-msg.pp-r .pp-bb { background: #3b4a70; color: #fff; }
+#pp-root .pp-skin-round .pp-msg .pp-bb { border-radius: 20px; }
+#pp-root .pp-skin-square .pp-msg .pp-bb { border-radius: 3px; }
+#pp-root .pp-skin-round .pp-msg .pp-bb::before, #pp-root .pp-skin-line .pp-msg .pp-bb::before, #pp-root .pp-skin-grad .pp-msg .pp-bb::before, #pp-root .pp-skin-note .pp-msg .pp-bb::before { display: none; }
+#pp-root .pp-skin-line .pp-msg.pp-l .pp-bb { background: #fff; color: #222; border: 1.5px solid #3a3a3a; }
+#pp-root .pp-skin-line .pp-msg.pp-r .pp-bb { background: #fffbe3; color: #222; border: 1.5px solid #d9a900; }
+#pp-root .pp-skin-grad .pp-msg.pp-l .pp-bb { background: linear-gradient(135deg, #e0f4ff, #fde4f0); color: #222; }
+#pp-root .pp-skin-grad .pp-msg.pp-r .pp-bb { background: linear-gradient(135deg, #6a7ff0, #9b5fd0); color: #fff; }
+#pp-root .pp-skin-note .pp-msg .pp-bb { border-radius: 2px; box-shadow: 2px 3px 0 rgba(0, 0, 0, .1); font-family: "Kaiti SC", "STKaiti", "KaiTi", serif; }
+#pp-root .pp-skin-note .pp-msg.pp-l .pp-bb { background: #fff7b0; color: #3b3320; border-left: 4px solid #f2d14b; }
+#pp-root .pp-skin-note .pp-msg.pp-r .pp-bb { background: #ffdcea; color: #44262f; border-right: 4px solid #f59bbd; }
+#pp-root .pp-skin-pink .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-blue .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-purple .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-night .pp-msg .pp-bb .pp-tr, #pp-root .pp-skin-grad .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(255, 255, 255, .72); border-top-color: rgba(255, 255, 255, .25); }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }
@@ -1365,6 +1459,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-natpg .pp-nat-q { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-nat-list { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-ep-nat .pp-nat-open { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-cd-hd { border-bottom-color: #333 !important; }
+#pp-root.pp-dark .pp-skin-i { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-skin-n { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone, #pp-root.pp-dark .pp-screen, #pp-root.pp-dark .pp-tabsview, #pp-root.pp-dark .pp-tabpage { background-color: #1c1c1e !important; color: #f2f2f2; }
 #pp-root.pp-dark .pp-ib, #pp-root.pp-dark .pp-hd, #pp-root.pp-dark .pp-hd-t, #pp-root.pp-dark .pp-tophd h1 { color: #f2f2f2; }
 #pp-root.pp-dark input, #pp-root.pp-dark textarea { color: #f2f2f2 !important; }

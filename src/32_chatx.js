@@ -70,7 +70,7 @@ function bindChatX(pg, c, h) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
         if (x.t === 'msg' && x.k !== 'recall' && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
-        if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
+        if (x.k !== 'recall' && x.k !== 'call') items.push({ label: '编辑', fn: () => editMsg(i) });
         if (rrOk(c) && i >= c.rr.at) {
             items.push({ label: '重回（重新生成这批回复）', fn: reroll });
             const r = c.rr, n = r.vers.length;
@@ -253,7 +253,7 @@ async function exportLongImage(c, items) {
                 g.font = F(13); const wl = x.words ? wrapText(g, x.words, 150) : [];
                 bw = Math.min(maxW, 10 + 46 + 10 + Math.max(t1, t2, ...wl.map(l => g.measureText(l).width)) + 14); bh = Math.max(66, 20 + 20 + 16 + wl.length * 18);
                 if (real) { const X = bx(bw); g.fillStyle = '#fff'; rrect(g, X, cy, bw, bh, 14); g.fill(); if (gft) { const n = x.n || 0; const cw = gft.naturalWidth / 8, ch = gft.naturalHeight / 12; g.drawImage(gft, (n % 8) * cw, Math.floor(n / 8) * ch, cw, ch, X + 10, cy + (bh - 46) / 2, 46, 46); } g.textBaseline = 'top'; g.fillStyle = '#222'; g.font = F(15, 600); g.fillText(x.text || '', X + 66, cy + 10); g.fillStyle = '#999'; g.font = F(11.5); g.fillText(sub, X + 66, cy + 31); g.fillStyle = '#444'; g.font = F(13); wl.forEach((l, j) => g.fillText(l, X + 66, cy + 50 + j * 18)); }
-            } else drawBubble(x.text || '', right ? '#fbe54f' : '#fff');
+            } else drawBubble(k === 'call' ? '📞 ' + callLabel(x) : (x.text || ''), right ? '#fbe54f' : '#fff');
             // 时间
             if (x.tm && real) { g.font = F(10); g.fillStyle = 'rgba(40,50,60,.5)'; g.textBaseline = 'alphabetic'; g.textAlign = right ? 'right' : 'left'; g.fillText(x.tm, right ? bx(bw) - 6 : colX + bw + 6, cy + bh - 1); g.textAlign = 'left'; }
             if (showAv) avatar(p, right ? W - 15 - 38 : 15, y0);
