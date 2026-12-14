@@ -1224,6 +1224,11 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-skin-note .pp-msg.pp-l .pp-bb { background: #fff7b0; color: #3b3320; border-left: 4px solid #f2d14b; }
 #pp-root .pp-skin-note .pp-msg.pp-r .pp-bb { background: #ffdcea; color: #44262f; border-right: 4px solid #f59bbd; }
 #pp-root .pp-skin-pink .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-blue .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-purple .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-night .pp-msg .pp-bb .pp-tr, #pp-root .pp-skin-grad .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(255, 255, 255, .72); border-top-color: rgba(255, 255, 255, .25); }
+#pp-root .pp-skin-pv .pp-msg { display: flex; }
+#pp-root .pp-skin-pv .pp-msg.pp-r { flex-direction: row-reverse; justify-content: flex-start; }
+#pp-root .pp-skin-pv .pp-mb { max-width: none; }
+#pp-root .pp-skin-pv .pp-bb { white-space: nowrap; }
+#pp-root .pp-call-live .pp-call-tm { visibility: hidden; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
