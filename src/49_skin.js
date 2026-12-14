@@ -22,9 +22,9 @@ function openSkinPage(p, after) {
         pg.classList.add('pp-gray', 'pp-skinpg');
         const draw = () => {
             const v = intimOf(p.id), cur = skinOf(p);
-            pg.innerHTML = `${header('气泡皮肤')}<div class="pp-scroll"><p class="pp-skin-tip">只对和「${esc(dn(p))}」的聊天生效 · 当前亲密度 <b>${v}</b></p><div class="pp-skin-grid">${SKINS.map(([k, n, need]) => {
+            pg.innerHTML = `${header('气泡皮肤')}<div class="pp-scroll pp-skin-sc"><p class="pp-skin-tip">只对和「${esc(dn(p))}」的聊天生效 · 当前亲密度 <b>${v}</b></p><div class="pp-skin-grid">${SKINS.map(([k, n, need]) => {
                 const lock = v < need;
-                return `<button type="button" class="pp-skin-i ${k === cur ? 'pp-on' : ''} ${lock ? 'pp-lock' : ''}" data-k="${k}">${skinPreview(k)}<span class="pp-skin-n">${lock ? '🔒 ' : ''}${n}${k === cur ? '<em>使用中</em>' : ''}</span>${lock ? `<small>亲密度达到${need}解锁</small>` : ''}</button>`;
+                return `<button type="button" class="pp-skin-i ${k === cur ? 'pp-on' : ''} ${lock ? 'pp-skin-lk' : ''}" data-k="${k}">${skinPreview(k)}<span class="pp-skin-n">${lock ? '🔒 ' : ''}${n}${k === cur ? '<em>使用中</em>' : ''}</span>${lock ? `<small>亲密度达到${need}解锁</small>` : ''}</button>`;
             }).join('')}</div></div>`;
             bindBack(pg);
         };

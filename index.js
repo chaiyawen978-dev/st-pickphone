@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.8';
+const VERSION = '1.3.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.9', d: '2026-12-15', items: ['零钱：「我」→「零钱」，微信样式的余额 + 零钱明细（每笔的来源和时间）。拆开TA的红包、收下TA的转账会存入零钱；你发红包 / 转账会从零钱扣（红包不填金额就随机一个金额）；你的转账被TA退还会退回零钱。零钱不够时提示「零钱不足」并可以直接充值；零钱页也能充值。初始为 0，按登录的账号分开保存。', '拍一拍不再每次都必回：拍完TA按自己的性格、心情决定——回一句、拍回来，或者干脆不理（不出任何消息、也不报错）。连着拍几下只算一次。拍一拍会留在之后的聊天上下文里，TA知道你拍过。', '群聊也有已读：你在群里发的消息下面显示「未读 → N人已读 → 全部已读」。群聊设置里新增「已读回执」开关；私聊仍在 TA的设定 → 聊天模式 →「已读回执」里单独开关。默认都开。', '修复「气泡皮肤」页滑不动 / 卡住、最后一行看不全：锁定的皮肤卡片误用了锁屏的样式（禁止触摸滚动），手指按在上面就滑不动；同时去掉了全屏时一直挂着的、会让滑动等 JS 的触摸监听，底部留出安全区。查找聊天记录、转发、字体与气泡、群聊设置、零钱这些全屏页也一并检查过。', '修复部分旧内核上气泡左上角的小尾巴变成一块白色色块：不支持 clip-path 时改用小方块尾巴。'] },
     { v: '1.3.8', d: '2026-12-15', items: ['撤回后可重新编辑：长按自己发的消息 →「撤回」，聊天里显示「你撤回了一条消息 重新编辑」，点「重新编辑」原文回到输入框；被引用过的话，引用块里的原文还在。', '复制 / 转发：长按菜单新增「复制」「转发」。转发可选其他联系人或群聊（需要已有聊天记录），对方聊天里会收到这条消息，气泡上带「转发自「某某」」小标记。', '查找聊天记录：聊天右上角 ☰ →「查找聊天记录」：输入关键词搜索，结果里关键词高亮，点一条跳回聊天并闪烁那条消息；上方「图片 / 红包 / 转账」标签只看这一类。', '已读 / 未读：私聊里你发的消息下面显示灰色小字「未读」，TA回复后或过几秒变「已读」。TA的设定 → 聊天模式 → 聊天功能 →「已读回执」可关。', '群聊 @：群聊输入 @ 弹出成员列表（第一项「所有人」），选了自动插入；气泡里 @ 高亮。被 @ 的成员会回复，@所有人 时大家都回应；群成员也会 @你，会弹「有人@你」并高亮。', '拍一拍：双击聊天里的头像（对方的或自己的）：出现「你拍了拍「某某」」，头像抖一下，TA可能吐槽、回一句或拍回来；TA也会主动拍你（「某某」拍了拍你）。设置 → 聊天 →「拍一拍后缀」可以加自己的后缀，如「的小脑袋」。', '红包可以拆开：点TA的红包弹出微信样式的红包，点「開」转一下后显示金额，聊天里出现「你领取了某某的红包」，红包变成已领取；你发的红包可填金额（选填），TA会写 [领红包] 来领，显示「某某领取了你的红包」。', '转账收款 / 退还：点TA的转账打开收款页（待你收款 / 收款 / 退还），收了以后你这边出现「已收款」气泡、原转账显示已被接收；你给TA的转账由TA按性格决定收下还是退还。', '位置消息：位置气泡下面带地址，点开是模拟地图（街道 + 大头针 + 地名地址 + 距离），「导航」只是提示，不会真的导航。', '提示音：发送和收到消息有很短的提示音（WebAudio 生成），设置 → 聊天 →「消息提示音」可关，默认开。', '消息置顶：长按消息 →「置顶」，聊天顶部出现置顶条，点一下跳到那条；多条置顶时显示 1/2，每点一次换下一条；点 ✕ 取消当前这条。', '字体与气泡细调：设置 → 聊天 →「字体与气泡」：字体大小、气泡圆角、消息间距三个滑块，上面有实时预览，所有聊天生效；联系人的气泡皮肤仍会叠加在上面。', '日/夜快速切换：在手机里两根手指同时轻点两下，或长按页面顶部标题栏，即可切换夜间模式（两指滑动不会误触发）。'] },
     { v: '1.3.7', d: '2026-12-15', items: ['新增「语音通话」：聊天加号面板第二页 →「语音通话」打给TA；TA也会主动来电（亲密度越高越常打，可在 TA的设定 关掉「主动来电」）。通话中有计时，TA说的话以字幕文字一句句出现，你打字回话；有静音 / 免提按钮。来电有铃声和震动（来电界面右上角可关铃声）', '挂断后聊天里留下通话记录（通话时长 / 已取消 / 已拒绝 / 未接听），点开能看这通电话说了什么，TA之后也会记得', '新增「气泡皮肤」：TA的设定 →「气泡皮肤」，粉 / 蓝 / 绿 / 紫 / 黑夜、圆角大 / 方角 / 描边 / 渐变 / 便签，只对这个人的聊天生效；部分皮肤要亲密度解锁'] },
     { v: '1.3.6', d: '2026-12-15', items: ['新增「备注」：TA的设定 → 备注，可随时改，留空显示原名；聊天列表、聊天标题、气泡名字、人物列表都显示备注，生成时仍用真名。登角色的号时可以给角色的联系人改备注（按账号分开保存）', '新增群聊管理：群聊菜单 →「群聊设置」，群主可设置管理员、踢人、禁言（10分钟～永久）、全员禁言；管理员可禁言 / 踢出普通成员；名字旁显示群主 / 管理员标签', '被禁言、被踢出的成员不会在群聊回复里说话；你被禁言时输入框显示「你已被禁言」'] },
@@ -1036,7 +1037,10 @@ ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    // 1.3.9 拍一拍等：角色可以选择不回应（[无回应]）
+    const NR = /\[\s*无回应\s*\]/;
+    const noResp = NR.test(t);
+    let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
     log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
@@ -1044,6 +1048,7 @@ ${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}$
     let wantCall = false;
     if (!c.group) { const cs0 = callTagStrip(log); log = cs0.log; wantCall = cs0.want; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
+    if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
@@ -1309,6 +1314,7 @@ const I = {
     trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>'),
     download: sv('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
     wand: sv('<path d="M4 20L15 9M13 7l4 4"/><path d="M18 3v3M16.5 4.5h3M20 9.5v2M19 10.5h2M10 3.5v2M9 4.5h2"/>'),
+    wallet: sv('<path d="M5 7.5h12.5a2.5 2.5 0 0 1 2.5 2.5v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V7a2.5 2.5 0 0 1 2.5-2.5H16v3"/><path d="M20 11.5h-3.5a1.75 1.75 0 0 0 0 3.5H20"/>'),
     upload: sv('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>'),
 };
 // 底部栏（实心）
@@ -1446,14 +1452,20 @@ function bindPinch(el) {
     el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0 > 10) { e.preventDefault(); const k = dist() / d0, s = S(); s.miniW = w0 * k; s.miniH = h0 * k; fit(); } });
     const end = e => { if (pts.delete(e.pointerId) && pts.size < 2 && d0) { d0 = 0; saveSettings(); } };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('touchmove', e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    // 1.3.9：不能阻塞滚动的 touchmove 只在小窗模式下挂上（全屏时一直挂着会让所有页面滑动都要等 JS，卡顿）
+    const tm = e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); };
+    let on = false;
+    pinchSync = () => { const m = root.classList.contains('pp-mini'); if (m === on) return; on = m; if (m) el.addEventListener('touchmove', tm, { passive: false }); else el.removeEventListener('touchmove', tm, { passive: false }); };
+    pinchSync();
 }
+let pinchSync = () => {};
 function fit() {
     if (!root) return;
     setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
     root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
+    try { pinchSync(); } catch (e) { /* ignore */ }
     if (s.mini) {
         root.classList.add('pp-framed');
         const pw = Math.round(Math.max(180, Math.min(w - 8, s.miniW))), phh = Math.round(Math.max(240, Math.min(h - 40, s.miniH))); s.miniW = pw; s.miniH = phh;
@@ -1752,7 +1764,7 @@ function bubbleHTML(x, c, opt = {}) {
         default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${atHTML(x.text, c)}</div>`;
     }
     if (x.fwd) inner = `<div class="pp-fwdw"><div class="pp-fwd">转发自「${esc(dnName(x.fwd.from))}」</div>${inner}</div>`;
-    const rd = x.me && x.u && !c.group && opt.i != null && opt.read ? `<div class="pp-rd${x.rd || opt.i < opt.readTo ? ' pp-rd-y' : ''}">${x.rd || opt.i < opt.readTo ? '已读' : '未读'}</div>` : '';
+    const rd = x.me && x.u && opt.i != null && opt.read ? rdHTML(x, c, opt.i < opt.readTo) : '';
     const qb = x.quote && x.quote.text ? quoteHTML(x.quote) : '';
     const showAv = !x.me || opt.myAv;
     const gb = k => c.group ? gBadge(c, k) : '';
@@ -1802,7 +1814,7 @@ function openChat(c) {
         const draw = () => {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
-            const read = !c.group && csOf(c).read !== false;
+            const read = readOn(c);
             body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + rrBarHTML(c);
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
@@ -1828,6 +1840,7 @@ function openChat(c) {
         applySkin(pg, c);
         const manual = () => !c.group && personEdit(c).kind === 'manual';
         let asThem = false;
+        const payMe = () => !(manual() && asThem);   // 以TA的身份发（手动模式）不动我的零钱
         const whoBtn = pg.querySelector('.pp-ci-who');
         const upWho = () => { if (!whoBtn) return; pg.classList.toggle('pp-manual', manual()); whoBtn.innerHTML = avatarHTML(asThem ? c : { owner: true, name: ownerName() }, 'pp-av28'); whoBtn.title = asThem ? `以「${c.name}」的身份发` : '以「我」的身份发'; };
         if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
@@ -1894,14 +1907,19 @@ function openChat(c) {
         };
         // 已读：对方回复后自动已读；或者随机 2-6 秒后变成「已读」
         const armRead = m => {
-            if (c.group || m.k === 'pat') return;
-            setTimeout(() => { if (m.rd) return; m.rd = 1; saveData(); const i = (c.log || []).indexOf(m); const e = i >= 0 && pg.isConnected && body.querySelector(`[data-i="${i}"] .pp-rd`); if (e) { e.textContent = '已读'; e.classList.add('pp-rd-y'); } }, 2000 + Math.random() * 4000);
+            if (m.k === 'pat') return;
+            const upd = () => { const i = (c.log || []).indexOf(m); const e = i >= 0 && pg.isConnected && body.querySelector(`[data-i="${i}"] .pp-rd`); if (e) { const t = rdText(m, c, false); e.textContent = t; e.classList.toggle('pp-rd-y', t !== '未读'); } };
+            if (!c.group) { setTimeout(() => { if (m.rd) return; m.rd = 1; saveData(); upd(); }, 2000 + Math.random() * 4000); return; }
+            // 群聊：先一部分人已读，过几秒全部已读
+            const all = gReaders(c);
+            setTimeout(() => { if ((+m.rd || 0) >= all) return; m.rd = Math.max(+m.rd || 0, Math.max(1, Math.ceil(all * (0.3 + Math.random() * 0.4)))); saveData(); upd(); }, 2000 + Math.random() * 3000);
+            setTimeout(() => { m.rd = all; saveData(); upd(); }, 6000 + Math.random() * 5000);
         };
-        const askReply = async hint => {
+        const askReply = async (hint, quiet) => {
             if (manual()) return;
-            const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+            const typing = el(!quiet && typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             let r = null;
-            try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
+            try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && (r.length || r.call) && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
             if (r && r.length) {
@@ -1926,7 +1944,7 @@ function openChat(c) {
             const t = all.length && all[all.length - 1].querySelector('.pp-av'); if (t) shakeAv(t); else if (nb[0]) shakeAv(nb[nb.length - 1]);
             navVib(); void i;
             if (to === '@self' || manual()) return;
-            clearTimeout(patT); patT = setTimeout(() => askReply('[拍一拍]'), 1500);
+            clearTimeout(patT); patT = setTimeout(() => askReply('[拍一拍]', true), 1500);   // 1.3.9：TA按性格决定理不理（可能回 [无回应]）
         };
         body.addEventListener('click', e => {
             if (pg._sel) return;
@@ -2005,8 +2023,20 @@ function openChat(c) {
             const b = e.target.closest('.pp-cp-i'); if (!b) return;
             const k = b.dataset.k;
             if (k === 'img') { const r = await dialog({ title: '发送照片', fields: [{ k: 'v', ph: '照片里拍的是什么' }], ok: '发送' }); if (r && r.v) send({ k: 'img', text: r.v }); }
-            else if (k === 'hb') { const r = await dialog({ title: '发红包', fields: [{ k: 'a', ph: '金额（选填，如 6.66）' }, { k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (r) { const a = (+String(r.a || '').replace(/[^\d.]/g, '') || 0); send(Object.assign({ k: 'hb', text: r.v || '恭喜发财，大吉大利' }, a > 0 ? { amount: a.toFixed(2) } : {})); } }
-            else if (k === 'tf') { const r = await dialog({ title: '转账', fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (r && r.a) send({ k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n }); }
+            else if (k === 'hb') {
+                const r = await dialog({ title: '发红包', text: `零钱余额 ¥${yuan(walOf().bal)}`, fields: [{ k: 'a', ph: '金额（选填，不填随机，如 6.66）' }, { k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (!r) return;
+                const item = { k: 'hb', text: r.v || '恭喜发财，大吉大利', id: uid() };
+                const f = fen(r.a) || fen(hbAmt(item)); item.amount = yuan(f);
+                if (payMe()) { if (!(await walEnsure(f))) return; walAdd(-f, c.group ? `发红包到群「${c.name}」` : `发红包给${dn(c)}`, null, 'hb:' + item.id); }
+                send(item);
+            }
+            else if (k === 'tf') {
+                const r = await dialog({ title: '转账', text: `零钱余额 ¥${yuan(walOf().bal)}`, fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (!r || !r.a) return;
+                const f = fen(r.a); if (!f) { toast('请输入金额'); return; }
+                const item = { k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n, id: uid() };
+                if (payMe()) { if (!(await walEnsure(f))) return; walAdd(-f, c.group ? `转账到群「${c.name}」` : `转账给${dn(c)}`, null, 'tf:' + item.id); }
+                send(item);
+            }
             else if (k === 'loc') { const r = await dialog({ title: '发送位置', fields: [{ k: 'v', ph: '地点名称' }], ok: '发送' }); if (r && r.v) send({ k: 'loc', text: r.v }); }
             else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); delete c.rr; saveData(); draw(); } }
             else if (k === 'rr') { pg.classList.remove('pp-panel-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); pg._reroll && pg._reroll(); }
@@ -2060,6 +2090,7 @@ function bindChatX(pg, c, h) {
         const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');   // genReply 里已经按剧情时间盖好时间（可能插了新的时间条）
+            if (!out.length) throw new Error('对方这次没有回应，保留原来的回复');
             r.at = c.log.length - out.length;
             r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
         } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
@@ -2347,6 +2378,15 @@ function patText(x, c) {
     if (me) return `「${who}」拍了拍你${S().patSuffix || ''}`;
     return to === x.from ? `「${who}」拍了拍自己` : `「${who}」拍了拍「${dnName(to)}」`;
 }
+/* ---------- 已读（1.3.9：群聊也有，私聊 / 群聊各自可关） ---------- */
+function readOn(c) { return !!c && csOf(c).read !== false; }
+function gReaders(c) { return Math.max(1, (c.members || []).filter(m => !(c.kicked || []).includes(m)).length); }
+function rdText(x, c, done) {
+    if (!c.group) return done || x.rd ? '已读' : '未读';
+    const all = gReaders(c), n = done ? all : Math.min(all, +x.rd || 0);
+    return n >= all ? '全部已读' : n > 0 ? `${n}人已读` : '未读';
+}
+function rdHTML(x, c, done) { const t = rdText(x, c, done); return `<div class="pp-rd${t !== '未读' ? ' pp-rd-y' : ''}">${t}</div>`; }
 /* ---------- 红包 ---------- */
 function hbAmt(x) { if (x.amount && +x.amount > 0) return (+x.amount).toFixed(2); const h = hash(msgId(x)); return (1 + (h % 6600) / 100).toFixed(2); }
 function hbgetText(x, c) {
@@ -2395,6 +2435,7 @@ function applyTags(c, log) {
         if (x.k === 'tfok' || x.k === 'tfback') {
             const tf = findPending('tf', !x.me, m => !m.st && !m.tfact); if (!tf) return;
             const act = x.k === 'tfok' ? 'ok' : 'back'; tf.st = act;
+            if (act === 'back' && tf.me) walAdd(fen(tf.amount), `${c.group ? dnName(x.from) : dn(c)}退还的转账`, null, 'tfback:' + msgId(tf));   // 1.3.9 退回零钱
             const words = String(x.text || '').trim();
             x.k = 'tf'; x.tfact = act; x.amount = tf.amount; x.ref = msgId(tf); x.text = '';
             out.push(x);
@@ -2411,7 +2452,11 @@ function evtRules(c) {
     const who = c.group ? '群成员' : `「${c.name}」`, sp = c.group ? '成员名' : c.name;
     const r = [];
     const last = [...log].reverse().find(x => x.t === 'msg');
-    if (last && last.me && last.k === 'pat') r.push(`“我”刚刚${last.to === '@self' ? '拍了拍自己' : `拍了拍「${last.to || c.name}」`}（微信的「拍一拍」）：${c.group ? '被拍的人' : '对方'}可以吐槽、回一句，或者拍回去（单独一行写「${sp}：[拍一拍]」）。`);
+    if (last && last.me && last.k === 'pat') {
+        let n = 0; for (let i = log.length - 1; i >= 0; i--) { const x = log[i]; if (x.t !== 'msg') continue; if (x.me && x.k === 'pat') n++; else break; }
+        const who2 = c.group ? '被拍的人' : '对方';
+        r.push(`“我”刚刚${last.to === '@self' ? '拍了拍自己' : `拍了拍「${last.to || c.name}」`}${n > 1 ? `（连着拍了${n}下）` : ''}（微信的「拍一拍」）。${who2}完全按自己的性格、和“我”的关系、此刻的心情决定怎么反应，不是每次都要理：可以吐槽或回一句；可以拍回去（单独一行写「${sp}：[拍一拍]」）；也可以不理——不想回应就只输出一行「[无回应]」，别的什么都不写。`);
+    }
     const hb = log.filter(x => x.t === 'msg' && x.me && x.k === 'hb' && !x.open).pop();
     if (hb) r.push(`“我”发的红包（${hb.text || '恭喜发财'}）还没人领：${who}想领就单独写一行「${sp}：[领红包]」，可以顺便说句话。`);
     const tf = log.filter(x => x.t === 'msg' && x.me && x.k === 'tf' && !x.st && !x.tfact).pop();
@@ -2576,6 +2621,7 @@ function openHongbao(c, x, done) {
             const tm = phoneStamp(c);
             c.log.push({ t: 'msg', me: true, from: '我', k: 'hbget', ref: msgId(x), amt, owner: x.from || c.name, tm, u: 1 });
             delete c.rr; c.last = '你领取了' + sname + '的红包'; c.time = tm; saveData();
+            walAdd(fen(amt), `${sname}的红包`, null, 'hbget:' + msgId(x));   // 1.3.9 存入零钱
             const box = ov.querySelector('.pp-hbo'); box.classList.add('pp-hbo-done'); box.innerHTML = detail();
             if (done) done();
         }, 900);
@@ -2601,6 +2647,7 @@ ${st === 'ok' && !mine ? '<p class="pp-tfp-tip">已存入零钱</p>' : ''}<div c
                 x.st = a; const tm = phoneStamp(c);
                 c.log.push({ t: 'msg', me: true, from: '我', k: 'tf', tfact: a, amount: x.amount, ref: msgId(x), tm, u: 1 });
                 delete c.rr; c.last = a === 'ok' ? '[已收款]' : '[已退还]'; c.time = tm; saveData();
+                if (a === 'ok') walAdd(fen(x.amount), `${other}的转账`, null, 'tfok:' + msgId(x));   // 1.3.9 存入零钱
                 toast(a === 'ok' ? '已收款' : '已退还'); draw(); if (done) done();
             };
             const ok = pg.querySelector('.pp-tfp-ok'); if (ok) ok.addEventListener('click', () => act('ok'));
@@ -2634,6 +2681,59 @@ function pinBarHTML(c, k) {
     const i = ((k % ps.length) + ps.length) % ps.length;
     const x = (c.log || []).find(m => m.id === ps[i]); if (!x) return '';
     return `<div class="pp-pin-m" role="button"><span class="pp-pin-ic">${I.pin || '📌'}</span><div class="pp-pin-t"><b>${esc(x.me ? ownerName() : (c.group ? dnName(x.from) : dn(c)))}</b>：${esc(clip(x.k === 'text' ? x.text : previewOf(x), 40))}</div>${ps.length > 1 ? `<em class="pp-pin-n">${i + 1}/${ps.length}</em>` : ''}</div><button type="button" class="pp-pin-x" aria-label="取消置顶">✕</button>`;
+}
+
+/* ===== 34_wallet.js ===== */
+/* ---------------- 1.3.9 零钱：领TA的红包 / 收TA的转账 加钱，发红包 / 转账 扣钱，转账被退还退回；按账号分开保存 ---------------- */
+// 金额一律按「分」存整数，避免小数误差
+function walOf() {
+    const w = D.wallet && typeof D.wallet === 'object' ? D.wallet : (D.wallet = {});
+    w.bal = Math.round(+w.bal || 0);
+    if (!Array.isArray(w.rec)) w.rec = [];
+    return w;
+}
+function walTime() { const d = new Date(); return `${d.getMonth() + 1}月${d.getDate()}日 ${nowHM()}`; }
+function fen(v) { const n = Math.round((+String(v == null ? '' : v).replace(/[^\d.]/g, '') || 0) * 100); return n > 0 ? n : 0; }
+function yuan(f) { return ((+f || 0) / 100).toFixed(2); }
+// 记一笔（f 正 = 收入，负 = 支出）；ref 相同的只记一次
+function walAdd(f, src, tm, ref) {
+    const w = walOf(); f = Math.round(+f || 0); if (!f) return w.bal;
+    if (ref && w.rec.some(r => r.ref === ref)) return w.bal;
+    w.bal += f;
+    w.rec.unshift({ amt: f, src: String(src || ''), tm: tm || walTime(), ts: Date.now(), ref: ref || '', bal: w.bal });
+    if (w.rec.length > 300) w.rec.length = 300;
+    saveData();
+    return w.bal;
+}
+// 付款前检查：不够时提示「零钱不足」并给一个简单的充值框；够了返回 true
+async function walEnsure(f) {
+    const w = walOf(); if (w.bal >= f) return true;
+    toast('零钱不足');
+    const lack = f - w.bal;
+    const r = await dialog({ title: '零钱不足', text: `当前零钱 ¥${yuan(w.bal)}，还差 ¥${yuan(lack)}。先充值一点？`, fields: [{ k: 'a', ph: '充值金额（元）', val: yuan(lack) }], ok: '充值' });
+    if (!r) return false;
+    const add = fen(r.a); if (!add) { toast('请输入充值金额'); return false; }
+    walAdd(add, '充值');
+    if (walOf().bal < f) { toast('零钱不足'); return false; }
+    toast('已充值 ¥' + yuan(add), true);
+    return true;
+}
+function openWallet() {
+    push(pg => {
+        pg.classList.add('pp-gray', 'pp-walpg');
+        const draw = () => {
+            const w = walOf();
+            pg.innerHTML = `${header('零钱')}<div class="pp-scroll pp-wal"><div class="pp-wal-top"><span class="pp-wal-ic">${I.wallet}</span><p>我的零钱</p><div class="pp-wal-b">¥${yuan(w.bal)}</div><button type="button" class="pp-wal-in">充值</button></div>
+<div class="pp-set-h">零钱明细</div><div class="pp-wal-list">${w.rec.length ? w.rec.map(r => `<div class="pp-wal-r"><div class="pp-wal-rm"><b>${esc(r.src)}</b><time>${esc(r.tm || '')}</time></div><em class="${r.amt > 0 ? 'pp-wal-p' : ''}">${r.amt > 0 ? '+' : '-'}${yuan(Math.abs(r.amt))}</em></div>`).join('') : '<p class="pp-wal-none">还没有零钱记录</p>'}</div></div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-wal-in').addEventListener('click', async () => {
+                const r = await dialog({ title: '充值', fields: [{ k: 'a', ph: '充值金额（元）' }], ok: '充值' });
+                if (!r) return; const f = fen(r.a); if (!f) return toast('请输入充值金额');
+                walAdd(f, '充值'); toast('已充值 ¥' + yuan(f), true); draw();
+            });
+        };
+        draw();
+    });
 }
 
 /* ===== 35_stickers.js ===== */
@@ -3872,9 +3972,11 @@ function openGroupSettings(g, onChange) {
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list">${keys.map(k => { const p = k === GME ? { owner: true, name: ownerName() } : personForName(k); const mu = gMutedUntil(g, k); const muteTxt = mu ? `禁言中 · ${muteLeft(mu)}` : (gIsMuted(g, k) ? '全员禁言中' : ''); return `<button type="button" class="pp-gs-m" data-k="${esc(k)}">${avatarHTML(p, 'pp-av38')}<span class="pp-gs-n"><b>${esc(gName(k))}${k === GME ? '（我）' : ''}</b>${gBadge(g, k)}</span>${muteTxt ? `<small class="pp-gs-mu">${esc(muteTxt)}</small>` : ''}</button>`; }).join('')}</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
             pg.querySelector('.pp-gs-all').addEventListener('change', e => { if (!gCan(g, GME, null, 'muteAll')) { e.target.checked = !!g.muteAll; return toast('只有群主和管理员可以全员禁言'); } gMuteAll(g, e.target.checked); after(); });
+            pg.querySelector('.pp-gs-read').addEventListener('change', e => { csOf(g).read = e.target.checked; saveData(); toast(e.target.checked ? '已开启已读回执' : '已关闭已读回执'); if (onChange) onChange(); });
             pg.querySelectorAll('.pp-gs-m').forEach(b => b.addEventListener('click', () => memberSheet(b.dataset.k)));
         };
         const after = () => { draw(); refreshTab(); if (onChange) onChange(); };
@@ -4318,9 +4420,9 @@ function openSkinPage(p, after) {
         pg.classList.add('pp-gray', 'pp-skinpg');
         const draw = () => {
             const v = intimOf(p.id), cur = skinOf(p);
-            pg.innerHTML = `${header('气泡皮肤')}<div class="pp-scroll"><p class="pp-skin-tip">只对和「${esc(dn(p))}」的聊天生效 · 当前亲密度 <b>${v}</b></p><div class="pp-skin-grid">${SKINS.map(([k, n, need]) => {
+            pg.innerHTML = `${header('气泡皮肤')}<div class="pp-scroll pp-skin-sc"><p class="pp-skin-tip">只对和「${esc(dn(p))}」的聊天生效 · 当前亲密度 <b>${v}</b></p><div class="pp-skin-grid">${SKINS.map(([k, n, need]) => {
                 const lock = v < need;
-                return `<button type="button" class="pp-skin-i ${k === cur ? 'pp-on' : ''} ${lock ? 'pp-lock' : ''}" data-k="${k}">${skinPreview(k)}<span class="pp-skin-n">${lock ? '🔒 ' : ''}${n}${k === cur ? '<em>使用中</em>' : ''}</span>${lock ? `<small>亲密度达到${need}解锁</small>` : ''}</button>`;
+                return `<button type="button" class="pp-skin-i ${k === cur ? 'pp-on' : ''} ${lock ? 'pp-skin-lk' : ''}" data-k="${k}">${skinPreview(k)}<span class="pp-skin-n">${lock ? '🔒 ' : ''}${n}${k === cur ? '<em>使用中</em>' : ''}</span>${lock ? `<small>亲密度达到${need}解锁</small>` : ''}</button>`;
             }).join('')}</div></div>`;
             bindBack(pg);
         };
@@ -4632,7 +4734,7 @@ function tabMe(page) {
 <div class="pp-me"><div class="pp-me-top">${avatarHTML({ owner: true, name: ch.name }, 'pp-av74')}<div class="pp-me-info"><b>${esc(ownerName())}</b><span>ID:${ownerId()} <button type="button" class="pp-ib pp-me-cp">${I.copy}</button></span></div><button type="button" class="pp-opill pp-me-gift">${giftColor()}</button><button type="button" class="pp-opill pp-me-edit">编辑资料</button></div>
 <div class="pp-stats"><div class="pp-st-go" data-t="0"><b>${(D.posts || []).length}</b><span>香香饭</span></div><div><b>${heat}</b><span>热度</span></div><div class="pp-st-go" data-t="2"><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div class="pp-st-go" data-t="1"><b>${(D.extra || []).length}</b><span>关注</span></div></div>
 <button type="button" class="pp-vip"><span class="pp-crown"><svg viewBox="0 0 40 30"><path d="M3 8l9 7 8-12 8 12 9-7-3 19H6z" fill="#3a2424"/></svg></span><b>年度会员限时优惠</b><span class="pp-chev">${I.chevR}</span></button>
-<div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
+<div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['wallet', '零钱', I.wallet], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
     page.querySelector('.pp-me-cp').addEventListener('click', e => { e.stopPropagation(); copyText(ownerId()); });
     page.querySelector('.pp-me-top .pp-av').addEventListener('click', openMyHome);
     page.querySelector('.pp-me-info b').addEventListener('click', openMyHome);
@@ -4643,7 +4745,7 @@ function tabMe(page) {
     page.querySelector('.pp-vip').addEventListener('click', () => toast('这不是你的手机，就别帮TA充会员啦'));
     page.querySelectorAll('.pp-gi').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
-        ({ persona: openPersonas, bg: pickBg, more: openMore, sos: openSos, fb: openFeedback, vf: openVerify, teen: openTeen })[k]();
+        ({ persona: openPersonas, bg: pickBg, wallet: openWallet, more: openMore, sos: openSos, fb: openFeedback, vf: openVerify, teen: openTeen })[k]();
     }));
 }
 function giftColor() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="4" rx="1" fill="#f0584a"/><rect x="5" y="13" width="14" height="7.5" rx="1" fill="#f0584a"/><rect x="11" y="9" width="2" height="11.5" fill="#ffc94a"/><path d="M12 9c-1-3-5-4-5-1.5S11 9 12 9zm0 0c1-3 5-4 5-1.5S13 9 12 9z" fill="#ffc94a"/></svg>'; }

@@ -15,6 +15,15 @@ function patText(x, c) {
     if (me) return `「${who}」拍了拍你${S().patSuffix || ''}`;
     return to === x.from ? `「${who}」拍了拍自己` : `「${who}」拍了拍「${dnName(to)}」`;
 }
+/* ---------- 已读（1.3.9：群聊也有，私聊 / 群聊各自可关） ---------- */
+function readOn(c) { return !!c && csOf(c).read !== false; }
+function gReaders(c) { return Math.max(1, (c.members || []).filter(m => !(c.kicked || []).includes(m)).length); }
+function rdText(x, c, done) {
+    if (!c.group) return done || x.rd ? '已读' : '未读';
+    const all = gReaders(c), n = done ? all : Math.min(all, +x.rd || 0);
+    return n >= all ? '全部已读' : n > 0 ? `${n}人已读` : '未读';
+}
+function rdHTML(x, c, done) { const t = rdText(x, c, done); return `<div class="pp-rd${t !== '未读' ? ' pp-rd-y' : ''}">${t}</div>`; }
 /* ---------- 红包 ---------- */
 function hbAmt(x) { if (x.amount && +x.amount > 0) return (+x.amount).toFixed(2); const h = hash(msgId(x)); return (1 + (h % 6600) / 100).toFixed(2); }
 function hbgetText(x, c) {
@@ -63,6 +72,7 @@ function applyTags(c, log) {
         if (x.k === 'tfok' || x.k === 'tfback') {
             const tf = findPending('tf', !x.me, m => !m.st && !m.tfact); if (!tf) return;
             const act = x.k === 'tfok' ? 'ok' : 'back'; tf.st = act;
+            if (act === 'back' && tf.me) walAdd(fen(tf.amount), `${c.group ? dnName(x.from) : dn(c)}退还的转账`, null, 'tfback:' + msgId(tf));   // 1.3.9 退回零钱
             const words = String(x.text || '').trim();
             x.k = 'tf'; x.tfact = act; x.amount = tf.amount; x.ref = msgId(tf); x.text = '';
             out.push(x);
@@ -79,7 +89,11 @@ function evtRules(c) {
     const who = c.group ? '群成员' : `「${c.name}」`, sp = c.group ? '成员名' : c.name;
     const r = [];
     const last = [...log].reverse().find(x => x.t === 'msg');
-    if (last && last.me && last.k === 'pat') r.push(`“我”刚刚${last.to === '@self' ? '拍了拍自己' : `拍了拍「${last.to || c.name}」`}（微信的「拍一拍」）：${c.group ? '被拍的人' : '对方'}可以吐槽、回一句，或者拍回去（单独一行写「${sp}：[拍一拍]」）。`);
+    if (last && last.me && last.k === 'pat') {
+        let n = 0; for (let i = log.length - 1; i >= 0; i--) { const x = log[i]; if (x.t !== 'msg') continue; if (x.me && x.k === 'pat') n++; else break; }
+        const who2 = c.group ? '被拍的人' : '对方';
+        r.push(`“我”刚刚${last.to === '@self' ? '拍了拍自己' : `拍了拍「${last.to || c.name}」`}${n > 1 ? `（连着拍了${n}下）` : ''}（微信的「拍一拍」）。${who2}完全按自己的性格、和“我”的关系、此刻的心情决定怎么反应，不是每次都要理：可以吐槽或回一句；可以拍回去（单独一行写「${sp}：[拍一拍]」）；也可以不理——不想回应就只输出一行「[无回应]」，别的什么都不写。`);
+    }
     const hb = log.filter(x => x.t === 'msg' && x.me && x.k === 'hb' && !x.open).pop();
     if (hb) r.push(`“我”发的红包（${hb.text || '恭喜发财'}）还没人领：${who}想领就单独写一行「${sp}：[领红包]」，可以顺便说句话。`);
     const tf = log.filter(x => x.t === 'msg' && x.me && x.k === 'tf' && !x.st && !x.tfact).pop();
@@ -244,6 +258,7 @@ function openHongbao(c, x, done) {
             const tm = phoneStamp(c);
             c.log.push({ t: 'msg', me: true, from: '我', k: 'hbget', ref: msgId(x), amt, owner: x.from || c.name, tm, u: 1 });
             delete c.rr; c.last = '你领取了' + sname + '的红包'; c.time = tm; saveData();
+            walAdd(fen(amt), `${sname}的红包`, null, 'hbget:' + msgId(x));   // 1.3.9 存入零钱
             const box = ov.querySelector('.pp-hbo'); box.classList.add('pp-hbo-done'); box.innerHTML = detail();
             if (done) done();
         }, 900);
@@ -269,6 +284,7 @@ ${st === 'ok' && !mine ? '<p class="pp-tfp-tip">已存入零钱</p>' : ''}<div c
                 x.st = a; const tm = phoneStamp(c);
                 c.log.push({ t: 'msg', me: true, from: '我', k: 'tf', tfact: a, amount: x.amount, ref: msgId(x), tm, u: 1 });
                 delete c.rr; c.last = a === 'ok' ? '[已收款]' : '[已退还]'; c.time = tm; saveData();
+                if (a === 'ok') walAdd(fen(x.amount), `${other}的转账`, null, 'tfok:' + msgId(x));   // 1.3.9 存入零钱
                 toast(a === 'ok' ? '已收款' : '已退还'); draw(); if (done) done();
             };
             const ok = pg.querySelector('.pp-tfp-ok'); if (ok) ok.addEventListener('click', () => act('ok'));

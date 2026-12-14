@@ -60,7 +60,7 @@ function bubbleHTML(x, c, opt = {}) {
         default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${atHTML(x.text, c)}</div>`;
     }
     if (x.fwd) inner = `<div class="pp-fwdw"><div class="pp-fwd">转发自「${esc(dnName(x.fwd.from))}」</div>${inner}</div>`;
-    const rd = x.me && x.u && !c.group && opt.i != null && opt.read ? `<div class="pp-rd${x.rd || opt.i < opt.readTo ? ' pp-rd-y' : ''}">${x.rd || opt.i < opt.readTo ? '已读' : '未读'}</div>` : '';
+    const rd = x.me && x.u && opt.i != null && opt.read ? rdHTML(x, c, opt.i < opt.readTo) : '';
     const qb = x.quote && x.quote.text ? quoteHTML(x.quote) : '';
     const showAv = !x.me || opt.myAv;
     const gb = k => c.group ? gBadge(c, k) : '';
@@ -110,7 +110,7 @@ function openChat(c) {
         const draw = () => {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
-            const read = !c.group && csOf(c).read !== false;
+            const read = readOn(c);
             body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + rrBarHTML(c);
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
@@ -136,6 +136,7 @@ function openChat(c) {
         applySkin(pg, c);
         const manual = () => !c.group && personEdit(c).kind === 'manual';
         let asThem = false;
+        const payMe = () => !(manual() && asThem);   // 以TA的身份发（手动模式）不动我的零钱
         const whoBtn = pg.querySelector('.pp-ci-who');
         const upWho = () => { if (!whoBtn) return; pg.classList.toggle('pp-manual', manual()); whoBtn.innerHTML = avatarHTML(asThem ? c : { owner: true, name: ownerName() }, 'pp-av28'); whoBtn.title = asThem ? `以「${c.name}」的身份发` : '以「我」的身份发'; };
         if (whoBtn) whoBtn.addEventListener('click', () => { asThem = !asThem; upWho(); toast(asThem ? `现在以「${c.name}」的身份发消息` : '现在以「我」的身份发消息'); });
@@ -202,14 +203,19 @@ function openChat(c) {
         };
         // 已读：对方回复后自动已读；或者随机 2-6 秒后变成「已读」
         const armRead = m => {
-            if (c.group || m.k === 'pat') return;
-            setTimeout(() => { if (m.rd) return; m.rd = 1; saveData(); const i = (c.log || []).indexOf(m); const e = i >= 0 && pg.isConnected && body.querySelector(`[data-i="${i}"] .pp-rd`); if (e) { e.textContent = '已读'; e.classList.add('pp-rd-y'); } }, 2000 + Math.random() * 4000);
+            if (m.k === 'pat') return;
+            const upd = () => { const i = (c.log || []).indexOf(m); const e = i >= 0 && pg.isConnected && body.querySelector(`[data-i="${i}"] .pp-rd`); if (e) { const t = rdText(m, c, false); e.textContent = t; e.classList.toggle('pp-rd-y', t !== '未读'); } };
+            if (!c.group) { setTimeout(() => { if (m.rd) return; m.rd = 1; saveData(); upd(); }, 2000 + Math.random() * 4000); return; }
+            // 群聊：先一部分人已读，过几秒全部已读
+            const all = gReaders(c);
+            setTimeout(() => { if ((+m.rd || 0) >= all) return; m.rd = Math.max(+m.rd || 0, Math.max(1, Math.ceil(all * (0.3 + Math.random() * 0.4)))); saveData(); upd(); }, 2000 + Math.random() * 3000);
+            setTimeout(() => { m.rd = all; saveData(); upd(); }, 6000 + Math.random() * 5000);
         };
-        const askReply = async hint => {
+        const askReply = async (hint, quiet) => {
             if (manual()) return;
-            const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
+            const typing = el(!quiet && typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             let r = null;
-            try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
+            try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && (r.length || r.call) && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
             if (r && r.length) {
@@ -234,7 +240,7 @@ function openChat(c) {
             const t = all.length && all[all.length - 1].querySelector('.pp-av'); if (t) shakeAv(t); else if (nb[0]) shakeAv(nb[nb.length - 1]);
             navVib(); void i;
             if (to === '@self' || manual()) return;
-            clearTimeout(patT); patT = setTimeout(() => askReply('[拍一拍]'), 1500);
+            clearTimeout(patT); patT = setTimeout(() => askReply('[拍一拍]', true), 1500);   // 1.3.9：TA按性格决定理不理（可能回 [无回应]）
         };
         body.addEventListener('click', e => {
             if (pg._sel) return;
@@ -313,8 +319,20 @@ function openChat(c) {
             const b = e.target.closest('.pp-cp-i'); if (!b) return;
             const k = b.dataset.k;
             if (k === 'img') { const r = await dialog({ title: '发送照片', fields: [{ k: 'v', ph: '照片里拍的是什么' }], ok: '发送' }); if (r && r.v) send({ k: 'img', text: r.v }); }
-            else if (k === 'hb') { const r = await dialog({ title: '发红包', fields: [{ k: 'a', ph: '金额（选填，如 6.66）' }, { k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (r) { const a = (+String(r.a || '').replace(/[^\d.]/g, '') || 0); send(Object.assign({ k: 'hb', text: r.v || '恭喜发财，大吉大利' }, a > 0 ? { amount: a.toFixed(2) } : {})); } }
-            else if (k === 'tf') { const r = await dialog({ title: '转账', fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (r && r.a) send({ k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n }); }
+            else if (k === 'hb') {
+                const r = await dialog({ title: '发红包', text: `零钱余额 ¥${yuan(walOf().bal)}`, fields: [{ k: 'a', ph: '金额（选填，不填随机，如 6.66）' }, { k: 'v', ph: '恭喜发财，大吉大利' }], ok: '塞进红包' }); if (!r) return;
+                const item = { k: 'hb', text: r.v || '恭喜发财，大吉大利', id: uid() };
+                const f = fen(r.a) || fen(hbAmt(item)); item.amount = yuan(f);
+                if (payMe()) { if (!(await walEnsure(f))) return; walAdd(-f, c.group ? `发红包到群「${c.name}」` : `发红包给${dn(c)}`, null, 'hb:' + item.id); }
+                send(item);
+            }
+            else if (k === 'tf') {
+                const r = await dialog({ title: '转账', text: `零钱余额 ¥${yuan(walOf().bal)}`, fields: [{ k: 'a', ph: '金额' }, { k: 'n', ph: '备注（选填）' }], ok: '转账' }); if (!r || !r.a) return;
+                const f = fen(r.a); if (!f) { toast('请输入金额'); return; }
+                const item = { k: 'tf', amount: r.a.replace(/[^\d.]/g, '') || '0', text: r.n, id: uid() };
+                if (payMe()) { if (!(await walEnsure(f))) return; walAdd(-f, c.group ? `转账到群「${c.name}」` : `转账给${dn(c)}`, null, 'tf:' + item.id); }
+                send(item);
+            }
             else if (k === 'loc') { const r = await dialog({ title: '发送位置', fields: [{ k: 'v', ph: '地点名称' }], ok: '发送' }); if (r && r.v) send({ k: 'loc', text: r.v }); }
             else if (k === 'date') { const r = await dialog({ title: '添加日期', fields: [{ k: 'v', ph: '如：第二天 早上8:30', val: nowHM() }], ok: '添加' }); if (r && r.v) { (c.log = c.log || []).push({ t: 'time', text: r.v }); delete c.rr; saveData(); draw(); } }
             else if (k === 'rr') { pg.classList.remove('pp-panel-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); pg._reroll && pg._reroll(); }

@@ -53,6 +53,7 @@ const I = {
     trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>'),
     download: sv('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
     wand: sv('<path d="M4 20L15 9M13 7l4 4"/><path d="M18 3v3M16.5 4.5h3M20 9.5v2M19 10.5h2M10 3.5v2M9 4.5h2"/>'),
+    wallet: sv('<path d="M5 7.5h12.5a2.5 2.5 0 0 1 2.5 2.5v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V7a2.5 2.5 0 0 1 2.5-2.5H16v3"/><path d="M20 11.5h-3.5a1.75 1.75 0 0 0 0 3.5H20"/>'),
     upload: sv('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>'),
 };
 // 底部栏（实心）
@@ -190,14 +191,20 @@ function bindPinch(el) {
     el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0 > 10) { e.preventDefault(); const k = dist() / d0, s = S(); s.miniW = w0 * k; s.miniH = h0 * k; fit(); } });
     const end = e => { if (pts.delete(e.pointerId) && pts.size < 2 && d0) { d0 = 0; saveSettings(); } };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('touchmove', e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    // 1.3.9：不能阻塞滚动的 touchmove 只在小窗模式下挂上（全屏时一直挂着会让所有页面滑动都要等 JS，卡顿）
+    const tm = e => { if (root.classList.contains('pp-mini') && e.touches.length > 1) e.preventDefault(); };
+    let on = false;
+    pinchSync = () => { const m = root.classList.contains('pp-mini'); if (m === on) return; on = m; if (m) el.addEventListener('touchmove', tm, { passive: false }); else el.removeEventListener('touchmove', tm, { passive: false }); };
+    pinchSync();
 }
+let pinchSync = () => {};
 function fit() {
     if (!root) return;
     setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
     root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
+    try { pinchSync(); } catch (e) { /* ignore */ }
     if (s.mini) {
         root.classList.add('pp-framed');
         const pw = Math.round(Math.max(180, Math.min(w - 8, s.miniW))), phh = Math.round(Math.max(240, Math.min(h - 40, s.miniH))); s.miniW = pw; s.miniH = phh;

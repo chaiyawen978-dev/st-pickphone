@@ -139,7 +139,10 @@ ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    // 1.3.9 拍一拍等：角色可以选择不回应（[无回应]）
+    const NR = /\[\s*无回应\s*\]/;
+    const noResp = NR.test(t);
+    let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
     log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
@@ -147,6 +150,7 @@ ${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}$
     let wantCall = false;
     if (!c.group) { const cs0 = callTagStrip(log); log = cs0.log; wantCall = cs0.want; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
+    if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });

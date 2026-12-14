@@ -150,9 +150,14 @@
 #pp-root .pp-mrow time { font-size: 10px; color: rgba(40, 50, 60, .5); flex: none; padding-bottom: 0; line-height: 1; }
 #pp-root .pp-mrow time:empty { display: none; }
 #pp-root .pp-bb { position: relative; background: #fff; color: #222; font-size: var(--pp-fs, 15px); line-height: 1.3; padding: 8px 10px; min-height: 36px; border-radius: 6px var(--pp-br, 18px) var(--pp-br, 18px) var(--pp-br, 18px); word-break: break-word; white-space: pre-wrap; box-shadow: none; }
-#pp-root .pp-bb::before { content: ''; position: absolute; top: -4px; left: -2px; width: 11px; height: 10px; background: inherit; clip-path: polygon(0 0, 100% 50%, 100% 100%, 25% 100%); }
+#pp-root .pp-bb::before { content: ''; position: absolute; top: -4px; left: -2px; right: auto; bottom: auto; width: 11px; height: 10px; border: 0; border-radius: 0; box-shadow: none; background: inherit; -webkit-clip-path: polygon(0 0, 100% 50%, 100% 100%, 25% 100%); clip-path: polygon(0 0, 100% 50%, 100% 100%, 25% 100%); pointer-events: none; }
 #pp-root .pp-msg.pp-r .pp-bb { background: #fbe54f; border-radius: var(--pp-br, 18px) 6px var(--pp-br, 18px) var(--pp-br, 18px); }
-#pp-root .pp-msg.pp-r .pp-bb::before { left: auto; right: -3px; clip-path: polygon(100% 0, 0 50%, 0 100%, 75% 100%); }
+#pp-root .pp-msg.pp-r .pp-bb::before { left: auto; right: -3px; -webkit-clip-path: polygon(100% 0, 0 50%, 0 100%, 75% 100%); clip-path: polygon(100% 0, 0 50%, 0 100%, 75% 100%); }
+/* 1.3.9 旧内核不认 clip-path 时：小尾巴改成一个转 45° 的小方块（不会变成一大块白色） */
+@supports not ((clip-path: polygon(0 0, 1px 0, 0 1px)) or (-webkit-clip-path: polygon(0 0, 1px 0, 0 1px))) {
+#pp-root .pp-bb::before { top: 4px; left: -3px; width: 8px; height: 8px; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+#pp-root .pp-msg.pp-r .pp-bb::before { left: auto; right: -3px; }
+}
 #pp-root .pp-mv-txt::before { display: none; }
 #pp-root .pp-chat-body.pp-big .pp-bb { font-size: calc(var(--pp-fs, 15px) + 2.5px); }
 #pp-root .pp-mvoice { display: flex; gap: 8px; align-items: center; }
@@ -1193,10 +1198,10 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 /* 1.3.7 气泡皮肤（挂在聊天页 / 预览上：.pp-skin-xxx） */
 #pp-root .pp-skin-tip { padding: 12px 16px 4px; font-size: 13px; color: #8e8e93; }
 #pp-root .pp-skin-tip b { color: #ff5a7a; }
-#pp-root .pp-skin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 14px 24px; }
-#pp-root .pp-skin-i { display: flex; flex-direction: column; align-items: stretch; background: #fff; border-radius: 14px; padding: 8px 8px 10px; border: 2px solid transparent; text-align: left; position: relative; }
+#pp-root .pp-skin-grid { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; gap: 10px; padding: 10px 14px calc(28px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-skin-i { display: flex; flex-direction: column; align-items: stretch; background: #fff; border-radius: 14px; padding: 8px 8px 10px; border: 2px solid transparent; text-align: left; position: relative; touch-action: pan-y; contain: layout paint; }
 #pp-root .pp-skin-i.pp-on { border-color: #f5cf2a; }
-#pp-root .pp-skin-i.pp-lock .pp-skin-pv { opacity: .45; }
+#pp-root .pp-skin-i.pp-skin-lk .pp-skin-pv { opacity: .45; }
 #pp-root .pp-skin-pv { background: #eef0f3; border-radius: 10px; padding: 10px 8px 4px; pointer-events: none; }
 #pp-root .pp-skin-pv .pp-msg { margin: 0 0 8px; padding: 0; }
 #pp-root .pp-skin-pv .pp-bb { font-size: 13px; min-height: 30px; padding: 6px 9px; }
@@ -1220,7 +1225,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-skin-line .pp-msg.pp-r .pp-bb { background: #fffbe3; color: #222; border: 1.5px solid #d9a900; }
 #pp-root .pp-skin-grad .pp-msg.pp-l .pp-bb { background: linear-gradient(135deg, #e0f4ff, #fde4f0); color: #222; }
 #pp-root .pp-skin-grad .pp-msg.pp-r .pp-bb { background: linear-gradient(135deg, #6a7ff0, #9b5fd0); color: #fff; }
-#pp-root .pp-skin-note .pp-msg .pp-bb { border-radius: 2px; box-shadow: 2px 3px 0 rgba(0, 0, 0, .1); font-family: "Kaiti SC", "STKaiti", "KaiTi", serif; }
+#pp-root .pp-skin-note .pp-msg .pp-bb { border-radius: 2px; border-bottom: 2px solid rgba(0, 0, 0, .08); font-family: "Kaiti SC", "STKaiti", "KaiTi", serif; }
 #pp-root .pp-skin-note .pp-msg.pp-l .pp-bb { background: #fff7b0; color: #3b3320; border-left: 4px solid #f2d14b; }
 #pp-root .pp-skin-note .pp-msg.pp-r .pp-bb { background: #ffdcea; color: #44262f; border-right: 4px solid #f59bbd; }
 #pp-root .pp-skin-pink .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-blue .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-purple .pp-msg.pp-r .pp-bb .pp-tr, #pp-root .pp-skin-night .pp-msg .pp-bb .pp-tr, #pp-root .pp-skin-grad .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(255, 255, 255, .72); border-top-color: rgba(255, 255, 255, .25); }
@@ -1345,3 +1350,26 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-set-btn { display: block; width: calc(100% - 28px); margin: 8px 14px 20px; height: 44px; border: 0; border-radius: 12px; background: #fff; color: #e95d55; font-size: 15px; }
 #pp-root .pp-set-v { margin-left: auto; margin-right: 4px; color: #999; font-size: 13px; }
 #pp-root .pp-set-sub { display: block; font-size: 11px; color: #aaa; margin-top: 2px; }
+/* 1.3.9 全屏子页面：滚动区高度由页面 top/bottom 撑开，flex 子项可收缩；底部留出安全区，最后一行不被挡 */
+#pp-root .pp-page > .pp-scroll { min-height: 0; -webkit-flex: 1 1 0%; flex: 1 1 0%; }
+#pp-root .pp-srch-list, #pp-root .pp-fw-list, #pp-root .pp-wal-list { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-gs { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-page > .pp-scroll.pp-set { padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-gs .pp-set-card + .pp-set-card { margin-top: 12px; }
+/* 1.3.9 零钱 */
+#pp-root .pp-wal { padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#pp-root .pp-wal-top { background: #fff; border-radius: 18px; margin-top: 12px; padding: 26px 16px 22px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+#pp-root .pp-wal-ic { width: 54px; height: 54px; border-radius: 50%; background: #07c160; color: #fff; display: flex; align-items: center; justify-content: center; }
+#pp-root .pp-wal-ic svg { width: 30px; height: 30px; }
+#pp-root .pp-wal-top p { margin-top: 12px; font-size: 14px; color: #555; }
+#pp-root .pp-wal-b { margin-top: 6px; font-size: 34px; font-weight: 600; color: #111; font-variant-numeric: tabular-nums; }
+#pp-root .pp-wal-in { margin-top: 18px; width: 180px; height: 42px; border-radius: 8px; background: #07c160; color: #fff; font-size: 16px; font-weight: 600; }
+#pp-root .pp-wal-list { background: #fff; border-radius: 18px; padding-top: 4px; padding-left: 14px; padding-right: 14px; }
+#pp-root .pp-wal-r { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f2f2f2; }
+#pp-root .pp-wal-r:last-child { border-bottom: 0; }
+#pp-root .pp-wal-rm { flex: 1; min-width: 0; margin-right: 10px; }
+#pp-root .pp-wal-rm b { display: block; font-weight: 400; font-size: 15px; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pp-root .pp-wal-rm time { display: block; margin-top: 3px; font-size: 12px; color: #aaa; }
+#pp-root .pp-wal-r em { font-style: normal; font-size: 16px; font-weight: 600; color: #222; font-variant-numeric: tabular-nums; }
+#pp-root .pp-wal-r em.pp-wal-p { color: #f0a020; }
+#pp-root .pp-wal-none { text-align: center; color: #aaa; font-size: 13px; padding: 28px 0; }

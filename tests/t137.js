@@ -102,7 +102,7 @@ const setup = () => {
   ok(/默认/.test(await p.$eval(top + ' .pp-st-r[data-k="skin"]', e => e.textContent)), 'TA的设定有「气泡皮肤」行');
   await p.screenshot({ path: OUT + 't137-ta.png' });
   await p.tap(top + ' .pp-st-r[data-k="skin"]'); await p.waitForSelector(top + ' .pp-skin-grid'); await p.waitForTimeout(400);
-  const locked = await p.$$eval(top + ' .pp-skin-i.pp-lock', e => e.map(x => x.dataset.k));
+  const locked = await p.$$eval(top + ' .pp-skin-i.pp-skin-lk', e => e.map(x => x.dataset.k));
   ok(locked.includes('note') && /亲密度达到200解锁/.test(await p.$eval(top + ' .pp-skin-i[data-k="note"]', e => e.textContent)), '便签锁定，显示「亲密度达到200解锁」 ' + JSON.stringify(locked));
   await p.screenshot({ path: OUT + 't137-skins.png' });
   await p.tap(top + ' .pp-skin-i[data-k="note"]'); await p.waitForTimeout(300);
