@@ -766,6 +766,9 @@ function parseLog(text, meNames, opt) {
         // 模型把中文翻译单独写成「翻译：……」一行：并到上一条原文下面
         if (nat && TR_WHO.test(who)) { const pv = out[out.length - 1]; const tx = stripNarr(body.replace(/^\|{3}/, '')); if (pv && pv.t === 'msg' && !pv.tr && pv.k === 'text' && tx) pv.tr = tx; continue; }
         const item = { t: 'msg', from: who, me: me.has(who) };
+        // 引用：[引用:被引用消息的前几个字]正文
+        const qm = body.match(/^[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/i);
+        if (qm) { body = body.slice(qm[0].length).trim(); const qs = qm[1].replace(/^["“「『]|["”」』]$/g, '').trim(); if (qs) item.qRaw = qs; if (!body) continue; }
         const isNat = !!(nat && nat(who, item.me));
         const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
         if (sm && SPECIAL[sm[1]]) {
@@ -787,6 +790,7 @@ function parseLog(text, meNames, opt) {
         const pv = out[out.length - 1];
         if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; continue; }   // 翻译另起了一行
         if (tr) item.tr = tr;
+        if (item.qRaw) { out.push(item); continue; }
         if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
@@ -798,6 +802,7 @@ function logToText(log, meName, otherName, plain) {
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
         const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
-        return `${who}：${tag}${body}`;
+        const q = x.quote && x.quote.text ? (plain ? `「引用 ${x.quote.from}：${clip(x.quote.text, 30)}」` : `[引用:${clip(x.quote.text, 30).replace(/[\[\]]/g, '')}]`) : '';
+        return `${who}：${q}${tag}${body}`;
     }).join('\n');
 }

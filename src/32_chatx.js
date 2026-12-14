@@ -41,18 +41,19 @@ function bindChatX(pg, c, h) {
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
     pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };
-    // 长按
-    let lpT = 0, lpXY = null, lpFired = false;
-    const target = e => e.target.closest('.pp-chat-inner [data-i]');
-    scroller.addEventListener('pointerdown', e => {
-        lpFired = false; if (pg._sel) return;
-        const t = target(e); if (!t) return;
-        lpXY = [e.clientX, e.clientY];
-        lpT = setTimeout(() => { lpFired = true; msgMenu(+t.dataset.i); }, 480);
-    });
+    // 长按（约 450ms，手指移动就取消）：触屏用 touch 事件，鼠标用 pointer
+    let lpT = 0, lpXY = null, lpFired = false, lpTouch = 0;
+    const target = e => e.target.closest && e.target.closest('.pp-chat-inner [data-i]');
     const cancel = () => { clearTimeout(lpT); lpT = 0; };
-    scroller.addEventListener('pointermove', e => { if (lpT && lpXY && Math.abs(e.clientX - lpXY[0]) + Math.abs(e.clientY - lpXY[1]) > 8) cancel(); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => scroller.addEventListener(t, cancel));
+    const arm = (t, x, y) => { lpFired = false; cancel(); if (pg._sel || !t) return; lpXY = [x, y]; lpT = setTimeout(() => { lpT = 0; lpFired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } msgMenu(+t.dataset.i); }, 450); };
+    const moved = (x, y) => { if (lpT && lpXY && Math.abs(x - lpXY[0]) + Math.abs(y - lpXY[1]) > 10) cancel(); };
+    scroller.addEventListener('touchstart', e => { lpTouch = Date.now(); if (e.touches.length !== 1) return cancel(); const p = e.touches[0]; arm(target(e), p.clientX, p.clientY); }, { passive: true });
+    scroller.addEventListener('touchmove', e => { const p = e.touches[0]; if (p) moved(p.clientX, p.clientY); }, { passive: true });
+    scroller.addEventListener('touchend', e => { cancel(); if (lpFired && e.cancelable) e.preventDefault(); }, { passive: false });
+    scroller.addEventListener('touchcancel', cancel, { passive: true });
+    scroller.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lpTouch < 800) return; arm(target(e), e.clientX, e.clientY); });
+    scroller.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') moved(e.clientX, e.clientY); });
+    ['pointerup', 'pointerleave'].forEach(t => scroller.addEventListener(t, e => { if (e.pointerType !== 'touch') cancel(); }));
     scroller.addEventListener('scroll', cancel, { passive: true });
     scroller.addEventListener('contextmenu', e => { const t = target(e); if (!t) return; e.preventDefault(); cancel(); if (!pg._sel && !lpFired) { lpFired = true; msgMenu(+t.dataset.i); } });
     scroller.addEventListener('click', e => {
@@ -68,6 +69,7 @@ function bindChatX(pg, c, h) {
     function msgMenu(i) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
+        if (x.t === 'msg' && x.k !== 'recall' && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
         if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
         if (rrOk(c) && i >= c.rr.at) {
             items.push({ label: '重回（重新生成这批回复）', fn: reroll });

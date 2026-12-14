@@ -1091,3 +1091,13 @@
 #pp-root .pp-spanel, #pp-root .pp-gpanel, #pp-root .pp-share-txt, #pp-root .pp-ep-s { overscroll-behavior: contain; }
 #pp-root button, #pp-root [role="button"], #pp-root .pp-tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
+/* 1.3.5 引用 */
+#pp-root .pp-quote { max-width: 100%; margin: 0 0 4px; padding: 5px 9px; border-radius: 8px; background: rgba(0,0,0,.06); color: #8a8a8a; font-size: 12px; line-height: 1.45; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; cursor: pointer; }
+#pp-root .pp-quote b { font-weight: 600; color: #777; }
+#pp-root .pp-qbar { display: none; align-items: center; gap: 6px; margin: 6px 12px 0; padding: 6px 6px 6px 10px; border-radius: 10px; background: #f2f2f2; color: #777; font-size: 12px; }
+#pp-root .pp-chatpage.pp-quoting .pp-qbar { display: flex; }
+#pp-root .pp-qbar-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pp-root .pp-qbar-t b { color: #555; font-weight: 600; }
+#pp-root .pp-qbar-x { flex: none; width: 24px; height: 24px; font-size: 13px; color: #999; }
+#pp-root .pp-msg.pp-flash .pp-bb, #pp-root .pp-msg.pp-flash .pp-mb > div:last-child { animation: ppFlash 1.2s ease; }
+@keyframes ppFlash { 0%, 60% { box-shadow: 0 0 0 3px rgba(255, 196, 0, .55); } 100% { box-shadow: 0 0 0 0 rgba(255, 196, 0, 0); } }

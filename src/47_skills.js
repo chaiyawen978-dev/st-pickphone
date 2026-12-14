@@ -48,6 +48,7 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     const tm = phoneStamp(c, { chip: true });   // 隔了很久：插一个剧情时间的时间条
     log.forEach(x => { x.from = c.name; x.tm = tm; x.hi = true; });
     c.log.push(...log);
+    log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     delete c.rr; delete c.hiFail;
     c.last = previewOf(log[log.length - 1]); c.time = tm;
     c.hiAt = Date.now(); c.unread = (c.unread || 0) + log.length;

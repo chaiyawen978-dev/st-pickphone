@@ -786,6 +786,9 @@ function parseLog(text, meNames, opt) {
         // 模型把中文翻译单独写成「翻译：……」一行：并到上一条原文下面
         if (nat && TR_WHO.test(who)) { const pv = out[out.length - 1]; const tx = stripNarr(body.replace(/^\|{3}/, '')); if (pv && pv.t === 'msg' && !pv.tr && pv.k === 'text' && tx) pv.tr = tx; continue; }
         const item = { t: 'msg', from: who, me: me.has(who) };
+        // 引用：[引用:被引用消息的前几个字]正文
+        const qm = body.match(/^[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/i);
+        if (qm) { body = body.slice(qm[0].length).trim(); const qs = qm[1].replace(/^["“「『]|["”」』]$/g, '').trim(); if (qs) item.qRaw = qs; if (!body) continue; }
         const isNat = !!(nat && nat(who, item.me));
         const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
         if (sm && SPECIAL[sm[1]]) {
@@ -807,6 +810,7 @@ function parseLog(text, meNames, opt) {
         const pv = out[out.length - 1];
         if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; continue; }   // 翻译另起了一行
         if (tr) item.tr = tr;
+        if (item.qRaw) { out.push(item); continue; }
         if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
@@ -818,7 +822,8 @@ function logToText(log, meName, otherName, plain) {
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
         const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
-        return `${who}：${tag}${body}`;
+        const q = x.quote && x.quote.text ? (plain ? `「引用 ${x.quote.from}：${clip(x.quote.text, 30)}」` : `[引用:${clip(x.quote.text, 30).replace(/[\[\]]/g, '')}]`) : '';
+        return `${who}：${q}${tag}${body}`;
     }).join('\n');
 }
 
@@ -987,6 +992,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
+    c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     if (!more) { delete c.memCut; delete c.sums; delete c.sumUpto; delete c.tsrc; }
     touchChat(c);
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
@@ -1000,12 +1006,17 @@ async function genReply(c, text) {
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
+    const lastMe = [...(c.log || [])].reverse().find(x => x.t === 'msg');
+    const uq = lastMe && lastMe.me && lastMe.quote && lastMe.quote.text ? lastMe.quote : null;
+    const qRule = (uq ? `【引用】“我”最后这条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(lastMe)}」。回复必须具体针对被引用的这句话来回应，不要答非所问。\n` : '')
+        + `可以引用：如果想专门回应“我”之前的某一条消息，可以在那条回复的冒号后面先写 [引用:那条消息的前几个字] 再写回复，例如「${c.group ? '某成员' : c.name}：[引用:明天几点]八点吧」。偶尔用，不要每条都引用。\n`;
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
@@ -1017,6 +1028,16 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     saveData();
     maybeSummarize(c);   // 后台总结，不阻塞聊天
     return log;
+}
+// 模型写的 [引用:前几个字] → 找到聊天里对应的那条（优先“我”的消息，从新到旧）
+function resolveQuote(x, c) {
+    const raw = x.qRaw; delete x.qRaw; if (!raw) return;
+    const key = raw.replace(/[…\.。！？!?，,\s]+$/g, '').replace(/\s+/g, '');
+    const log = (c.log || []).filter(m => m.t === 'msg' && m.k !== 'recall');
+    const norm = m => String(previewOf(m) || '').replace(/\s+/g, '');
+    const hit = ms => ms.reverse().find(m => key && (norm(m).indexOf(key) === 0)) || ms.find(m => key && norm(m).indexOf(key) >= 0);
+    const m = hit(log.filter(m => m.me).slice()) || hit(log.slice());
+    x.quote = m ? quoteOf(m, c) : { id: '', from: ownerName(), text: raw };
 }
 function previewOf(x) {
     if (!x) return '';
@@ -1340,11 +1361,11 @@ function mount() {
 // 部分 WebView 会丢掉 touchend 之后的 click：手指没动、400ms 内没收到 click 就补一次（收到了就不补，不会触发两次）
 function bindTapFallback() {
     let tap = null;
-    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true, capture: true });
+    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, t: Date.now() } : null; }, { passive: true, capture: true });
     root.addEventListener('touchmove', e => { const t = e.touches[0]; if (tap && t && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) > 10) tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchcancel', () => { tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchend', () => {
-        const tg = tap && tap.el; tap = null; if (!tg || !tg.closest) return;
+        const tg = tap && Date.now() - tap.t < 450 && tap.el; tap = null; if (!tg || !tg.closest) return;   // 长按不补发
         const b = tg.closest('button, [role="button"], .pp-tab, .pp-ci, .pp-pi'); if (!b || !root.contains(b) || b.disabled) return;
         let got = false; const on = () => { got = true; };
         root.addEventListener('click', on, true);
@@ -1537,7 +1558,9 @@ function actionSheet(items, opt = {}) {
     const l = layer();
     const ov = el(`<div class="pp-ov"><div class="pp-sheet ${opt.noCancel ? 'pp-sheet-tall' : ''}">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}${opt.noCancel ? '' : '<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button>'}</div></div>`);
     l.innerHTML = ''; l.appendChild(ov);
+    const t0 = Date.now();   // 长按打开时，松手那一下的 click 不算（不会立刻点到选项或关掉）
     ov.addEventListener('click', e => {
+        if (Date.now() - t0 < 350) return;
         const b = e.target.closest('.pp-sheet-i');
         if (e.target === ov || (b && b.classList.contains('pp-cancel'))) return closeLayer();
         if (b) { closeLayer(); const it = items[+b.dataset.i]; setTimeout(() => it.fn && it.fn(), 120); }
@@ -1696,9 +1719,16 @@ function bubbleHTML(x, c, opt = {}) {
         case 'loc': inner = `<div class="pp-mloc"><b>${esc(x.text || '位置')}</b><div class="pp-mloc-map">${I.location}</div></div>`; break;
         default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${esc(x.text)}</div>`;
     }
+    const qb = x.quote && x.quote.text ? quoteHTML(x.quote) : '';
     const showAv = !x.me || opt.myAv;
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}">${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}${qb}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
+}
+// 引用：灰色小块，点一下跳到原消息
+function quoteHTML(q) { return `<div class="pp-quote" role="button" data-qid="${esc(q.id || '')}"><b>${esc(q.from || '')}</b>：<span>${esc(clip(q.text, 60))}</span></div>`; }
+function quoteOf(x, c) {
+    if (!x.id) x.id = uid();
+    return { id: x.id, from: x.me ? ownerName() : (x.from || c.name), text: clip(String(previewOf(x) || '').replace(/\s+/g, ' '), 200) };
 }
 function stickerFace(t) {
     const h = hash(t || 'x') % 4;
@@ -1722,7 +1752,7 @@ function openChat(c) {
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -1772,8 +1802,21 @@ function openChat(c) {
         ]));
         // 输入：捡到手机的人冒充机主发消息
         const inp = pg.querySelector('.pp-ci-in');
+        // 引用（长按消息 → 引用）：输入框上面显示预览条
+        let quoting = null;
+        const qbar = pg.querySelector('.pp-qbar');
+        const setQuote = q => { quoting = q; pg.classList.toggle('pp-quoting', !!q); qbar.querySelector('.pp-qbar-t').innerHTML = q ? `<b>${esc(q.from)}</b>：${esc(clip(q.text, 40))}` : ''; };
+        qbar.querySelector('.pp-qbar-x').addEventListener('click', () => setQuote(null));
+        pg._quote = i => { const x = (c.log || [])[i]; if (!x || x.t !== 'msg') return; setQuote(quoteOf(x, c)); saveData(); try { inp.focus(); } catch (e) { /* ignore */ } };
+        body.addEventListener('click', e => {
+            const q = e.target.closest('.pp-quote'); if (!q || pg._sel) return;
+            const id = q.dataset.qid; const t = id && body.querySelector(`[data-mid="${id.replace(/"/g, '')}"]`);
+            if (!t) return toast('原消息找不到了');
+            e.stopPropagation(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.remove('pp-flash'); void t.offsetWidth; t.classList.add('pp-flash'); setTimeout(() => t.classList.remove('pp-flash'), 1300);
+        });
         const send = async (item) => {
             if (!c.log) c.log = [];
+            if (quoting) { item = { ...item, quote: quoting }; setQuote(null); }
             delete c.rr;
             const tm = phoneStamp(c);   // 酒馆剧情往前走了会先插一个新的日期/时间条
             if (manual()) {
@@ -1892,18 +1935,19 @@ function bindChatX(pg, c, h) {
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
     pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };
-    // 长按
-    let lpT = 0, lpXY = null, lpFired = false;
-    const target = e => e.target.closest('.pp-chat-inner [data-i]');
-    scroller.addEventListener('pointerdown', e => {
-        lpFired = false; if (pg._sel) return;
-        const t = target(e); if (!t) return;
-        lpXY = [e.clientX, e.clientY];
-        lpT = setTimeout(() => { lpFired = true; msgMenu(+t.dataset.i); }, 480);
-    });
+    // 长按（约 450ms，手指移动就取消）：触屏用 touch 事件，鼠标用 pointer
+    let lpT = 0, lpXY = null, lpFired = false, lpTouch = 0;
+    const target = e => e.target.closest && e.target.closest('.pp-chat-inner [data-i]');
     const cancel = () => { clearTimeout(lpT); lpT = 0; };
-    scroller.addEventListener('pointermove', e => { if (lpT && lpXY && Math.abs(e.clientX - lpXY[0]) + Math.abs(e.clientY - lpXY[1]) > 8) cancel(); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => scroller.addEventListener(t, cancel));
+    const arm = (t, x, y) => { lpFired = false; cancel(); if (pg._sel || !t) return; lpXY = [x, y]; lpT = setTimeout(() => { lpT = 0; lpFired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } msgMenu(+t.dataset.i); }, 450); };
+    const moved = (x, y) => { if (lpT && lpXY && Math.abs(x - lpXY[0]) + Math.abs(y - lpXY[1]) > 10) cancel(); };
+    scroller.addEventListener('touchstart', e => { lpTouch = Date.now(); if (e.touches.length !== 1) return cancel(); const p = e.touches[0]; arm(target(e), p.clientX, p.clientY); }, { passive: true });
+    scroller.addEventListener('touchmove', e => { const p = e.touches[0]; if (p) moved(p.clientX, p.clientY); }, { passive: true });
+    scroller.addEventListener('touchend', e => { cancel(); if (lpFired && e.cancelable) e.preventDefault(); }, { passive: false });
+    scroller.addEventListener('touchcancel', cancel, { passive: true });
+    scroller.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lpTouch < 800) return; arm(target(e), e.clientX, e.clientY); });
+    scroller.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') moved(e.clientX, e.clientY); });
+    ['pointerup', 'pointerleave'].forEach(t => scroller.addEventListener(t, e => { if (e.pointerType !== 'touch') cancel(); }));
     scroller.addEventListener('scroll', cancel, { passive: true });
     scroller.addEventListener('contextmenu', e => { const t = target(e); if (!t) return; e.preventDefault(); cancel(); if (!pg._sel && !lpFired) { lpFired = true; msgMenu(+t.dataset.i); } });
     scroller.addEventListener('click', e => {
@@ -1919,6 +1963,7 @@ function bindChatX(pg, c, h) {
     function msgMenu(i) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
+        if (x.t === 'msg' && x.k !== 'recall' && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
         if (x.k !== 'recall') items.push({ label: '编辑', fn: () => editMsg(i) });
         if (rrOk(c) && i >= c.rr.at) {
             items.push({ label: '重回（重新生成这批回复）', fn: reroll });
@@ -3326,6 +3371,7 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     const tm = phoneStamp(c, { chip: true });   // 隔了很久：插一个剧情时间的时间条
     log.forEach(x => { x.from = c.name; x.tm = tm; x.hi = true; });
     c.log.push(...log);
+    log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     delete c.rr; delete c.hiFail;
     c.last = previewOf(log[log.length - 1]); c.time = tm;
     c.hiAt = Date.now(); c.unread = (c.unread || 0) + log.length;

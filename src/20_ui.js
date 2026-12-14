@@ -133,11 +133,11 @@ function mount() {
 // 部分 WebView 会丢掉 touchend 之后的 click：手指没动、400ms 内没收到 click 就补一次（收到了就不补，不会触发两次）
 function bindTapFallback() {
     let tap = null;
-    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true, capture: true });
+    root.addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, t: Date.now() } : null; }, { passive: true, capture: true });
     root.addEventListener('touchmove', e => { const t = e.touches[0]; if (tap && t && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) > 10) tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchcancel', () => { tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchend', () => {
-        const tg = tap && tap.el; tap = null; if (!tg || !tg.closest) return;
+        const tg = tap && Date.now() - tap.t < 450 && tap.el; tap = null; if (!tg || !tg.closest) return;   // 长按不补发
         const b = tg.closest('button, [role="button"], .pp-tab, .pp-ci, .pp-pi'); if (!b || !root.contains(b) || b.disabled) return;
         let got = false; const on = () => { got = true; };
         root.addEventListener('click', on, true);
@@ -330,7 +330,9 @@ function actionSheet(items, opt = {}) {
     const l = layer();
     const ov = el(`<div class="pp-ov"><div class="pp-sheet ${opt.noCancel ? 'pp-sheet-tall' : ''}">${items.map((it, i) => `<button type="button" class="pp-sheet-i ${it.danger ? 'pp-red' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}${opt.noCancel ? '' : '<div class="pp-sheet-gap"></div><button type="button" class="pp-sheet-i pp-cancel">取消</button>'}</div></div>`);
     l.innerHTML = ''; l.appendChild(ov);
+    const t0 = Date.now();   // 长按打开时，松手那一下的 click 不算（不会立刻点到选项或关掉）
     ov.addEventListener('click', e => {
+        if (Date.now() - t0 < 350) return;
         const b = e.target.closest('.pp-sheet-i');
         if (e.target === ov || (b && b.classList.contains('pp-cancel'))) return closeLayer();
         if (b) { closeLayer(); const it = items[+b.dataset.i]; setTimeout(() => it.fn && it.fn(), 120); }
