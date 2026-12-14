@@ -9,9 +9,13 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.2', d: '2026-12-14', items: [
+        '「时间模式」「所在地区」「记忆系统」更好找了：TA的设定 里在「角色母语」下面直接加了这三行，点进去就能改（所在地区可搜索）',
+        '设置里的「时间」「记忆系统」两块挪到了「双语翻译」下面',
+    ] },
     { v: '1.3.1', d: '2026-12-14', items: [
         '「角色母语」选项扩到 37 种，带国家 / 地区：新增粤语、繁体中文（台湾）、英语（澳洲）、葡萄牙语（含巴西）、意大利语、荷兰语、瑞典语、挪威语、丹麦语、芬兰语、波兰语、捷克语、希腊语、土耳其语、阿拉伯语、希伯来语、波斯语、印地语、印尼语、马来语、菲律宾语、蒙古语、乌克兰语、匈牙利语、罗马尼亚语、斯瓦希里语，还能自定义；可以搜索',
         '新增「让角色说中文」开关（在角色母语下面）：打开后TA直接说中文、不带翻译；TA的设定 里显示「韩语 · 双语」或「说中文」',
@@ -2636,7 +2640,7 @@ function drawSettingTab(p, body) {
     D.longMem = D.longMem || {};
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}</div>
+<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -2650,6 +2654,10 @@ function settingItem(p, k, pg) {
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);
     if (k === 'lang') return openNatPick(p, () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
+    const reTab = () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
+    if (k === 'tmode') return actionSheet([['real', '现实时间（按所在地区的真实时间走）'], ['story', '跟剧情时间（按酒馆剧情里写的时间）']].map(([v, n]) => ({ label: (timeMode() === v ? '✓ ' : '') + n, fn: () => { S().timeMode = v; saveSettings(); reTab(); toast('时间模式：' + (v === 'real' ? '现实时间' : '跟剧情时间')); } })));
+    if (k === 'tz') return openTzPage(reTab);
+    if (k === 'memsys') return openMemPage(reTab);
     if (k === 'mem') return openMemory(p);
     if (k === 'event') return openEvents(p);
     if (k === 'self') return show('自设', `${u.name}\n\n${u.desc || '（无）'}`);
@@ -3790,14 +3798,14 @@ function openSettings() {
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${followOn() ? 'checked' : ''}><i></i></label></div></div>
-<div class="pp-set-h">时间</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>时间模式</span><div class="pp-seg pp-tm-seg"><button type="button" data-v="real" class="${timeMode() === 'real' ? 'pp-on' : ''}">现实时间</button><button type="button" data-v="story" class="${timeMode() === 'story' ? 'pp-on' : ''}">跟剧情时间</button></div></div><small class="pp-acct-tip pp-tm-tip"></small><div class="pp-mfield pp-tz-f"><span class="pp-mlab">所在地区</span><button type="button" class="pp-tz-box"><span class="pp-tz-cur"></span><em class="pp-tz-now"></em><i class="pp-mdd-t">${I.chevR}</i></button><div class="pp-mdd pp-tz-dd pp-hide"><input type="search" class="pp-mdd-q pp-tz-q" placeholder="搜索国家 / 城市" autocomplete="off"><div class="pp-mdd-list pp-tz-list"></div></div></div></div>
-<div class="pp-set-h">记忆系统</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">双语翻译</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>外国角色双语翻译</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-bi-t" ${s.bi ? 'checked' : ''}><i></i></label></div><small class="pp-acct-tip">开：母语不是中文的人物（打开时自动识别，也可以在「TA的设定 → 角色母语」里改）用母语发消息，气泡里原文下面带中文翻译，点气泡可收起单条翻译。关：所有人都说中文</small></div>
+<div class="pp-set-h">时间</div>
+${tzCardHTML()}
+<div class="pp-set-h">记忆系统</div>
+${memCardHTML()}
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -3880,48 +3888,62 @@ function openSettings() {
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
-        // 时间模式
-        const tmTip = pg.querySelector('.pp-tm-tip');
-        const upTm = () => { tmTip.textContent = timeMode() === 'real' ? '按所在地区的真实时间走，不会跳到剧情里的时间' : '按酒馆剧情里写的时间走（状态栏 / 钟点），剧情往前走时插时间条'; };
-        upTm();
-        pg.querySelectorAll('.pp-tm-seg button').forEach(b => b.addEventListener('click', () => { s.timeMode = b.dataset.v; saveSettings(); pg.querySelectorAll('.pp-tm-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); upTm(); }));
-        // 所在地区：页面里的下拉（搜索 + 高亮），每项显示那里现在的时间
-        const tzDd = pg.querySelector('.pp-tz-dd'), tzL = pg.querySelector('.pp-tz-list'), tzQ = pg.querySelector('.pp-tz-q'), tzBox = pg.querySelector('.pp-tz-box');
-        const tzAll = [['跟随手机', ''], ...TZ_LIST.filter(x => tzOk(x[1]))];
-        const upTzBox = () => { pg.querySelector('.pp-tz-cur').textContent = tzLabel(); pg.querySelector('.pp-tz-now').textContent = `${zHM()} · ${tzOffset()}`; };
-        const drawTz = () => {
-            const q = tzQ.value.trim().toLowerCase(); const cur = tzZone();
-            const list = q ? tzAll.filter(([n, z]) => (n + ' ' + z + ' ' + tzOffset(z)).toLowerCase().includes(q)) : tzAll;
-            tzL.innerHTML = list.map(([n, z]) => `<button type="button" class="pp-mdd-i pp-tz-i ${z === cur ? 'pp-on' : ''}" data-z="${esc(z)}"><span>${esc(n)}</span><em>${zHM(z)} · ${tzOffset(z)}</em></button>`).join('') || '<div class="pp-mdd-empty">没有匹配的地区</div>';
-        };
-        const openTz = on => {
-            tzDd.classList.toggle('pp-hide', !on); tzBox.classList.toggle('pp-on', on);
-            if (on) { drawTz(); const c0 = tzL.querySelector('.pp-on'); if (c0) tzL.scrollTop = c0.offsetTop - tzL.clientHeight / 2 + c0.offsetHeight / 2; }
-        };
-        upTzBox();
-        tzBox.addEventListener('click', () => openTz(tzDd.classList.contains('pp-hide')));
-        tzQ.addEventListener('input', drawTz);
-        tzL.addEventListener('click', e => {
-            const b = e.target.closest('.pp-tz-i'); if (!b) return;
-            s.tz = b.dataset.z; saveSettings(); openTz(false); tzQ.value = ''; upTzBox();
-            const ck = root && root.querySelector('.pp-clock'); if (ck) ck.textContent = nowHM();
-            toast(`已切换到 ${tzLabel()}，现在 ${nowHM()}`);
-        });
-        const tzTick = setInterval(() => { if (!pg.isConnected) return clearInterval(tzTick); upTzBox(); }, 20000);
-        // 记忆系统
-        const memSeg = pg.querySelectorAll('.pp-mem-seg button'), memCw = pg.querySelector('.pp-mem-cw'), memC = pg.querySelector('.pp-mem-c');
-        let memCustom = ![30, 50].includes(+s.mem.every);
-        const upMem = () => { memSeg.forEach(x => x.classList.toggle('pp-on', x.dataset.v === 'c' ? memCustom : !memCustom && +x.dataset.v === +s.mem.every)); memCw.classList.toggle('pp-hide', !memCustom); };
-        upMem();
-        memSeg.forEach(b => b.addEventListener('click', () => { memCustom = b.dataset.v === 'c'; if (!memCustom) { s.mem.every = +b.dataset.v; saveSettings(); } upMem(); if (memCustom) memC.focus(); }));
-        memC.addEventListener('change', () => { const v = Math.round(+memC.value); if (!(v >= 10 && v <= 500)) { toast('请输入 10-500 之间的数字'); memC.value = s.mem.every; return; } s.mem.every = v; saveSettings(); toast(`每 ${v} 条总结一次`); });
-        pg.querySelector('.pp-mem-t').addEventListener('change', e => { s.mem.on = e.target.checked; saveSettings(); });
-        pg.querySelector('.pp-sum-open').addEventListener('click', openSummaries);
+        bindTzCard(pg); bindMemCard(pg);
         pg.querySelector('.pp-follow-t').addEventListener('change', e => { s.follow = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', openChangelog);
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
     });
 }
+
+/* 时间 / 记忆系统 卡片（设置页、TA的设定 共用，1.3.2） */
+function tzCardHTML() { return `<div class="pp-set-card"><div class="pp-set-row"><span>时间模式</span><div class="pp-seg pp-tm-seg"><button type="button" data-v="real" class="${timeMode() === 'real' ? 'pp-on' : ''}">现实时间</button><button type="button" data-v="story" class="${timeMode() === 'story' ? 'pp-on' : ''}">跟剧情时间</button></div></div><small class="pp-acct-tip pp-tm-tip"></small><div class="pp-mfield pp-tz-f"><span class="pp-mlab">所在地区</span><button type="button" class="pp-tz-box"><span class="pp-tz-cur"></span><em class="pp-tz-now"></em><i class="pp-mdd-t">${I.chevR}</i></button><div class="pp-mdd pp-tz-dd pp-hide"><input type="search" class="pp-mdd-q pp-tz-q" placeholder="搜索国家 / 城市" autocomplete="off"><div class="pp-mdd-list pp-tz-list"></div></div></div></div>`; }
+function memCardHTML() { const s = S(); return `<div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>`; }
+function bindTzCard(pg) {
+    const s = S();
+    // 时间模式
+    const tmTip = pg.querySelector('.pp-tm-tip');
+    const upTm = () => { tmTip.textContent = timeMode() === 'real' ? '按所在地区的真实时间走，不会跳到剧情里的时间' : '按酒馆剧情里写的时间走（状态栏 / 钟点），剧情往前走时插时间条'; };
+    upTm();
+    pg.querySelectorAll('.pp-tm-seg button').forEach(b => b.addEventListener('click', () => { s.timeMode = b.dataset.v; saveSettings(); pg.querySelectorAll('.pp-tm-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); upTm(); }));
+    // 所在地区：页面里的下拉（搜索 + 高亮），每项显示那里现在的时间
+    const tzDd = pg.querySelector('.pp-tz-dd'), tzL = pg.querySelector('.pp-tz-list'), tzQ = pg.querySelector('.pp-tz-q'), tzBox = pg.querySelector('.pp-tz-box');
+    const tzAll = [['跟随手机', ''], ...TZ_LIST.filter(x => tzOk(x[1]))];
+    const upTzBox = () => { pg.querySelector('.pp-tz-cur').textContent = tzLabel(); pg.querySelector('.pp-tz-now').textContent = `${zHM()} · ${tzOffset()}`; };
+    const drawTz = () => {
+        const q = tzQ.value.trim().toLowerCase(); const cur = tzZone();
+        const list = q ? tzAll.filter(([n, z]) => (n + ' ' + z + ' ' + tzOffset(z)).toLowerCase().includes(q)) : tzAll;
+        tzL.innerHTML = list.map(([n, z]) => `<button type="button" class="pp-mdd-i pp-tz-i ${z === cur ? 'pp-on' : ''}" data-z="${esc(z)}"><span>${esc(n)}</span><em>${zHM(z)} · ${tzOffset(z)}</em></button>`).join('') || '<div class="pp-mdd-empty">没有匹配的地区</div>';
+    };
+    const openTz = on => {
+        tzDd.classList.toggle('pp-hide', !on); tzBox.classList.toggle('pp-on', on);
+        if (on) { drawTz(); const c0 = tzL.querySelector('.pp-on'); if (c0) tzL.scrollTop = c0.offsetTop - tzL.clientHeight / 2 + c0.offsetHeight / 2; }
+    };
+    upTzBox();
+    tzBox.addEventListener('click', () => openTz(tzDd.classList.contains('pp-hide')));
+    tzQ.addEventListener('input', drawTz);
+    tzL.addEventListener('click', e => {
+        const b = e.target.closest('.pp-tz-i'); if (!b) return;
+        s.tz = b.dataset.z; saveSettings(); openTz(false); tzQ.value = ''; upTzBox();
+        const ck = root && root.querySelector('.pp-clock'); if (ck) ck.textContent = nowHM();
+        toast(`已切换到 ${tzLabel()}，现在 ${nowHM()}`);
+    });
+    const tzTick = setInterval(() => { if (!pg.isConnected) return clearInterval(tzTick); upTzBox(); }, 20000);
+}
+function bindMemCard(pg) {
+    const s = S();
+    // 记忆系统
+    const memSeg = pg.querySelectorAll('.pp-mem-seg button'), memCw = pg.querySelector('.pp-mem-cw'), memC = pg.querySelector('.pp-mem-c');
+    let memCustom = ![30, 50].includes(+s.mem.every);
+    const upMem = () => { memSeg.forEach(x => x.classList.toggle('pp-on', x.dataset.v === 'c' ? memCustom : !memCustom && +x.dataset.v === +s.mem.every)); memCw.classList.toggle('pp-hide', !memCustom); };
+    upMem();
+    memSeg.forEach(b => b.addEventListener('click', () => { memCustom = b.dataset.v === 'c'; if (!memCustom) { s.mem.every = +b.dataset.v; saveSettings(); } upMem(); if (memCustom) memC.focus(); }));
+    memC.addEventListener('change', () => { const v = Math.round(+memC.value); if (!(v >= 10 && v <= 500)) { toast('请输入 10-500 之间的数字'); memC.value = s.mem.every; return; } s.mem.every = v; saveSettings(); toast(`每 ${v} 条总结一次`); });
+    pg.querySelector('.pp-mem-t').addEventListener('change', e => { s.mem.on = e.target.checked; saveSettings(); });
+    pg.querySelector('.pp-sum-open').addEventListener('click', openSummaries);
+}
+/* TA的设定 里的「所在地区」「记忆系统」：单独一页，和设置里同一套 */
+function openTzPage(onDone) { push((pg, entry) => { entry.onPop = onDone; pg.classList.add('pp-gray'); pg.innerHTML = `${header('时间 · 所在地区')}<div class="pp-scroll pp-set"><div class="pp-set-h">时间</div>${tzCardHTML()}</div>`; bindBack(pg); bindTzCard(pg); pg.querySelector('.pp-tz-box').click(); }); }
+function openMemPage(onDone) { push((pg, entry) => { entry.onPop = onDone; pg.classList.add('pp-gray'); pg.innerHTML = `${header('记忆系统')}<div class="pp-scroll pp-set"><div class="pp-set-h">记忆系统</div>${memCardHTML()}</div>`; bindBack(pg); bindMemCard(pg); }); }
 
 /* 聊天总结：查看 / 编辑 / 删除 / 立即总结（当前这部手机的所有聊天） */
 function openSummaries() {
