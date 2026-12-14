@@ -1,4 +1,4 @@
-// v1.3.0 测试：角色母语 + 双语翻译。node tests/t130.js（先在项目根目录起 http.server 8765）
+// v1.3.0/1.3.1 测试：角色母语 + 双语翻译。node tests/t130.js（先在项目根目录起 http.server 8765）
 const { chromium } = require('/workspace/work/pw/node_modules/playwright');
 const OUT = __dirname + '/shots/'; require('fs').mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
@@ -90,13 +90,40 @@ const back = async p => { await p.click(top + ' .pp-back'); await p.waitForTimeo
   await p.click('.pp-rec-i:has-text("金敏俊")'); await p.waitForTimeout(600);
   await p.click(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(300);
   const langRow = await p.$eval(top + ' .pp-st-r[data-k=lang] em', e => e.textContent);
-  ok(langRow === '韩语 · 双语', 'TA的设定 显示「角色母语：韩语 · 双语」');
+  ok(langRow === '韩语 · 双语', 'TA的设定 显示「韩语 · 双语」');
   await shot(p, 't130-ta-setting');
   await p.click(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(500);
   await p.evaluate(() => document.querySelector('.pp-push.pp-in:last-child .pp-ep-nat').scrollIntoView({ block: 'center' }));
   ok((await p.$eval(top + ' .pp-nat-ch .pp-on', e => e.dataset.v)) === 'ko', '编辑人物：母语选中「韩语」');
+  ok((await p.$$(top + ' .pp-nat-ch .pp-chip')).length === 39 && (await p.$eval(top + ' .pp-nat-ch [data-v="pt-br"]', e => e.textContent)) === '葡萄牙语 · 巴西', '编辑人物：37 种语言 + 中文 + 自定义，带国家');
+  await p.fill(top + ' .pp-nat-q', '巴西'); await p.waitForTimeout(200);
+  const vis = await p.$$eval(top + ' .pp-nat-ch .pp-chip', e => e.filter(x => !x.classList.contains('pp-hide')).map(x => x.dataset.v));
+  ok(vis.includes('pt-br') && vis.includes('ko') && vis.length === 2, '搜索「巴西」只剩巴西葡语（和已选中的） ' + vis);
+  await p.fill(top + ' .pp-nat-q', '');
+  ok(!(await p.$(top + ' .pp-tr-ch')), '没有「翻译成」');
   await shot(p, 't130-edit-person');
   await back(p); await back(p);
+  // 1.3.1：让角色说中文
+  await p.click('.pp-tab[data-tab=chat]'); await p.waitForTimeout(300);
+  await p.click('.pp-rec-i:has-text("金敏俊")'); await p.waitForTimeout(600);
+  await p.click(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(300);
+  await p.click(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('.pp-push.pp-in:last-child .pp-zh-row').scrollIntoView({ block: 'center' }));
+  await shot(p, 't131-edit-person');
+  await p.click(top + ' .pp-zh-row .pp-switch i'); await p.click(top + ' .pp-done'); await p.waitForTimeout(500);
+  await back(p); await p.click('.pp-rec-i:has-text("金敏俊")'); await p.waitForTimeout(600); await p.click(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(300);
+  ok((await p.$eval(top + ' .pp-st-r[data-k=lang] em', e => e.textContent)) === '说中文', 'TA的设定 显示「说中文」');
+  await shot(p, 't131-ta-setting');
+  await back(p);
+  await p.evaluate(() => { const m = window.__ppMock; window.__ppMock = async (sys, u, ov) => (/接下来的回复/.test(u) && /「金敏俊」接下来/.test(u)) ? (window.__us.push({ sys, u }), '金敏俊：真的吗？太厉害了') : m(sys, u, ov); });
+  await p.click('.pp-tab[data-tab=chat]'); await p.waitForTimeout(300);
+  await openChatNamed(p, '金敏俊');
+  const nb = (await p.$$(top + ' .pp-bi')).length;
+  await p.fill(top + ' .pp-ci-in', '你好'); await p.press(top + ' .pp-ci-in', 'Enter'); await p.waitForTimeout(900);
+  const zU = await p.evaluate(() => window.__us.filter(x => /接下来的回复/.test(x.u)).pop().u);
+  ok(!/【语言｜最高优先级】/.test(zU), '说中文：提示词没有语言规则');
+  ok((await p.$$(top + ' .pp-bi')).length === nb && (await p.$$eval(top + ' .pp-msg.pp-l .pp-bb', e => e.pop().textContent)) === '真的吗？太厉害了', '说中文：新消息没有翻译行');
+  await back(p);
   // 全局开关：设置里关掉 → 不显示翻译、提示词不带规则
   await p.click('.pp-tab[data-tab=me]'); await p.waitForTimeout(300); await p.click('.pp-gi[data-k=more]'); await p.waitForTimeout(400); await p.click('.pp-ml-i[data-k=acct]'); await p.waitForTimeout(500);
   await p.evaluate(() => document.querySelector('.pp-bi-t').scrollIntoView({ block: 'center' }));

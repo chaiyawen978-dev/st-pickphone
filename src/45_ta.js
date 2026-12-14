@@ -470,7 +470,7 @@ ${natIsUser(p) ? '' : natChipsHTML(p)}
             const vals = { origin: o.value.trim(), setting: set && set !== defSet ? set : '', greet: g.value.trim(), kind, pub };
             if (own) { D.profile.nick = nm !== ch.name ? nm : ''; D.profile.gender = gender; D.profile.avatar = av; Object.assign(D.ownerEdit || (D.ownerEdit = {}), vals); }
             else { p.name = nm; p.gender = gender === '无' ? '' : gender; p.avatar = av; Object.assign(p, vals); }
-            if (natVal) setNative(p, natVal());
+            if (natVal) { setNative(p, natVal()); setSayZh(p, natVal.zh()); }
             saveData(); pop(); refreshTab(); stack.forEach(e => { if (e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); toast('保存成功');
         });
     });

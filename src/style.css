@@ -1079,3 +1079,4 @@
 #pp-root .pp-ep-nat .pp-nat-tip { display: block; margin-top: 6px; font-size: 12px; color: #999; line-height: 1.45; }
 #pp-root .pp-ep-nat .pp-nat-in.pp-hide { display: none; }
 #pp-root .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(0, 0, 0, .45); border-top-color: rgba(0, 0, 0, .1); }
+#pp-root .pp-zh-row { display: flex; flex-direction: row; align-items: center; }

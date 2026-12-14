@@ -1,21 +1,56 @@
 /* ---------------- 角色母语 · 双语翻译（1.3.0，移植自 LUMI 的 v30「角色母语 + 双语翻译」） ----------------
    每个人物（机主 / 联系人）有自己的母语：personEdit(p).native = { k, name?, src: 'auto' | 'ai' | 'user' }。
    母语不是中文时：模型一次输出「原文|||中文」，不多调一次 API；气泡里原文下面一条细线 + 灰色小字翻译，
-   人物层面不能关翻译，单条消息点一下可以收起 / 展开（x.trHide）。全局开关在「设置（账号管理）」里：S().bi。 */
+   人物层面不能关翻译，单条消息点一下可以收起 / 展开（x.trHide）。全局开关在「设置（账号管理）」里：S().bi。
+   1.3.1：语言选项扩到 37 种（带国家 / 地区，可搜索）；新增「让角色说中文」开关 personEdit(p).sayZh：开了就直接说中文、不带翻译，优先于强制双语。 */
 const NATS = [
-    { k: 'ko', lang: '韩语', who: '韩国人', ex: '뭐해? 보고 싶어|||在干嘛？想你了' },
-    { k: 'ja', lang: '日语', who: '日本人', ex: 'まだ起きてるの?|||还没睡吗?' },
-    { k: 'en-us', lang: '英语（美式）', who: '美国人', ex: 'you up? kinda miss you|||还醒着吗？有点想你' },
-    { k: 'en-gb', lang: '英语（英式）', who: '英国人', ex: 'fancy a cuppa later?|||待会儿要不要喝杯茶？' },
-    { k: 'fr', lang: '法语', who: '法国人', ex: 'tu dors déjà ?|||你已经睡了吗？' },
-    { k: 'de', lang: '德语', who: '德国人', ex: 'schläfst du schon?|||你已经睡了吗？' },
-    { k: 'es', lang: '西班牙语', who: '母语是西班牙语的人', ex: '¿todavía no duermes?|||还没睡吗？' },
-    { k: 'ru', lang: '俄语', who: '俄罗斯人', ex: 'ты уже спишь?|||你已经睡了吗？' },
-    { k: 'th', lang: '泰语', who: '泰国人', ex: 'นอนหรือยัง|||睡了吗？' },
-    { k: 'vi', lang: '越南语', who: '越南人', ex: 'ngủ chưa?|||睡了吗？' },
+    { k: 'ko', c: '韩国', lang: '韩语', who: '韩国人', ex: '뭐해? 보고 싶어|||在干嘛？想你了' },
+    { k: 'ja', c: '日本', lang: '日语', who: '日本人', ex: 'まだ起きてるの?|||还没睡吗?' },
+    { k: 'en-us', c: '美国', lang: '英语（美式）', who: '美国人', ex: 'you up? kinda miss you|||还醒着吗？有点想你' },
+    { k: 'en-gb', c: '英国', lang: '英语（英式）', who: '英国人', ex: 'fancy a cuppa later?|||待会儿要不要喝杯茶？' },
+    { k: 'fr', c: '法国', lang: '法语', who: '法国人', ex: 'tu dors déjà ?|||你已经睡了吗？' },
+    { k: 'de', c: '德国', lang: '德语', who: '德国人', ex: 'schläfst du schon?|||你已经睡了吗？' },
+    { k: 'es', c: '西班牙 / 拉美', lang: '西班牙语', who: '母语是西班牙语的人', ex: '¿todavía no duermes?|||还没睡吗？' },
+    { k: 'ru', c: '俄罗斯', lang: '俄语', who: '俄罗斯人', ex: 'ты уже спишь?|||你已经睡了吗？' },
+    { k: 'th', c: '泰国', lang: '泰语', who: '泰国人', ex: 'นอนหรือยัง|||睡了吗？' },
+    { k: 'vi', c: '越南', lang: '越南语', who: '越南人', ex: 'ngủ chưa?|||睡了吗？' },
+    { k: 'yue', c: '中国香港 / 澳门 / 广东', lang: '粤语', who: '香港人', ex: '你喺度做緊乜呀？|||你在干什么呀？' },
+    { k: 'zh-tw', c: '中国台湾', lang: '繁体中文（台湾）', who: '台湾人', ex: '你還沒睡喔？|||你还没睡哦？' },
+    { k: 'en-au', c: '澳大利亚', lang: '英语（澳洲）', who: '澳大利亚人', ex: 'how ya going, mate?|||最近怎么样，伙计？' },
+    { k: 'pt', c: '葡萄牙', lang: '葡萄牙语', who: '葡萄牙人', ex: 'ainda estás acordado?|||你还醒着吗？' },
+    { k: 'pt-br', c: '巴西', lang: '葡萄牙语（巴西）', who: '巴西人', ex: 'tá acordado ainda?|||你还醒着吗？' },
+    { k: 'it', c: '意大利', lang: '意大利语', who: '意大利人', ex: 'sei ancora sveglio?|||你还醒着吗？' },
+    { k: 'nl', c: '荷兰', lang: '荷兰语', who: '荷兰人', ex: 'slaap je al?|||你已经睡了吗？' },
+    { k: 'sv', c: '瑞典', lang: '瑞典语', who: '瑞典人', ex: 'sover du redan?|||你已经睡了吗？' },
+    { k: 'no', c: '挪威', lang: '挪威语', who: '挪威人', ex: 'sover du allerede?|||你已经睡了吗？' },
+    { k: 'da', c: '丹麦', lang: '丹麦语', who: '丹麦人', ex: 'sover du allerede?|||你已经睡了吗？' },
+    { k: 'fi', c: '芬兰', lang: '芬兰语', who: '芬兰人', ex: 'nukutko jo?|||你已经睡了吗？' },
+    { k: 'pl', c: '波兰', lang: '波兰语', who: '波兰人', ex: 'już śpisz?|||你已经睡了吗？' },
+    { k: 'cs', c: '捷克', lang: '捷克语', who: '捷克人', ex: 'už spíš?|||你已经睡了吗？' },
+    { k: 'el', c: '希腊', lang: '希腊语', who: '希腊人', ex: 'κοιμάσαι ήδη;|||你已经睡了吗？' },
+    { k: 'tr', c: '土耳其', lang: '土耳其语', who: '土耳其人', ex: 'uyudun mu?|||你睡了吗？' },
+    { k: 'ar', c: '阿拉伯国家', lang: '阿拉伯语', who: '母语是阿拉伯语的人', ex: 'هل نمت؟|||你睡了吗？' },
+    { k: 'he', c: '以色列', lang: '希伯来语', who: '以色列人', ex: 'אתה כבר ישן?|||你已经睡了吗？' },
+    { k: 'fa', c: '伊朗', lang: '波斯语', who: '伊朗人', ex: 'خوابیدی؟|||你睡了吗？' },
+    { k: 'hi', c: '印度', lang: '印地语', who: '印度人', ex: 'सो गए क्या?|||睡了吗？' },
+    { k: 'id', c: '印度尼西亚', lang: '印尼语', who: '印度尼西亚人', ex: 'udah tidur belum?|||睡了没？' },
+    { k: 'ms', c: '马来西亚', lang: '马来语', who: '马来西亚人', ex: 'dah tidur ke?|||睡了吗？' },
+    { k: 'fil', c: '菲律宾', lang: '菲律宾语', who: '菲律宾人', ex: 'tulog ka na ba?|||你睡了吗？' },
+    { k: 'mn', c: '蒙古国', lang: '蒙古语', who: '蒙古人', ex: 'унтсан уу?|||睡了吗？' },
+    { k: 'uk', c: '乌克兰', lang: '乌克兰语', who: '乌克兰人', ex: 'ти вже спиш?|||你已经睡了吗？' },
+    { k: 'hu', c: '匈牙利', lang: '匈牙利语', who: '匈牙利人', ex: 'alszol már?|||你已经睡了吗？' },
+    { k: 'ro', c: '罗马尼亚', lang: '罗马尼亚语', who: '罗马尼亚人', ex: 'dormi deja?|||你已经睡了吗？' },
+    { k: 'sw', c: '肯尼亚 / 坦桑尼亚', lang: '斯瓦希里语', who: '母语是斯瓦希里语的人', ex: 'umelala?|||你睡了吗？' },
 ];
 // 设置里的选项：中文（不设置）+ 上面这些 + 自定义
-const NAT_OPTS = [['zh', '中文'], ...NATS.map(n => [n.k, n.lang.replace('（', ' · ').replace('）', '')]), ['custom', '自定义']];
+const natShort = n => n.lang.replace('（', ' · ').replace('）', '');
+const NAT_OPTS = [['zh', '中文'], ...NATS.map(n => [n.k, natShort(n)]), ['custom', '自定义']];
+// 选项上显示的名字：语言 · 国家 / 地区
+const natOptText = v => { const n = NATS.find(x => x.k === v); return n ? n.lang.replace(/（.*）/, '') + ' · ' + n.c : v === 'zh' ? '中文 · 中国' : '自定义'; };
+const natOptHay = v => { const n = NATS.find(x => x.k === v); return n ? n.lang + n.c + n.who + v : v === 'zh' ? '中文中国普通话zh' : '自定义custom'; };
+function sayZh(p) { return !!(p && !p.group && personEdit(p).sayZh); }
+// TA的设定 一行的摘要：「韩语 · 双语」/「说中文」/「中文」
+function natSum(p) { return sayZh(p) ? '说中文' : natLabel(p) + (natOf(p) ? ' · 双语' : ''); }
 function biOn() { return S().bi !== false; }
 function natRaw(p) { if (!p || p.group) return null; const n = personEdit(p).native; return n && n.k ? n : null; }
 // 这个人是不是用户本人（用户的消息永远不动）
@@ -23,6 +58,7 @@ function natIsUser(p) { if (!p) return false; if (isOwnerP(p)) return !!(curChar
 function natOf(p) {
     if (!biOn() || !p || p.group || natIsUser(p)) return null;
     natDetect(p);
+    if (sayZh(p)) return null;
     const n = natRaw(p); if (!n || n.k === 'zh') return null;
     if (n.k === 'custom') { const nm = String(n.name || '').trim(); if (!nm || /^(中文|汉语|普通话|简体中文)$/.test(nm)) return null; return { k: 'custom', lang: nm, who: '母语是' + nm + '的人', ex: '' }; }
     return NATS.find(x => x.k === n.k) || null;
@@ -69,6 +105,33 @@ function natGuess(text) {
 // 「韩语」「Korean」「法文」……→ NATS 的 k；中文 → 'zh'；认不出 → ''
 function natKey(s) {
     s = String(s || '').trim(); if (!s) return '';
+    if (/粤|廣東話|广东话|cantonese|^yue/i.test(s)) return 'yue';
+    if (/繁体|繁體|台湾|台灣|taiwan|zh-tw/i.test(s)) return 'zh-tw';
+    if (/澳洲|澳大利亚|australia|en-au/i.test(s)) return 'en-au';
+    if (/巴西|brazil|pt-br/i.test(s)) return 'pt-br';
+    if (/葡萄牙|portug|^pt/i.test(s)) return 'pt';
+    if (/意大利|italian|^it\b/i.test(s)) return 'it';
+    if (/荷兰|dutch|^nl/i.test(s)) return 'nl';
+    if (/瑞典|swedish|^sv/i.test(s)) return 'sv';
+    if (/挪威|norwegian|^no\b/i.test(s)) return 'no';
+    if (/丹麦|danish|^da\b/i.test(s)) return 'da';
+    if (/芬兰|finnish|^fi\b/i.test(s)) return 'fi';
+    if (/波兰|polish|^pl/i.test(s)) return 'pl';
+    if (/捷克|czech|^cs/i.test(s)) return 'cs';
+    if (/希腊|greek|^el\b/i.test(s)) return 'el';
+    if (/土耳其|turkish|^tr\b/i.test(s)) return 'tr';
+    if (/阿拉伯|arabic|^ar\b/i.test(s)) return 'ar';
+    if (/希伯来|hebrew|以色列|^he\b/i.test(s)) return 'he';
+    if (/波斯|伊朗|persian|farsi|^fa\b/i.test(s)) return 'fa';
+    if (/印地|印度语|hindi|^hi\b/i.test(s)) return 'hi';
+    if (/印尼|印度尼西亚|indonesian|^id\b/i.test(s)) return 'id';
+    if (/马来|malay|^ms\b/i.test(s)) return 'ms';
+    if (/菲律宾|他加禄|filipino|tagalog|^fil/i.test(s)) return 'fil';
+    if (/蒙古|mongolian|^mn\b/i.test(s)) return 'mn';
+    if (/乌克兰|ukrain|^uk\b/i.test(s)) return 'uk';
+    if (/匈牙利|hungarian|^hu\b/i.test(s)) return 'hu';
+    if (/罗马尼亚|romanian|^ro\b/i.test(s)) return 'ro';
+    if (/斯瓦希里|swahili|^sw\b/i.test(s)) return 'sw';
     if (/中文|汉语|普通话|国语|chinese|mandarin|^zh/i.test(s)) return 'zh';
     if (/韩|朝鲜|korean|^ko/i.test(s)) return 'ko';
     if (/日|japanese|^ja/i.test(s)) return 'ja';
@@ -208,32 +271,45 @@ function bindTrToggle(pg, c, draw) {
 /* ---------- 设置：TA的设定 / 编辑人物 ---------- */
 function natChipsHTML(p) {
     const n = natRaw(p) || { k: 'zh' }; const cur = n.k || 'zh';
-    return `<div class="pp-f-row pp-f-col pp-ep-nat"><div class="pp-ep-lh"><span>角色母语</span></div><div class="pp-chips-in pp-nat-ch">${NAT_OPTS.map(([v, t]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''}" data-v="${v}">${t}</button>`).join('')}</div><input class="pp-f-in pp-nat-in ${cur === 'custom' ? '' : 'pp-hide'}" maxlength="10" placeholder="语言，比如：粤语 / 意大利语" value="${esc(cur === 'custom' ? n.name || '' : '')}"><small class="pp-nat-tip">${biOn() ? '母语不是中文时，TA会用母语发消息，每条带中文翻译（不能关闭，点气泡可收起单条翻译）' : '「设置」里的双语翻译总开关已关闭，现在所有人都说中文'}</small></div>`;
+    return `<div class="pp-f-row pp-f-col pp-ep-nat"><div class="pp-ep-lh"><span>角色母语</span></div><input class="pp-f-in pp-nat-q" placeholder="搜索语言 / 国家，比如：巴西、粤语"><div class="pp-chips-in pp-nat-ch">${NAT_OPTS.map(([v]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''}" data-v="${v}" data-h="${esc(natOptHay(v))}">${natOptText(v)}</button>`).join('')}</div><input class="pp-f-in pp-nat-in ${cur === 'custom' ? '' : 'pp-hide'}" maxlength="10" placeholder="语言，比如：粤语 / 意大利语" value="${esc(cur === 'custom' ? n.name || '' : '')}"><small class="pp-nat-tip">${biOn() ? '母语不是中文时，TA会用母语发消息，每条带中文翻译（点气泡可收起单条翻译）；想让TA直接说中文就打开下面的开关' : '「设置」里的双语翻译总开关已关闭，现在所有人都说中文'}</small></div>
+<div class="pp-f-row pp-zh-row"><span>让角色说中文</span><label class="pp-switch"><input type="checkbox" class="pp-zh-t" ${sayZh(p) ? 'checked' : ''}><i></i></label></div>`;
 }
 function bindNatChips(pg) {
     let v = (pg.querySelector('.pp-nat-ch .pp-on') || {}).dataset; v = v ? v.v : 'zh';
-    const box = pg.querySelector('.pp-nat-ch'), inp = pg.querySelector('.pp-nat-in');
+    const box = pg.querySelector('.pp-nat-ch'), inp = pg.querySelector('.pp-nat-in'), q = pg.querySelector('.pp-nat-q'), zt = pg.querySelector('.pp-zh-t');
+    q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); box.querySelectorAll('.pp-chip').forEach(b => b.classList.toggle('pp-hide', !!t && !b.dataset.h.toLowerCase().includes(t) && !b.classList.contains('pp-on'))); });
     box.addEventListener('click', e => {
         const b = e.target.closest('.pp-chip'); if (!b) return;
         box.querySelectorAll('.pp-chip').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); });
         v = b.dataset.v; inp.classList.toggle('pp-hide', v !== 'custom'); if (v === 'custom') inp.focus();
     });
-    return () => { if (v === 'custom') { const nm = inp.value.trim(); return nm ? { k: 'custom', name: nm, src: 'user' } : { k: 'zh', src: 'user' }; } return { k: v, src: 'user' }; };
+    const f = () => { if (v === 'custom') { const nm = inp.value.trim(); return nm ? { k: 'custom', name: nm, src: 'user' } : { k: 'zh', src: 'user' }; } return { k: v, src: 'user' }; };
+    f.zh = () => !!(zt && zt.checked);
+    return f;
 }
+function setSayZh(p, on) { const pe = personEdit(p); if (!!pe.sayZh === !!on) return; pe.sayZh = !!on; saveData(); }
 function setNative(p, val) {
     const pe = personEdit(p); const old = JSON.stringify(natRaw(p) || { k: 'zh' });
     pe.native = val; pe.natChk = 1; saveData();
     const now = JSON.stringify(natRaw(p));
     return old.replace(/,"src":"\w+"/, '') !== now.replace(/,"src":"\w+"/, '');
 }
-// TA的设定 里的「角色母语」：小面板选
+// TA的设定 里的「角色母语」：两部分——角色母语（可搜索）/ 让角色说中文
 function openNatPick(p, after) {
-    const items = NAT_OPTS.map(([v, t]) => ({ label: (natLabel(p) === t || (v === 'zh' && natLabel(p) === '中文') ? '✓ ' : '') + t, fn: async () => {
+    actionSheet([
+        { label: '角色母语：' + natLabel(p), fn: () => openNatList(p, after) },
+        { label: '让角色说中文：' + (sayZh(p) ? '开' : '关'), fn: () => { setSayZh(p, !sayZh(p)); toast(sayZh(p) ? '已开启：TA直接说中文，不带翻译' : '已关闭「让角色说中文」'); if (after) after(); } },
+    ], { noCancel: false });
+}
+function openNatList(p, after, kw) {
+    const t = String(kw || '').trim().toLowerCase();
+    const opts = NAT_OPTS.filter(([v]) => !t || v === 'custom' || natOptHay(v).toLowerCase().includes(t));
+    const items = [{ label: t ? '🔍 搜索：' + kw + '（点这里重新搜）' : '🔍 搜索语言 / 国家', fn: async () => { const r = await dialog({ title: '搜索语言 / 国家', fields: [{ k: 'v', ph: '比如：巴西、粤语、意大利', val: kw || '' }], ok: '搜索' }); if (r) openNatList(p, after, r.v); } }].concat(opts.map(([v, tx]) => ({ label: (natLabel(p) === tx || (v === 'zh' && natLabel(p) === '中文') ? '✓ ' : '') + natOptText(v), fn: async () => {
         let val = { k: v, src: 'user' };
         if (v === 'custom') { const r = await dialog({ title: '自定义母语', fields: [{ k: 'v', ph: '语言，比如：粤语 / 意大利语', val: (natRaw(p) || {}).name || '' }], ok: '确定' }); if (!r || !r.v.trim()) return; val = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' }; }
         if (setNative(p, val)) { const n = natOf(p); toast(n ? `已设置：TA之后会说${n.lang}，附中文翻译` : biOn() ? '已改回中文' : '已保存（双语翻译总开关是关的）'); }
         if (after) after();
-    } }));
+    } })));
     actionSheet(items, { noCancel: false });
 }
 // 空间里的文字：「原文|||中文」一行一行显示，翻译是原文下面的灰色小字
