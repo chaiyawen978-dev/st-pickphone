@@ -46,6 +46,7 @@ function personCtx(c) {
     if (!c || c.group) return '';
     const nm = pName(c); const out = [];
     const pe = personEdit(c);
+    const rn = remarkNote(c); if (rn) out.push(rn);
     const st = isOwnerP(c) ? pe.setting : settingOf(c); if (st) out.push(`人物设定：${st}`);
     if (pe.origin) out.push(`出处：${pe.origin}`);
     const mem = litMem(c); if (mem.length) out.push('记忆库（已点亮的记忆，必须保持一致）：\n' + mem.map(([k, v]) => `· ${k}：${v}`).join('\n'));

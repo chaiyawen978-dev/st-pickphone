@@ -800,6 +800,7 @@ function parseLog(text, meNames, opt) {
 function logToText(log, meName, otherName, plain) {
     return (log || []).map(x => {
         if (x.t === 'time') return `#时间 ${x.text}`;
+        if (x.t === 'sys') return `（群系统消息：${x.text}）`;
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
         const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');

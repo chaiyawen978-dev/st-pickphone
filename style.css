@@ -1117,6 +1117,21 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-ep > .pp-nat-tip { display: block; padding: 6px 0 4px; font-size: 12px; color: #999; line-height: 1.45; }
 /* 1.3.5 人物设定不限字数，输入框可滚动 */
 #pp-root .pp-ep .pp-ep-s { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+/* 1.3.6 群聊管理 / 备注 */
+#pp-root .pp-gbadge { display: inline-block; font-style: normal; font-size: 10px; line-height: 15px; padding: 0 5px; border-radius: 4px; margin-left: 4px; vertical-align: 1px; font-weight: 500; }
+#pp-root .pp-gb-o { background: #fff1c2; color: #c98a00; }
+#pp-root .pp-gb-a { background: #dff1ff; color: #2a86d1; }
+#pp-root .pp-gs { padding: 12px; }
+#pp-root .pp-gs-list { padding: 4px 0; }
+#pp-root .pp-gs-m { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 14px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+#pp-root .pp-gs-m + .pp-gs-m { border-top: 1px solid rgba(0, 0, 0, .05); }
+#pp-root .pp-gs-n { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; }
+#pp-root .pp-gs-n b { font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pp-root .pp-gs-mu { font-size: 12px; color: #e0533d; white-space: nowrap; }
+#pp-root .pp-gs-role { display: block; padding: 0 14px 12px; }
+#pp-root .pp-switch.pp-dis { opacity: .45; }
+#pp-root .pp-gmuted .pp-ci-in { background: #ececec; color: #999; text-align: center; }
+#pp-root .pp-gmuted .pp-cplus, #pp-root .pp-gmuted .pp-ci-send, #pp-root .pp-gmuted .pp-ci-v, #pp-root .pp-gmuted .pp-ci-gift { opacity: .35; pointer-events: none; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }

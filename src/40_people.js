@@ -16,8 +16,8 @@ function drawAiPeople(box) {
     box.innerHTML = `<button type="button" class="pp-search">${I.search}<span>点击搜索人物</span></button><div class="pp-plist"></div>`;
     const list = box.querySelector('.pp-plist');
     const draw = (q) => {
-        const ps = allPeople().filter(p => !q || p.name.includes(q) || (p.intro || '').includes(q) || (p.relation || '').includes(q));
-        list.innerHTML = ps.map(p => `<button type="button" class="pp-pi" data-id="${p.id}">${avatarHTML(p, 'pp-av88 pp-sq')}<div class="pp-pi-m"><b>${esc(p.name)}${genderBadge(p.gender)}</b><p>${esc(p.owner ? (curChar() || {}).desc || '' : [p.relation, p.intro].filter(Boolean).join('｜'))}</p></div></button>`).join('') || '<div class="pp-empty">没有找到</div>';
+        const ps = allPeople().filter(p => !q || p.name.includes(q) || dn(p).includes(q) || (p.intro || '').includes(q) || (p.relation || '').includes(q));
+        list.innerHTML = ps.map(p => `<button type="button" class="pp-pi" data-id="${p.id}">${avatarHTML(p, 'pp-av88 pp-sq')}<div class="pp-pi-m"><b>${esc(dn(p))}${genderBadge(p.gender)}</b><p>${esc(p.owner ? (curChar() || {}).desc || '' : [p.relation, p.intro].filter(Boolean).join('｜'))}</p></div></button>`).join('') || '<div class="pp-empty">没有找到</div>';
         list.querySelectorAll('.pp-pi').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     };
     box.querySelector('.pp-search').addEventListener('click', async () => {
@@ -48,7 +48,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
@@ -218,7 +218,7 @@ function drawSettingTab(p, body) {
     D.longMem = D.longMem || {};
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
+<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -229,6 +229,7 @@ function settingItem(p, k, pg) {
     const chat = p.group ? null : chatOf(p);
     const redraw = () => { if (pg && pg._redraw) pg._redraw(); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
+    if (k === 'remark') return editRemark(p, () => { const n = pg && pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(dn(p)) + genderBadge(p.gender); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);
     if (k === 'lang') return openNatPick(p, () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
@@ -262,7 +263,7 @@ function openMyPeople() {
         pg.classList.add('pp-white');
         const draw = () => {
             const list = [...(D.contacts || []), ...(D.extra || [])];
-            pg.innerHTML = `${header('我的人物', { right: `<button type="button" class="pp-ib pp-mp-add">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-mplist">${list.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(x.name)}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div></div>`;
+            pg.innerHTML = `${header('我的人物', { right: `<button type="button" class="pp-ib pp-mp-add">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-mplist">${list.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(dn(x))}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div></div>`;
             bindBack(pg);
             pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
             pg.querySelector('.pp-mp-add').addEventListener('click', () => switchTab('people'));

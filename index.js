@@ -820,6 +820,7 @@ function parseLog(text, meNames, opt) {
 function logToText(log, meName, otherName, plain) {
     return (log || []).map(x => {
         if (x.t === 'time') return `#时间 ${x.text}`;
+        if (x.t === 'sys') return `（群系统消息：${x.text}）`;
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
         const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
@@ -947,7 +948,7 @@ async function genContacts() {
 - 按最近聊天时间从新到旧排序。
 JSON 格式：
 {"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm","native":"TA的母语：人设里明确是外国人才写外语（如 韩语 / 日语 / 英语），否则写 中文"}],
-"groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
+"groups":[{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
     const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
         id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
         relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || '').replace(/\s*(\|{2,}|｜{2,}).*$/, ''), time: normTime(x.time), log: null, _nat: x.native,
@@ -957,7 +958,7 @@ JSON 格式：
     const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
         id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
         last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
-    }));
+    })).map(g => gFromGen(g, j.groups.find(x => x && clip(stripNarr(x.name), 16) === g.name), ch));
     D.contacts = cs; D.groups = gs; saveData();
     return D;
 }
@@ -965,16 +966,23 @@ async function genOneGroup() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `「${ch.name}」手机里还有一个群聊。已有联系人：${names}。请再给出 1 个新的群聊（不要和已有群重名），3-8 个成员（不含「${ch.name}」）。
-JSON：{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
+JSON：{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
     const g = Array.isArray(j) ? j[0] : j;
     if (!g || !g.name) throw new Error('没有生成出群聊');
     const it = { id: uid(), group: true, name: clip(stripNarr(g.name), 16), members: (g.members || []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12), last: stripNarr(g.last || ''), time: normTime(g.time), log: null };
+    gFromGen(it, g, ch);
     D.groups = [it, ...(D.groups || [])]; saveData();
     return it;
 }
+function gFromGen(it, x, ch) {
+    x = x || {}; const ms = it.members || [];
+    const o = gKeyOf(clip(stripNarr(x.owner || ''), 10), ch); it.owner = o === GME || ms.includes(o) ? o : GME;
+    it.admins = (Array.isArray(x.admins) ? x.admins : []).map(a => gKeyOf(clip(stripNarr(a), 10), ch)).filter(a => a !== it.owner && (a === GME || ms.includes(a))).filter((a, i, A) => A.indexOf(a) === i).slice(0, 3);
+    it.mute = {}; return it;
+}
 function chatTarget(c) {
     const ch = curChar() || { name: 'TA' };
-    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${c.members.join('、')}。说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
+    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${gMemberLine(c)}。${gPromptNote(c)}说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
     const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
     return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
 }
@@ -991,6 +999,7 @@ ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
+    if (c.group && more) log = gFilter(c, log);
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
@@ -1003,6 +1012,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
+    if (c.group && !gSpeakers(c).length) throw new Error('群里其他人都被禁言了，没人能说话');
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
@@ -1014,9 +1024,10 @@ async function genReply(c, text) {
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
-请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
+请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    log = gFilter(c, log);
     log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
@@ -1689,7 +1700,7 @@ function drawChatList(box) {
     // 有未读（主动打招呼）的排到最前面
     rest.filter(x => x.unread).concat(rest.filter(x => !x.unread)).forEach(x => items.push(x));
     box.innerHTML = `<section class="pp-rec ${recFold ? 'pp-fold' : ''}"><div class="pp-rec-hd"><span>推荐人物</span><button type="button" class="pp-ib pp-rec-t">${recFold ? I.expand : I.collapse}</button></div><div class="pp-rec-row">${rec.map(p => `<button type="button" class="pp-rec-i" data-id="${p.id}">${avatarHTML(p, 'pp-av54')}<span>${esc(p.name)}</span></button>`).join('')}</div></section>
-<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>` : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(c.name)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(c.last || '')}</div></div></button>`).join('')}</div>`;
+<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>` : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(dn(c))}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(lastDisp(c))}</div></div></button>`).join('')}</div>`;
     box.querySelector('.pp-rec-t').addEventListener('click', () => { recFold = !recFold; drawChatList(box); });
     box.querySelectorAll('.pp-rec-i').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     box.querySelectorAll('.pp-ci').forEach(b => b.addEventListener('click', () => {
@@ -1707,7 +1718,8 @@ function findChat(id) { return (D.contacts || []).find(x => x.id === id) || (D.g
 /* ---------------- 聊天页 ---------------- */
 function bubbleHTML(x, c, opt = {}) {
     if (x.t === 'time') return `<div class="pp-tsep">${esc(x.text)}</div>`;
-    if (x.k === 'recall') return `<div class="pp-tsep pp-recall">${esc(x.me ? '你' : (c.group ? x.from : '对方'))}撤回了一条消息</div>`;
+    if (x.t === 'sys') return `<div class="pp-tsep pp-gsys">${esc(x.text)}</div>`;
+    if (x.k === 'recall') return `<div class="pp-tsep pp-recall">${esc(x.me ? '你' : (c.group ? dnName(x.from) : '对方'))}撤回了一条消息</div>`;
     const p = x.me ? { owner: true, name: ownerName() } : (c.group || opt.story ? personForName(x.from) : c);
     let inner = '';
     switch (x.k) {
@@ -1722,11 +1734,12 @@ function bubbleHTML(x, c, opt = {}) {
     }
     const qb = x.quote && x.quote.text ? quoteHTML(x.quote) : '';
     const showAv = !x.me || opt.myAv;
-    const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
+    const gb = k => c.group ? gBadge(c, k) : '';
+    const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}${gb(GME)}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? dnName(x.from) : dn(c))}${gb(x.from)}</div>`;
     return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}${qb}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div></div></div>`;
 }
 // 引用：灰色小块，点一下跳到原消息
-function quoteHTML(q) { return `<div class="pp-quote" role="button" data-qid="${esc(q.id || '')}"><b>${esc(q.from || '')}</b>：<span>${esc(clip(q.text, 60))}</span></div>`; }
+function quoteHTML(q) { return `<div class="pp-quote" role="button" data-qid="${esc(q.id || '')}"><b>${esc(dnName(q.from || ''))}</b>：<span>${esc(clip(q.text, 60))}</span></div>`; }
 function quoteOf(x, c) {
     if (!x.id) x.id = uid();
     return { id: x.id, from: x.me ? ownerName() : (x.from || c.name), text: clip(String(previewOf(x) || '').replace(/\s+/g, ' '), 200) };
@@ -1748,7 +1761,7 @@ function stampTimes(log) {
 }
 function openChat(c) {
     push((pg, entry) => {
-        const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(c.name);
+        const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c));
         pg.classList.add('pp-chatpage');
         if (D.chatBg) pg.style.setProperty('--pp-chatbg', D.chatBg);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}
@@ -1759,7 +1772,7 @@ function openChat(c) {
         const scroller = pg.querySelector('.pp-chat-body');
         const intro = () => {
             const ch = curChar() || { name: 'TA' };
-            const txt = c.group ? `这是「${ch.name}」所在的群聊「${c.name}」，成员：${(c.members || []).join('、')}。` : c.isUser ? `「${ch.name}」给你的备注是「${c.name}」。翻翻看，TA和你都聊了些什么。` : `${c.name}：${c.relation || '联系人'}${c.intro ? '。' + c.intro : ''}`;
+            const txt = c.group ? `这是「${ch.name}」所在的群聊「${c.name}」，成员：${(c.members || []).map(dnName).join('、')}。` : c.isUser ? `「${ch.name}」给你的备注是「${c.name}」。翻翻看，TA和你都聊了些什么。` : `${dn(c)}：${c.relation || '联系人'}${c.intro ? '。' + c.intro : ''}`;
             return `<div class="pp-intro">${esc(txt)}</div>${c.group ? '' : `<button type="button" class="pp-mode-pill">聊天模式：${isStory(c) ? '剧情模式' : '简洁模式'} <span>⇆</span></button>`}`;
         };
         const draw = () => {
@@ -1796,7 +1809,7 @@ function openChat(c) {
             tip.remove(); draw(); refreshTab();
         });
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
+            ...(c.group ? [{ label: '群聊设置', fn: () => openGroupSettings(c, () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } }) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
@@ -1816,6 +1829,7 @@ function openChat(c) {
             e.stopPropagation(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.remove('pp-flash'); void t.offsetWidth; t.classList.add('pp-flash'); setTimeout(() => t.classList.remove('pp-flash'), 1300);
         });
         const send = async (item) => {
+            if (c.group && gIsMuted(c, GME)) { toast('你已被禁言'); return; }
             if (!c.log) c.log = [];
             if (quoting) { item = { ...item, quote: quoting }; setQuote(null); }
             delete c.rr;
@@ -1834,6 +1848,12 @@ function openChat(c) {
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
         };
+        const upMute = () => {
+            if (!c.group) return; const m = gIsMuted(c, GME);
+            pg.classList.toggle('pp-gmuted', m); inp.disabled = m; inp.placeholder = m ? '你已被禁言' : '';
+            if (m) pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on');
+        };
+        upMute();
         const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; send({ k: 'text', text: v }); };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
         const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
@@ -1976,7 +1996,7 @@ function bindChatX(pg, c, h) {
         actionSheet(items);
     }
     async function editMsg(i) {
-        const x = c.log[i]; if (!x) return;
+        const x = c.log[i]; if (!x || x.t === 'sys') return;
         if (x.t === 'time') {
             const r = await dialog({ title: '编辑时间', fields: [{ k: 'v', label: '显示的时间', val: x.text }], ok: '保存' });
             if (r && r.v) { x.text = r.v; saveData(); h.draw(); }
@@ -2066,7 +2086,7 @@ async function exportLongImage(c, items) {
     const gft = items.some(x => x.k === 'gift') ? await loadImg(PP_BASE + 'assets/gifts.webp') : null;
     const bgStr = String(D.chatBg || '');
     const bgImg = /^url\(/.test(bgStr) ? await loadImg(bgStr.replace(/^url\(["']?|["']?\)$/g, '')) : null;
-    const title = c.group ? `${c.name}(${(c.members || []).length + 1})` : c.name;
+    const title = c.group ? `${c.name}(${(c.members || []).length + 1})` : dn(c);
     const myAv = !!D.showMyAvatar;
     const big = !!D.fontBig;
     const F = (sz, w) => `${w || 400} ${sz}px ${LI_FONT}`;
@@ -2088,11 +2108,11 @@ async function exportLongImage(c, items) {
             y += ph + 12;
         };
         for (const x of items) {
-            if (x.t === 'time') { pill(String(x.text || '')); continue; }
-            if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? x.from : '对方')}撤回了一条消息`); continue; }
+            if (x.t === 'time' || x.t === 'sys') { pill(String(x.text || '')); continue; }
+            if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? dnName(x.from) : '对方')}撤回了一条消息`); continue; }
             const p = personOf(x);
             const showAv = !x.me || myAv;
-            const name = x.me ? (showAv ? ownerName() : '') : (c.group ? x.from : c.name);
+            const name = x.me ? (showAv ? ownerName() : '') : (c.group ? dnName(x.from) : dn(c));
             const right = !!x.me;
             const colX = showAv ? (right ? W - 15 - 38 - 9 : 15 + 38 + 9) : (right ? W - 17 : 15);
             const maxW = 360 - 92;
@@ -2566,8 +2586,8 @@ function drawAiPeople(box) {
     box.innerHTML = `<button type="button" class="pp-search">${I.search}<span>点击搜索人物</span></button><div class="pp-plist"></div>`;
     const list = box.querySelector('.pp-plist');
     const draw = (q) => {
-        const ps = allPeople().filter(p => !q || p.name.includes(q) || (p.intro || '').includes(q) || (p.relation || '').includes(q));
-        list.innerHTML = ps.map(p => `<button type="button" class="pp-pi" data-id="${p.id}">${avatarHTML(p, 'pp-av88 pp-sq')}<div class="pp-pi-m"><b>${esc(p.name)}${genderBadge(p.gender)}</b><p>${esc(p.owner ? (curChar() || {}).desc || '' : [p.relation, p.intro].filter(Boolean).join('｜'))}</p></div></button>`).join('') || '<div class="pp-empty">没有找到</div>';
+        const ps = allPeople().filter(p => !q || p.name.includes(q) || dn(p).includes(q) || (p.intro || '').includes(q) || (p.relation || '').includes(q));
+        list.innerHTML = ps.map(p => `<button type="button" class="pp-pi" data-id="${p.id}">${avatarHTML(p, 'pp-av88 pp-sq')}<div class="pp-pi-m"><b>${esc(dn(p))}${genderBadge(p.gender)}</b><p>${esc(p.owner ? (curChar() || {}).desc || '' : [p.relation, p.intro].filter(Boolean).join('｜'))}</p></div></button>`).join('') || '<div class="pp-empty">没有找到</div>';
         list.querySelectorAll('.pp-pi').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     };
     box.querySelector('.pp-search').addEventListener('click', async () => {
@@ -2598,7 +2618,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(p.name)}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
@@ -2768,7 +2788,7 @@ function drawSettingTab(p, body) {
     D.longMem = D.longMem || {};
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
+<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -2779,6 +2799,7 @@ function settingItem(p, k, pg) {
     const chat = p.group ? null : chatOf(p);
     const redraw = () => { if (pg && pg._redraw) pg._redraw(); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
+    if (k === 'remark') return editRemark(p, () => { const n = pg && pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(dn(p)) + genderBadge(p.gender); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);
     if (k === 'lang') return openNatPick(p, () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
@@ -2812,7 +2833,7 @@ function openMyPeople() {
         pg.classList.add('pp-white');
         const draw = () => {
             const list = [...(D.contacts || []), ...(D.extra || [])];
-            pg.innerHTML = `${header('我的人物', { right: `<button type="button" class="pp-ib pp-mp-add">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-mplist">${list.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(x.name)}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div></div>`;
+            pg.innerHTML = `${header('我的人物', { right: `<button type="button" class="pp-ib pp-mp-add">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-mplist">${list.map(x => `<button type="button" class="pp-mp" data-id="${x.id}">${avatarHTML(x, 'pp-av54')}<div class="pp-mp-m"><b>${esc(dn(x))}${genderBadge(x.gender)}</b><span>${esc(x.intro || x.relation || '')}</span></div></button>`).join('')}</div></div>`;
             bindBack(pg);
             pg.querySelectorAll('.pp-mp').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
             pg.querySelector('.pp-mp-add').addEventListener('click', () => switchTab('people'));
@@ -2870,6 +2891,7 @@ function personCtx(c) {
     if (!c || c.group) return '';
     const nm = pName(c); const out = [];
     const pe = personEdit(c);
+    const rn = remarkNote(c); if (rn) out.push(rn);
     const st = isOwnerP(c) ? pe.setting : settingOf(c); if (st) out.push(`人物设定：${st}`);
     if (pe.origin) out.push(`出处：${pe.origin}`);
     const mem = litMem(c); if (mem.length) out.push('记忆库（已点亮的记忆，必须保持一致）：\n' + mem.map(([k, v]) => `· ${k}：${v}`).join('\n'));
@@ -3335,6 +3357,106 @@ ${natIsUser(p) ? '' : natRowHTML(p)}
     });
     if (after) entry.onPop = after;
     return entry;
+}
+
+/* ===== 46_group.js ===== */
+/* ---------------- 备注（1.3.6）：只改显示名，提示词里仍用真名 ---------------- */
+// 存在当前手机（账号）的数据里，所以登角色的号 / 自己的号各存各的
+function remarkOf(p) { if (!p || p.group || isOwnerP(p) || !D) return ''; return String((D.remark || {})[p.id] || '').trim(); }
+function setRemark(p, v) { D.remark = D.remark || {}; v = clip(String(v || '').trim(), 16); if (v && v !== p.name) D.remark[p.id] = v; else delete D.remark[p.id]; saveData(); }
+function dn(p) { return remarkOf(p) || (p && p.name) || ''; }
+function dnName(n) { const p = n ? personByName(n) : null; return p ? dn(p) : (n || ''); }
+function remarkNote(p) { const r = remarkOf(p); return r ? `用户给TA的备注：${r}（只是手机上的显示名，TA的真名仍是「${p.name}」，说话人写真名）` : ''; }
+// 群聊列表最后一条的「某人：」前缀也换成备注
+function lastDisp(c) { const t = String(c.last || ''); if (!c.group) return t; const m = t.match(/^([^：:]{1,12})[：:]/); return m ? dnName(m[1]) + '：' + t.slice(m[0].length) : t; }
+async function editRemark(p, after) {
+    const r = await dialog({ title: '设置备注', text: `留空则显示原名「${p.name}」`, fields: [{ k: 'v', ph: p.name, val: remarkOf(p) }], ok: '保存' });
+    if (!r) return;
+    setRemark(p, r.v); toast(remarkOf(p) ? '备注已保存' : '已恢复原名'); refreshTab(); if (after) after();
+}
+
+/* ---------------- 群聊管理（1.3.6）：群主 / 管理员 / 踢人 / 禁言 ---------------- */
+const GME = '@me';   // 手机主人（“我”）在群里的 key；其他成员用名字
+const MUTE_FOREVER = 9e15;
+function gInit(g) {
+    if (!g.owner) g.owner = GME;
+    if (!Array.isArray(g.admins)) g.admins = [];
+    if (!g.mute || typeof g.mute !== 'object') g.mute = {};
+    return g;
+}
+function gKeyOf(n, ch) { n = String(n || '').trim(); return !n || n === '我' || n === (ch || curChar() || {}).name ? GME : n; }
+function gName(k) { return k === GME ? ownerName() : dnName(k); }
+function gRole(g, k) { gInit(g); return g.owner === k ? 'owner' : g.admins.includes(k) ? 'admin' : 'member'; }
+function gMutedUntil(g, k) { const t = ((g && g.mute) || {})[k]; return t && t > Date.now() ? t : 0; }
+function gIsMuted(g, k) { gInit(g); if (gMutedUntil(g, k)) return true; return !!g.muteAll && gRole(g, k) === 'member'; }
+function gCan(g, actor, target, act) {
+    const ra = gRole(g, actor);
+    if (act === 'muteAll') return ra !== 'member';
+    if (actor === target) return false;
+    const rt = gRole(g, target);
+    if (act === 'admin') return ra === 'owner';
+    return ra === 'owner' || (ra === 'admin' && rt === 'member');   // kick / mute
+}
+function gSys(g, text) { (g.log = g.log || []).push({ t: 'sys', text }); g.last = text; saveData(); }
+function gBadge(g, k) { const r = gRole(g, k); return r === 'owner' ? '<em class="pp-gbadge pp-gb-o">群主</em>' : r === 'admin' ? '<em class="pp-gbadge pp-gb-a">管理员</em>' : ''; }
+function muteLeft(t) { if (t >= MUTE_FOREVER - 1) return '永久'; const m = Math.max(1, Math.ceil((t - Date.now()) / 60000)); return m < 60 ? m + '分钟' : m < 1440 ? Math.ceil(m / 60) + '小时' : Math.ceil(m / 1440) + '天'; }
+const MUTE_OPTS = [['10分钟', 10], ['1小时', 60], ['12小时', 720], ['1天', 1440], ['永久', 0]];
+function gMute(g, k, min) { gInit(g); g.mute[k] = min ? Date.now() + min * 60000 : MUTE_FOREVER; gSys(g, `${gName(k)}被禁言${min ? MUTE_OPTS.find(o => o[1] === min)[0] : '（永久）'}`); }
+function gUnmute(g, k) { gInit(g); delete g.mute[k]; gSys(g, `${gName(k)}被解除禁言`); }
+function gSetAdmin(g, k, on) { gInit(g); g.admins = g.admins.filter(x => x !== k); if (on) g.admins.push(k); gSys(g, on ? `${gName(k)}被设为管理员` : `${gName(k)}被取消管理员`); }
+function gKick(g, k) { gInit(g); const nm = gName(k); g.members = (g.members || []).filter(x => x !== k); g.admins = g.admins.filter(x => x !== k); delete g.mute[k]; g.kicked = [...new Set([...(g.kicked || []), k])]; gSys(g, `${nm}被移出群聊`); }
+function gMuteAll(g, on) { gInit(g); g.muteAll = !!on; gSys(g, on ? '群主或管理员开启了全员禁言' : '全员禁言已关闭'); }
+// 写进提示词：群主、管理员、谁被禁言
+function gPromptNote(g) {
+    gInit(g); const ch = curChar() || { name: 'TA' };
+    const nm = k => k === GME ? `${ch.name}（我）` : k;
+    const out = [`群主：${nm(g.owner)}`];
+    if (g.admins.length) out.push(`管理员：${g.admins.map(nm).join('、')}`);
+    const muted = (g.members || []).filter(m => gIsMuted(g, m));
+    if (g.muteAll) out.push('现在开启了全员禁言，只有群主和管理员能发言');
+    if (muted.length) out.push(`以下成员正在被禁言，不能发任何消息，绝对不要写他们说话：${muted.join('、')}`);
+    if ((g.kicked || []).length) out.push(`已被移出群聊、不在群里的人（不要写他们说话）：${g.kicked.filter(x => x !== GME).join('、')}`);
+    return out.join('；') + '。';
+}
+function gSpeakers(g) { gInit(g); return (g.members || []).filter(m => !gIsMuted(g, m)); }
+// 生成结果里去掉被禁言 / 被踢的人的消息
+function gFilter(g, log) { if (!g || !g.group) return log; gInit(g); return log.filter(x => !(x.t === 'msg' && !x.me && (gIsMuted(g, x.from) || (g.kicked || []).includes(x.from)))); }
+function gMemberLine(g) { return (g.members || []).map(m => { const p = personByName(m); const r = p ? remarkOf(p) : ''; return r ? `${m}（用户给TA的备注：${r}）` : m; }).join('、'); }
+
+function openGroupSettings(g, onChange) {
+    gInit(g);
+    push(pg => {
+        pg.classList.add('pp-gray');
+        const draw = () => {
+            const mine = gRole(g, GME);
+            const keys = [GME, ...(g.members || [])];
+            const order = { owner: 0, admin: 1, member: 2 };
+            keys.sort((a, b) => order[gRole(g, a)] - order[gRole(g, b)]);
+            const roleTxt = { owner: '你是群主：可以设置管理员、踢人、禁言', admin: '你是管理员：可以禁言、踢出普通成员', member: '你是普通成员' }[mine];
+            pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
+<div class="pp-set-card pp-gs-list">${keys.map(k => { const p = k === GME ? { owner: true, name: ownerName() } : personForName(k); const mu = gMutedUntil(g, k); const muteTxt = mu ? `禁言中 · ${muteLeft(mu)}` : (gIsMuted(g, k) ? '全员禁言中' : ''); return `<button type="button" class="pp-gs-m" data-k="${esc(k)}">${avatarHTML(p, 'pp-av38')}<span class="pp-gs-n"><b>${esc(gName(k))}${k === GME ? '（我）' : ''}</b>${gBadge(g, k)}</span>${muteTxt ? `<small class="pp-gs-mu">${esc(muteTxt)}</small>` : ''}</button>`; }).join('')}</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+</div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-gs-all').addEventListener('change', e => { if (!gCan(g, GME, null, 'muteAll')) { e.target.checked = !!g.muteAll; return toast('只有群主和管理员可以全员禁言'); } gMuteAll(g, e.target.checked); after(); });
+            pg.querySelectorAll('.pp-gs-m').forEach(b => b.addEventListener('click', () => memberSheet(b.dataset.k)));
+        };
+        const after = () => { draw(); refreshTab(); if (onChange) onChange(); };
+        const memberSheet = k => {
+            const items = [];
+            const p = k === GME ? null : personByName(k);
+            if (p) items.push({ label: '查看资料', fn: () => openPerson(p.id) });
+            if (gCan(g, GME, k, 'admin')) items.push(gRole(g, k) === 'admin' ? { label: '取消管理员', fn: () => { gSetAdmin(g, k, false); after(); } } : { label: '设为管理员', fn: () => { gSetAdmin(g, k, true); after(); } });
+            if (gCan(g, GME, k, 'mute')) {
+                if (gMutedUntil(g, k)) items.push({ label: '解除禁言', fn: () => { gUnmute(g, k); after(); } });
+                else items.push({ label: '禁言', fn: () => actionSheet(MUTE_OPTS.map(([n, m]) => ({ label: '禁言 ' + n, fn: () => { gMute(g, k, m); after(); } }))) });
+            }
+            if (gCan(g, GME, k, 'kick')) items.push({ label: '踢出群聊', danger: true, fn: async () => { const ok = await dialog({ title: '踢出群聊', text: `确定把「${gName(k)}」移出群聊？`, ok: '踢出' }); if (ok) { gKick(g, k); after(); } } });
+            if (!items.length) return toast(k === GME ? '这是你自己' : '你没有管理这个成员的权限');
+            actionSheet(items);
+        };
+        draw();
+    });
 }
 
 /* ===== 47_skills.js ===== */

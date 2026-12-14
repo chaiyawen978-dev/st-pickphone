@@ -60,7 +60,7 @@ async function genContacts() {
 - 按最近聊天时间从新到旧排序。
 JSON 格式：
 {"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm","native":"TA的母语：人设里明确是外国人才写外语（如 韩语 / 日语 / 英语），否则写 中文"}],
-"groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
+"groups":[{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
     const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
         id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
         relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || '').replace(/\s*(\|{2,}|｜{2,}).*$/, ''), time: normTime(x.time), log: null, _nat: x.native,
@@ -70,7 +70,7 @@ JSON 格式：
     const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
         id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
         last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
-    }));
+    })).map(g => gFromGen(g, j.groups.find(x => x && clip(stripNarr(x.name), 16) === g.name), ch));
     D.contacts = cs; D.groups = gs; saveData();
     return D;
 }
@@ -78,16 +78,23 @@ async function genOneGroup() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `「${ch.name}」手机里还有一个群聊。已有联系人：${names}。请再给出 1 个新的群聊（不要和已有群重名），3-8 个成员（不含「${ch.name}」）。
-JSON：{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
+JSON：{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
     const g = Array.isArray(j) ? j[0] : j;
     if (!g || !g.name) throw new Error('没有生成出群聊');
     const it = { id: uid(), group: true, name: clip(stripNarr(g.name), 16), members: (g.members || []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12), last: stripNarr(g.last || ''), time: normTime(g.time), log: null };
+    gFromGen(it, g, ch);
     D.groups = [it, ...(D.groups || [])]; saveData();
     return it;
 }
+function gFromGen(it, x, ch) {
+    x = x || {}; const ms = it.members || [];
+    const o = gKeyOf(clip(stripNarr(x.owner || ''), 10), ch); it.owner = o === GME || ms.includes(o) ? o : GME;
+    it.admins = (Array.isArray(x.admins) ? x.admins : []).map(a => gKeyOf(clip(stripNarr(a), 10), ch)).filter(a => a !== it.owner && (a === GME || ms.includes(a))).filter((a, i, A) => A.indexOf(a) === i).slice(0, 3);
+    it.mute = {}; return it;
+}
 function chatTarget(c) {
     const ch = curChar() || { name: 'TA' };
-    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${c.members.join('、')}。说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
+    if (c.group) return `群聊「${c.name}」，成员：${ch.name}（就是“我”）、${gMemberLine(c)}。${gPromptNote(c)}说话人写成员名，「${ch.name}」自己的消息说话人写“我”。`;
     const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
     return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
 }
@@ -104,6 +111,7 @@ ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
+    if (c.group && more) log = gFilter(c, log);
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
@@ -116,6 +124,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
+    if (c.group && !gSpeakers(c).length) throw new Error('群里其他人都被禁言了，没人能说话');
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
@@ -127,9 +136,10 @@ async function genReply(c, text) {
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
-请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
+请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    log = gFilter(c, log);
     log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');

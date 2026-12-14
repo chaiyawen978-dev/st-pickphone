@@ -81,7 +81,7 @@ function bindChatX(pg, c, h) {
         actionSheet(items);
     }
     async function editMsg(i) {
-        const x = c.log[i]; if (!x) return;
+        const x = c.log[i]; if (!x || x.t === 'sys') return;
         if (x.t === 'time') {
             const r = await dialog({ title: '编辑时间', fields: [{ k: 'v', label: '显示的时间', val: x.text }], ok: '保存' });
             if (r && r.v) { x.text = r.v; saveData(); h.draw(); }
@@ -171,7 +171,7 @@ async function exportLongImage(c, items) {
     const gft = items.some(x => x.k === 'gift') ? await loadImg(PP_BASE + 'assets/gifts.webp') : null;
     const bgStr = String(D.chatBg || '');
     const bgImg = /^url\(/.test(bgStr) ? await loadImg(bgStr.replace(/^url\(["']?|["']?\)$/g, '')) : null;
-    const title = c.group ? `${c.name}(${(c.members || []).length + 1})` : c.name;
+    const title = c.group ? `${c.name}(${(c.members || []).length + 1})` : dn(c);
     const myAv = !!D.showMyAvatar;
     const big = !!D.fontBig;
     const F = (sz, w) => `${w || 400} ${sz}px ${LI_FONT}`;
@@ -193,11 +193,11 @@ async function exportLongImage(c, items) {
             y += ph + 12;
         };
         for (const x of items) {
-            if (x.t === 'time') { pill(String(x.text || '')); continue; }
-            if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? x.from : '对方')}撤回了一条消息`); continue; }
+            if (x.t === 'time' || x.t === 'sys') { pill(String(x.text || '')); continue; }
+            if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? dnName(x.from) : '对方')}撤回了一条消息`); continue; }
             const p = personOf(x);
             const showAv = !x.me || myAv;
-            const name = x.me ? (showAv ? ownerName() : '') : (c.group ? x.from : c.name);
+            const name = x.me ? (showAv ? ownerName() : '') : (c.group ? dnName(x.from) : dn(c));
             const right = !!x.me;
             const colX = showAv ? (right ? W - 15 - 38 - 9 : 15 + 38 + 9) : (right ? W - 17 : 15);
             const maxW = 360 - 92;
