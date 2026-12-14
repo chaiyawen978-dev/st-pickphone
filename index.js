@@ -4799,7 +4799,7 @@ function openMore() {
         const k = b.dataset.k;
         if (k === 'acct') openSettings();
         else if (k === 'faq') openFaq();
-        else if (k === 'share') copyText('https://github.com/xingxingxingxiao44-create/st-pickphone');
+        else if (k === 'share') copyText('https://github.com/chaiyawen978-dev/st-pickphone');
         else if (k === 'log') openChangelog();
         else if (k === 'about') toast(`捡手机 v${VERSION}`);
         else if (k === 'star') toast('谢谢你的好评', true);
