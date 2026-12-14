@@ -1130,7 +1130,8 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-gs-mu { font-size: 12px; color: #e0533d; white-space: nowrap; }
 #pp-root .pp-gs-role { display: block; padding: 0 14px 12px; }
 #pp-root .pp-switch.pp-dis { opacity: .45; }
-#pp-root .pp-gmuted .pp-ci-in { background: #ececec; color: #999; text-align: center; }
+#pp-root .pp-gmuted .pp-ci-field { background: #ececec; }
+#pp-root .pp-gmuted .pp-ci-in { background: transparent; color: #999; text-align: center; }
 #pp-root .pp-gmuted .pp-cplus, #pp-root .pp-gmuted .pp-ci-send, #pp-root .pp-gmuted .pp-ci-v, #pp-root .pp-gmuted .pp-ci-gift { opacity: .35; pointer-events: none; }
 
 /* ===== 夜间模式（build 自动生成） ===== */

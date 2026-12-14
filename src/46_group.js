@@ -11,6 +11,7 @@ async function editRemark(p, after) {
     const r = await dialog({ title: '设置备注', text: `留空则显示原名「${p.name}」`, fields: [{ k: 'v', ph: p.name, val: remarkOf(p) }], ok: '保存' });
     if (!r) return;
     setRemark(p, r.v); toast(remarkOf(p) ? '备注已保存' : '已恢复原名'); refreshTab(); if (after) after();
+    try { document.querySelectorAll('#pp-root .pp-chatpage').forEach(pg => { if (pg._chatId !== p.id) return; const t = pg.querySelector('.pp-hd-t'); if (t) t.textContent = dn(p); if (pg._refresh) pg._refresh(); }); } catch (e) { /* ignore */ }
 }
 
 /* ---------------- 群聊管理（1.3.6）：群主 / 管理员 / 踢人 / 禁言 ---------------- */
