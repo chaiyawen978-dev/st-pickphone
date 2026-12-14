@@ -1,8 +1,8 @@
 /* ---------------- 语音通话（1.3.7） ----------------
  * 加号面板第二页「语音通话」= 你打给TA；TA也会主动来电（亲密度越高几率越大，或模型写 [语音通话]）。
- * 通话中：计时、字幕、打字 / 按住说话；TA的话用浏览器自带朗读（speechSynthesis）念出来。
+ * 通话中：计时 + 字幕：TA说的话一句句以文字出现，你打字回话（不朗读、不做语音识别）。
  * 挂断后在聊天里留一条通话记录（点开看通话内容），并简要进入后续提示词。
- * 只用浏览器标准接口，全部带判断：不支持朗读 / 语音识别 / 震动 / WebAudio 的环境照样能用（打字）。
+ * 来电铃声（WebAudio）/ 震动都带判断，不支持的环境照样能用。
  */
 I.call = sv('<path d="M6.6 3.6h2.6l1.5 4-2 1.4a11 11 0 0 0 6.3 6.3l1.4-2 4 1.5V17.4a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.8a2 2 0 0 1 2-2.2z"/>');
 const CALL_I = {
@@ -48,37 +48,9 @@ function callTagStrip(log) {
 }
 function callPromptRule(c) { return callOn(c) ? `如果「${c.name}」很想直接听到“我”的声音、或有事想在电话里说，可以单独写一行「${c.name}：[语音通话]」发起语音通话（很少用，大多数时候不用）。\n` : ''; }
 
-/* ---------- 朗读 / 语音识别 / 铃声 ---------- */
-const TTS_LANG = { ko: 'ko-KR', ja: 'ja-JP', 'en-us': 'en-US', 'en-gb': 'en-GB', 'en-au': 'en-AU', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', ru: 'ru-RU', th: 'th-TH', vi: 'vi-VN', yue: 'zh-HK', 'zh-tw': 'zh-TW', pt: 'pt-PT', 'pt-br': 'pt-BR', it: 'it-IT', nl: 'nl-NL', sv: 'sv-SE', no: 'nb-NO', da: 'da-DK', fi: 'fi-FI', pl: 'pl-PL', cs: 'cs-CZ', el: 'el-GR', tr: 'tr-TR', ar: 'ar-SA', he: 'he-IL', fa: 'fa-IR', hi: 'hi-IN', id: 'id-ID', ms: 'ms-MY', fil: 'fil-PH', mn: 'mn-MN', uk: 'uk-UA', hu: 'hu-HU', ro: 'ro-RO', sw: 'sw-KE' };
-function ttsOk() { try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) { return false; } }
-function callLang(c) { const n = natOf(c); if (!n) return 'zh-CN'; return TTS_LANG[n.k] || (n.k && TTS_LANG[String(n.k).split('-')[0]]) || 'zh-CN'; }
-function pickVoice(lang) {
-    try {
-        const vs = window.speechSynthesis.getVoices() || []; const L = lang.toLowerCase(), base = L.split('-')[0];
-        const norm = v => String(v.lang || '').replace('_', '-').toLowerCase();
-        return vs.find(v => norm(v) === L) || vs.find(v => norm(v).indexOf(base) === 0) || null;
-    } catch (e) { return null; }
-}
-function callRate() { const r = +S().callRate; return r >= 0.5 && r <= 2 ? r : 1; }
-function speakLine(st, text) {
-    return new Promise(res => {
-        let done = false; const fin = () => { if (!done) { done = true; res(); } };
-        // 兜底：朗读不回调 onend 的环境（部分安卓 WebView）按字数估个时间
-        const est = Math.min(15000, 600 + String(text).length * 230 / callRate());
-        if (!ttsOk() || st.ended) { setTimeout(fin, ttsOk() ? 0 : Math.min(1500, 300 + String(text).length * 40)); return; }
-        try {
-            const u = new window.SpeechSynthesisUtterance(text);
-            u.lang = st.lang; const v = pickVoice(st.lang); if (v) u.voice = v;
-            u.rate = callRate(); u.volume = st.spk ? 1 : 0.55;
-            u.onend = fin; u.onerror = fin;
-            window.speechSynthesis.speak(u);
-            setTimeout(fin, est + 1500);
-        } catch (e) { fin(); }
-    });
-}
-function ttsStop() { try { if (ttsOk()) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
-function srClass() { try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; } catch (e) { return null; } }
-function srOk() { return !!srClass() && window.isSecureContext !== false; }
+/* ---------- 来电铃声 / 震动 ---------- */
+// 字幕节奏：按字数停一下，像对方在说
+function lineDelay(t) { return Math.min(1600, 350 + String(t || '').length * 45); }
 function ringStart(st) {
     const vib = () => { try { if (navigator.vibrate) navigator.vibrate([500, 300, 500]); } catch (e) { /* ignore */ } };
     let beep = () => {};
@@ -138,14 +110,14 @@ ${lang}输出格式：每行一句，写成「${c.name}：说的话」，不要�
 function openCall(c, dir) {
     if (callCur || !c || c.group || !root) return null;
     const scr = root.querySelector('.pp-screen'); if (!scr) return null;
-    const st = { c, dir, phase: 'ring', t0: 0, lines: [], muted: false, spk: false, busy: false, pend: false, ended: false, lang: callLang(c), timers: [] };
+    const st = { c, dir, phase: 'ring', t0: 0, lines: [], muted: false, spk: false, busy: false, pend: false, ended: false, timers: [] };
     callCur = st;
     const ov = el(`<div class="pp-call pp-call-ring">
 <div class="pp-call-bg">${avatarHTML(c, 'pp-call-bgav')}</div>
-<div class="pp-call-top"><span class="pp-call-tm"></span><button type="button" class="pp-call-x pp-call-bell" aria-label="铃声"></button><button type="button" class="pp-call-x pp-call-rate" aria-label="语速"></button></div>
+<div class="pp-call-top"><span class="pp-call-tm"></span><button type="button" class="pp-call-x pp-call-bell" aria-label="铃声"></button></div>
 <div class="pp-call-who">${avatarHTML(c, 'pp-call-av')}<b>${esc(dn(c))}</b><span class="pp-call-st">${dir === 'out' ? '正在呼叫…' : '邀请你语音通话…'}</span></div>
 <div class="pp-call-tr"></div>
-<div class="pp-call-in"><div class="pp-call-bar">${srOk() ? '<button type="button" class="pp-call-ptt">按住 说话</button>' : ''}<input type="text" class="pp-call-txt" maxlength="200" placeholder="${srOk() ? '或者打字说…' : '打字说话…'}"><button type="button" class="pp-call-send">发送</button></div><small class="pp-call-hint">${srOk() ? '' : '当前浏览器不支持语音输入，只能打字'}${ttsOk() ? '' : (srOk() ? '' : '；') + '不支持朗读，只显示字幕'}</small></div>
+<div class="pp-call-in"><div class="pp-call-bar"><input type="text" class="pp-call-txt" maxlength="200" placeholder="打字说话…"><button type="button" class="pp-call-send">发送</button></div></div>
 <div class="pp-call-btns"></div></div>`);
     scr.appendChild(ov); st.el = ov;
     requestAnimationFrame(() => ov.classList.add('pp-in'));
@@ -155,8 +127,6 @@ function openCall(c, dir) {
     const upTop = () => {
         $('.pp-call-bell').innerHTML = S().ring === false ? CALL_I.bellOff : CALL_I.bell;
         $('.pp-call-bell').style.display = st.phase === 'ring' && dir === 'in' ? '' : 'none';
-        $('.pp-call-rate').textContent = '语速 ' + callRate() + 'x';
-        $('.pp-call-rate').style.display = st.phase === 'live' && ttsOk() ? '' : 'none';
     };
     const btn = (k, ic, n, on) => `<button type="button" class="pp-call-b pp-cb-${k}${on ? ' pp-on' : ''}" data-k="${k}"><i>${ic}</i><span>${n}</span></button>`;
     const drawBtns = () => {
@@ -170,14 +140,14 @@ function openCall(c, dir) {
         const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
         tr.appendChild(d); tr.scrollTop = tr.scrollHeight;
     };
-    // TA说话：一句一句出字幕并朗读；说话期间你说的会排队，说完再回
+    // TA说话：一句一句以文字出现（字幕）；TA说话期间你打的字会排队，说完再回
     const talk = async () => {
         if (st.busy || st.ended) { st.pend = true; return; }
         st.busy = true; st.pend = false; ov.classList.add('pp-call-think');
         try {
             const ls = await genCallLines(c, st);
             ov.classList.remove('pp-call-think');
-            for (const l of ls) { if (st.ended) break; addLine(l); await speakLine(st, l.text); }
+            for (const l of ls) { if (st.ended) break; await new Promise(r => later(r, lineDelay(l.text))); if (st.ended) break; addLine(l); }
         } catch (e) { if (!st.ended) toast(e.message || '对方没听清'); }
         ov.classList.remove('pp-call-think');
         st.busy = false;
@@ -196,7 +166,7 @@ function openCall(c, dir) {
     };
     const end = (how) => {
         if (st.ended) return; st.ended = true;
-        ringStop(st); ttsStop(); clearInterval(st.tickT); st.timers.forEach(clearTimeout); srStop();
+        ringStop(st); clearInterval(st.tickT); st.timers.forEach(clearTimeout);
         const dur = st.phase === 'live' ? Math.round((Date.now() - st.t0) / 1000) : 0;
         const stt = st.phase === 'live' ? 'done' : how;
         callRecord(c, { st: stt, dur, me: dir === 'out', lines: st.lines });
@@ -206,31 +176,6 @@ function openCall(c, dir) {
         toast(stt === 'done' ? '通话结束 ' + mmss(dur) : callLabel({ st: stt, me: dir === 'out' }));
     };
     st.end = end;
-    // 按住说话（SpeechRecognition）；静音时不能说
-    let rec = null, heard = '';
-    function srStop() { if (rec) { try { rec.stop(); } catch (e) { /* ignore */ } } }
-    const srStart = () => {
-        if (st.muted) { toast('已静音，先关闭静音再说话'); return; }
-        const SR = srClass(); if (!SR || rec) return;
-        try {
-            rec = new SR(); heard = '';
-            rec.lang = 'zh-CN'; rec.interimResults = true; rec.continuous = true;
-            rec.onresult = e => { let f = '', it = ''; for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) f += r[0].transcript; else it += r[0].transcript; } heard = f + it; inp.placeholder = heard || '正在听…'; };
-            rec.onerror = e => { const er = e && e.error; if (er === 'not-allowed' || er === 'service-not-allowed') { $('.pp-call-hint').textContent = '没有麦克风权限，只能打字'; } else if (er && er !== 'no-speech' && er !== 'aborted') toast('语音识别出错：' + er); };
-            rec.onend = () => { const t = heard; rec = null; heard = ''; ov.classList.remove('pp-call-rec'); inp.placeholder = '或者打字说…'; if (t.trim()) say(t); };
-            rec.start(); ov.classList.add('pp-call-rec'); inp.placeholder = '正在听…';
-        } catch (e) { rec = null; toast('无法启动语音输入'); }
-    };
-    const ptt = $('.pp-call-ptt');
-    if (ptt) {
-        ptt.addEventListener('touchstart', e => { e.preventDefault(); srStart(); }, { passive: false });
-        ptt.addEventListener('touchend', e => { e.preventDefault(); srStop(); }, { passive: false });
-        ptt.addEventListener('touchcancel', srStop);
-        ptt.addEventListener('mousedown', srStart);
-        ptt.addEventListener('mouseup', srStop);
-        ptt.addEventListener('mouseleave', () => { if (rec) srStop(); });
-        ptt.addEventListener('contextmenu', e => e.preventDefault());
-    }
     const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; say(v); };
     $('.pp-call-send').addEventListener('click', doSend);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
@@ -239,11 +184,10 @@ function openCall(c, dir) {
         const k = b.dataset.k;
         if (k === 'hang') end(dir === 'out' ? 'cancel' : 'reject');
         else if (k === 'pick') connect();
-        else if (k === 'mute') { st.muted = !st.muted; if (st.muted) srStop(); drawBtns(); toast(st.muted ? '已静音（麦克风关闭）' : '已取消静音'); }
-        else if (k === 'spk') { st.spk = !st.spk; drawBtns(); toast(st.spk ? '免提已开（音量调大）' : '免提已关'); }
+        else if (k === 'mute') { st.muted = !st.muted; drawBtns(); toast(st.muted ? '已静音' : '已取消静音'); }
+        else if (k === 'spk') { st.spk = !st.spk; drawBtns(); toast(st.spk ? '免提已开' : '免提已关'); }
     });
     $('.pp-call-bell').addEventListener('click', () => { const s = S(); s.ring = s.ring === false; saveSettings(); if (s.ring === false) { ringStop(st); } else if (st.phase === 'ring') ringStart(st); upTop(); toast(s.ring === false ? '来电铃声已关闭' : '来电铃声已打开'); });
-    $('.pp-call-rate').addEventListener('click', () => { const R = [0.8, 1, 1.2, 1.5]; const i = R.indexOf(callRate()); S().callRate = R[(i + 1) % R.length]; saveSettings(); upTop(); });
     drawBtns();
     if (dir === 'out') later(connect, 1000 + Math.floor(Math.random() * 2000));
     else { ringStart(st); later(() => end('miss'), 30000); }

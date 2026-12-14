@@ -1165,11 +1165,8 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-call-l.pp-me { align-self: flex-end; background: rgba(251, 229, 79, .88); color: #222; border-radius: 14px 4px 14px 14px; }
 #pp-root .pp-call-think .pp-call-tr::after { content: '对方正在说话…'; align-self: flex-start; font-size: 12.5px; opacity: .6; }
 #pp-root .pp-call-bar { display: flex; gap: 8px; align-items: center; }
-#pp-root .pp-call-ptt { flex: 0 0 auto; height: 38px; padding: 0 12px; border-radius: 19px; background: rgba(255, 255, 255, .2); color: #fff; font-size: 13.5px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#pp-root .pp-call-rec .pp-call-ptt { background: #34c759; }
 #pp-root .pp-call-txt { flex: 1; min-width: 0; height: 38px; border-radius: 19px; border: 0; padding: 0 14px; background: rgba(255, 255, 255, .92); color: #222; font-size: 16px; outline: none; }
 #pp-root .pp-call-send { flex: 0 0 auto; height: 38px; padding: 0 14px; border-radius: 19px; background: #fbe54f; color: #222; font-size: 14px; font-weight: 600; }
-#pp-root .pp-call-hint { display: block; min-height: 16px; margin-top: 5px; font-size: 11.5px; opacity: .6; text-align: center; }
 #pp-root .pp-call-btns { display: flex; justify-content: space-around; width: 100%; padding: 14px 24px 10px; margin-top: auto; }
 #pp-root .pp-call-live .pp-call-btns { margin-top: 0; }
 #pp-root .pp-call-b { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 12.5px; min-width: 72px; }
