@@ -112,6 +112,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
+    { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
@@ -137,9 +138,10 @@ async function genReply(c, text) {
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${qRule}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
+    log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     let wantCall = false;
@@ -169,7 +171,8 @@ function resolveQuote(x, c) {
 }
 function previewOf(x) {
     if (!x) return '';
-    return { call: '[语音通话]', img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
+    if (x.k === 'tf' && x.tfact) return x.tfact === 'ok' ? '[已收款]' : '[已退还]';
+    return { call: '[语音通话]', img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息', pat: '[拍一拍]', hbget: '[领取红包]' }[x.k] || x.text || '';
 }
 function nowHM() { return zHM(); }   // 所选地区的现实时间
 
@@ -273,7 +276,7 @@ ${LOG_FORMAT}`, 4000);
     const author = (t.match(/作者[:：]\s*(.+)/) || [])[1] || '';
     const cast = ((t.match(/主角[:：]\s*(.+)/) || [])[1] || '').split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
     const body = t.replace(/^.*(标题|作者|主角)[:：].*$/gm, '');
-    const pages = body.split(/^[ \t]*={2,}[^\n]*$/m).map(p => parseLog(p, [])).filter(p => p.some(x => x.t === 'msg'));
+    const pages = body.split(/^[ \t]*={2,}[^\n]*$/m).map(p => parseLog(p, []).filter(x => TAGK.indexOf(x.k) < 0)).filter(p => p.some(x => x.t === 'msg'));
     if (!pages.length) throw new Error('没有生成出故事，请重试');
     const speakers = []; pages.flat().forEach(x => { if (x.t === 'msg' && !speakers.includes(x.from)) speakers.push(x.from); });
     const right = speakers.includes(ch.name) ? ch.name : speakers[0];
@@ -298,5 +301,5 @@ async function genCompany(p, act) {
     const t = await llm(baseSystem(), `陪伴模式：「${who}」在线上陪「${ch.name}」${p.owner ? '（这里是陪手机的使用者）' : ''}一起${act}。请写出「${who}」发来的 3-5 条鼓励消息，符合TA的性格。
 ${LOG_FORMAT}
 说话人写“${who}”。`, 800);
-    return parseLog(t, []).filter(x => x.t === 'msg').map(x => ({ ...x, from: who, me: false }));
+    return parseLog(t, []).filter(x => x.t === 'msg' && TAGK.indexOf(x.k) < 0).map(x => ({ ...x, from: who, me: false }));
 }

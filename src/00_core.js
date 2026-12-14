@@ -21,7 +21,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.3.7';
+const VERSION = '1.3.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.3.7', d: '2026-12-15', items: ['新增「语音通话」：聊天加号面板第二页 →「语音通话」打给TA；TA也会主动来电（亲密度越高越常打，可在 TA的设定 关掉「主动来电」）。通话中有计时，TA说的话以字幕文字一句句出现，你打字回话；有静音 / 免提按钮。来电有铃声和震动（来电界面右上角可关铃声）', '挂断后聊天里留下通话记录（通话时长 / 已取消 / 已拒绝 / 未接听），点开能看这通电话说了什么，TA之后也会记得', '新增「气泡皮肤」：TA的设定 →「气泡皮肤」，粉 / 蓝 / 绿 / 紫 / 黑夜、圆角大 / 方角 / 描边 / 渐变 / 便签，只对这个人的聊天生效；部分皮肤要亲密度解锁'] },
@@ -748,7 +748,8 @@ function stripNarr(t) {
     s = s.replace(/[（(][^）)]*$/, '').replace(/^[^（(]*[）)]/, m => /[（(]/.test(m) ? m : '');
     return s.replace(/\s{2,}/g, ' ').trim();
 }
-const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall' };
+const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall', '拍一拍': 'pat', '拍拍': 'pat', '领红包': 'hbget', '领取红包': 'hbget', '收款': 'tfok', '确认收款': 'tfok', '收下': 'tfok', '退还': 'tfback', '退回': 'tfback' };
+const TAGK = ['pat', 'hbget', 'tfok', 'tfback'];   // 1.3.8 互动标签：只在聊天回复里处理
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
@@ -805,8 +806,12 @@ function logToText(log, meName, otherName, plain) {
         if (x.t === 'sys') return `（群系统消息：${x.text}）`;
         const who = x.me ? '我' : (x.from || otherName);
         if (x.k === 'call') return `${who}：${callLogText(x, otherName)}`;
+        if (x.k === 'pat') return `${who}：[拍一拍]${x.to && x.to !== '@self' ? x.to : ''}（${who}${x.to === '@self' ? '拍了拍自己' : '拍了拍' + (x.to || (x.me ? otherName : '我'))}）`;
+        if (x.k === 'hbget') return `${who}：[领红包]（${who}领取了${x.owner || ''}的红包 ¥${x.amt || ''}）`;
+        if (x.k === 'tf' && x.tfact) return `${who}：[${x.tfact === 'ok' ? '收款' : '退还'}]（${who}${x.tfact === 'ok' ? '收下了' : '退还了'}转账 ¥${x.amount}）`;
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
-        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
+        const st = x.k === 'hb' && x.open ? `（已被${x.open.by === '我' ? '我' : x.open.by}领取 ¥${x.open.amt}）` : x.k === 'tf' && x.st ? (x.st === 'ok' ? '（已收款）' : '（已退还）') : '';
+        const body = (x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '')) + st + (x.fwd ? `（转发自「${x.fwd.from}」的消息）` : '');
         const q = x.quote && x.quote.text ? (plain ? `「引用 ${x.quote.from}：${clip(x.quote.text, 30)}」` : `[引用:${clip(x.quote.text, 30).replace(/[\[\]]/g, '')}]`) : '';
         return `${who}：${q}${tag}${body}`;
     }).join('\n');

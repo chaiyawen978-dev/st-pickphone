@@ -24,6 +24,7 @@ function csOf(c) {
     if (typeof o.emoji !== 'boolean') o.emoji = true;
     if (typeof o.timeAware !== 'boolean') o.timeAware = false;
     if (typeof o.typing !== 'boolean') o.typing = true;
+    if (typeof o.read !== 'boolean') o.read = true;
     return o;
 }
 function isStory(c) { return !!(c && !c.group && csOf(c).mode === 'story'); }
@@ -339,7 +340,7 @@ function openChatMode(p, after) {
 <h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
 <h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
 <div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
-<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
+<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}${sw('read', '已读回执', '开启后你发出的消息下面显示「未读 / 已读」', cs.read)}</div>`;
         bindBack(pg);
         const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
         let st = 0;

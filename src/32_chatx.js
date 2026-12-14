@@ -69,8 +69,21 @@ function bindChatX(pg, c, h) {
     function msgMenu(i) {
         const x = (c.log || [])[i]; if (!x) return;
         const items = [];
-        if (x.t === 'msg' && x.k !== 'recall' && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
-        if (x.k !== 'recall' && x.k !== 'call') items.push({ label: '编辑', fn: () => editMsg(i) });
+        const bubble = x.t === 'msg' && !isEvt(x);
+        if (bubble && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
+        if (bubble && x.k !== 'sticker' && x.k !== 'gift') items.push({ label: '复制', fn: () => copyText(x.k === 'tf' ? '¥' + x.amount + (x.text ? ' ' + x.text : '') : (x.text || previewOf(x))) });
+        if (bubble && !x.tfact) items.push({ label: '转发', fn: () => openForward(x, c) });
+        if (bubble) {
+            const pinned = (c.pins || []).indexOf(x.id) >= 0 && !!x.id;
+            items.push({ label: pinned ? '取消置顶' : '置顶', fn: () => { const id = msgId(x); c.pins = (c.pins || []).filter(v => v !== id); if (!pinned) c.pins.unshift(id); saveData(); if (pg._pins) pg._pins(); toast(pinned ? '已取消置顶' : '已置顶'); h.draw(); } });
+        }
+        if (bubble && x.me && !x.tfact && !(x.k === 'hb' && x.open) && !(x.k === 'tf' && x.st)) items.push({ label: '撤回', fn: () => {
+            const o = jclone(x); delete o.orig; x.orig = o; msgId(x);
+            ['text', 'tr', 'amount', 'n', 'price', 'words', 'sec', 'quote', 'fwd', 'u', 'rd'].forEach(k => delete x[k]); x.k = 'recall';
+            c.pins = (c.pins || []).filter(v => v !== x.id);
+            delete c.rr; chatLast(c); saveData(); h.draw(); refreshTab();
+        } });
+        if (x.k !== 'recall' && x.k !== 'call' && !isEvt(x) && !x.tfact) items.push({ label: '编辑', fn: () => editMsg(i) });
         if (rrOk(c) && i >= c.rr.at) {
             items.push({ label: '重回（重新生成这批回复）', fn: reroll });
             const r = c.rr, n = r.vers.length;
@@ -195,6 +208,8 @@ async function exportLongImage(c, items) {
         for (const x of items) {
             if (x.t === 'time' || x.t === 'sys') { pill(String(x.text || '')); continue; }
             if (x.k === 'recall') { pill(`${x.me ? '你' : (c.group ? dnName(x.from) : '对方')}撤回了一条消息`); continue; }
+            if (x.k === 'pat') { pill(patText(x, c)); continue; }
+            if (x.k === 'hbget') { pill(hbgetText(x, c)); continue; }
             const p = personOf(x);
             const showAv = !x.me || myAv;
             const name = x.me ? (showAv ? ownerName() : '') : (c.group ? dnName(x.from) : dn(c));

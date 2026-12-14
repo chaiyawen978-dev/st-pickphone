@@ -40,7 +40,7 @@ ${logToText(memLog(c).slice(-30), ch.name, c.name)}
 ${fitRule()}
 只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
 ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 900, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall' && TAGK.indexOf(x.k) < 0);
     if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     log = log.slice(0, 3);
     if (!log.length) throw new Error('没有生成出消息');

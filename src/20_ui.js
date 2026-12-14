@@ -125,6 +125,7 @@ function mount() {
     // 触摸/点击只在手机里处理，不冒泡到酒馆（防止误触重新生成 / 侧边栏滑动等）；pointermove / pointerup 要给拖动用，不拦
     ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation(), t.indexOf('touch') === 0 || t === 'wheel' ? { passive: true } : false));
     bindTapFallback();
+    try { bindDarkGesture(); applyLook(); } catch (e) { /* ignore */ }
     const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
     tick(); setInterval(tick, 20000);
     window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
