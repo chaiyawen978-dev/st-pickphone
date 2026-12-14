@@ -44,6 +44,7 @@ function ppErr(where, e) {
 const VERSION = '1.3.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.8', d: '2026-12-15', items: ['撤回后可重新编辑：长按自己发的消息 →「撤回」，聊天里显示「你撤回了一条消息 重新编辑」，点「重新编辑」原文回到输入框；被引用过的话，引用块里的原文还在。', '复制 / 转发：长按菜单新增「复制」「转发」。转发可选其他联系人或群聊（需要已有聊天记录），对方聊天里会收到这条消息，气泡上带「转发自「某某」」小标记。', '查找聊天记录：聊天右上角 ☰ →「查找聊天记录」：输入关键词搜索，结果里关键词高亮，点一条跳回聊天并闪烁那条消息；上方「图片 / 红包 / 转账」标签只看这一类。', '已读 / 未读：私聊里你发的消息下面显示灰色小字「未读」，TA回复后或过几秒变「已读」。TA的设定 → 聊天模式 → 聊天功能 →「已读回执」可关。', '群聊 @：群聊输入 @ 弹出成员列表（第一项「所有人」），选了自动插入；气泡里 @ 高亮。被 @ 的成员会回复，@所有人 时大家都回应；群成员也会 @你，会弹「有人@你」并高亮。', '拍一拍：双击聊天里的头像（对方的或自己的）：出现「你拍了拍「某某」」，头像抖一下，TA可能吐槽、回一句或拍回来；TA也会主动拍你（「某某」拍了拍你）。设置 → 聊天 →「拍一拍后缀」可以加自己的后缀，如「的小脑袋」。', '红包可以拆开：点TA的红包弹出微信样式的红包，点「開」转一下后显示金额，聊天里出现「你领取了某某的红包」，红包变成已领取；你发的红包可填金额（选填），TA会写 [领红包] 来领，显示「某某领取了你的红包」。', '转账收款 / 退还：点TA的转账打开收款页（待你收款 / 收款 / 退还），收了以后你这边出现「已收款」气泡、原转账显示已被接收；你给TA的转账由TA按性格决定收下还是退还。', '位置消息：位置气泡下面带地址，点开是模拟地图（街道 + 大头针 + 地名地址 + 距离），「导航」只是提示，不会真的导航。', '提示音：发送和收到消息有很短的提示音（WebAudio 生成），设置 → 聊天 →「消息提示音」可关，默认开。', '消息置顶：长按消息 →「置顶」，聊天顶部出现置顶条，点一下跳到那条；多条置顶时显示 1/2，每点一次换下一条；点 ✕ 取消当前这条。', '字体与气泡细调：设置 → 聊天 →「字体与气泡」：字体大小、气泡圆角、消息间距三个滑块，上面有实时预览，所有聊天生效；联系人的气泡皮肤仍会叠加在上面。', '日/夜快速切换：在手机里两根手指同时轻点两下，或长按页面顶部标题栏，即可切换夜间模式（两指滑动不会误触发）。'] },
     { v: '1.3.7', d: '2026-12-15', items: ['新增「语音通话」：聊天加号面板第二页 →「语音通话」打给TA；TA也会主动来电（亲密度越高越常打，可在 TA的设定 关掉「主动来电」）。通话中有计时，TA说的话以字幕文字一句句出现，你打字回话；有静音 / 免提按钮。来电有铃声和震动（来电界面右上角可关铃声）', '挂断后聊天里留下通话记录（通话时长 / 已取消 / 已拒绝 / 未接听），点开能看这通电话说了什么，TA之后也会记得', '新增「气泡皮肤」：TA的设定 →「气泡皮肤」，粉 / 蓝 / 绿 / 紫 / 黑夜、圆角大 / 方角 / 描边 / 渐变 / 便签，只对这个人的聊天生效；部分皮肤要亲密度解锁'] },
     { v: '1.3.6', d: '2026-12-15', items: ['新增「备注」：TA的设定 → 备注，可随时改，留空显示原名；聊天列表、聊天标题、气泡名字、人物列表都显示备注，生成时仍用真名。登角色的号时可以给角色的联系人改备注（按账号分开保存）', '新增群聊管理：群聊菜单 →「群聊设置」，群主可设置管理员、踢人、禁言（10分钟～永久）、全员禁言；管理员可禁言 / 踢出普通成员；名字旁显示群主 / 管理员标签', '被禁言、被踢出的成员不会在群聊回复里说话；你被禁言时输入框显示「你已被禁言」'] },
     { v: '1.3.5', d: '2026-12-15', items: ['消息引用：长按任意气泡 →「引用」，输入框上方出现引用预览（点 ✕ 取消），发出的消息上方带灰色引用块，点一下跳到原消息；TA会针对你引用的那句话回复，TA也会引用你的消息', '角色母语改成单独一页（和「所在地区」一样：顶部搜索 + 可滚动列表，当前语言高亮），手机上也能顺畅滑动；「让角色说中文」开关保留', '人物设定不再限制 5000 字，从酒馆同步会拉取完整设定，保存和生成时都不截断'] },
@@ -2392,7 +2393,7 @@ function applyTags(c, log) {
             hb.open = { by: x.me ? '我' : x.from, amt: hbAmt(hb) }; x.ref = msgId(hb); x.amt = hb.open.amt; x.owner = hb.me ? ownerName() : (hb.from || c.name); x.text = ''; out.push(x); return;
         }
         if (x.k === 'tfok' || x.k === 'tfback') {
-            const tf = findPending('tf', !x.me, m => !m.st); if (!tf) return;
+            const tf = findPending('tf', !x.me, m => !m.st && !m.tfact); if (!tf) return;
             const act = x.k === 'tfok' ? 'ok' : 'back'; tf.st = act;
             const words = String(x.text || '').trim();
             x.k = 'tf'; x.tfact = act; x.amount = tf.amount; x.ref = msgId(tf); x.text = '';
@@ -2468,7 +2469,7 @@ function openLookPage() {
     });
 }
 
-/* ---------- 日/夜快速切换：双指双击屏幕 / 长按顶部状态栏 ---------- */
+/* ---------- 日/夜快速切换：双指双击屏幕 / 长按顶部标题 ---------- */
 function bindDarkGesture() {
     const sc = root.querySelector('.pp-screen'), st = root.querySelector('.pp-status');
     let g = null, lastTap = 0;
@@ -2484,11 +2485,14 @@ function bindDarkGesture() {
         if (!ok) { lastTap = 0; return; }
         const now = Date.now(); if (now - lastTap < 500) { lastTap = 0; setDark(!S().dark); } else lastTap = now;
     }, { passive: true, capture: true });
+    // 长按顶部标题（状态栏在嵌入时是隐藏的，所以用标题栏）
     let lp = 0, xy = null;
     const off = () => { clearTimeout(lp); lp = 0; };
-    st.addEventListener('touchstart', e => { if (e.touches.length !== 1 || root.classList.contains('pp-mini')) return; const t = e.touches[0]; xy = [t.clientX, t.clientY]; off(); lp = setTimeout(() => { lp = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } setDark(!S().dark); }, 650); }, { passive: true });
-    st.addEventListener('touchmove', e => { const t = e.touches[0]; if (lp && t && xy && Math.abs(t.clientX - xy[0]) + Math.abs(t.clientY - xy[1]) > 10) off(); }, { passive: true });
-    st.addEventListener('touchend', off, { passive: true }); st.addEventListener('touchcancel', off, { passive: true });
+    const HD = '.pp-hd, .pp-tophd, .pp-status';
+    sc.addEventListener('touchstart', e => { off(); if (e.touches.length !== 1 || !e.target.closest || !e.target.closest(HD) || e.target.closest('button, input, a')) return; const t = e.touches[0]; xy = [t.clientX, t.clientY]; lp = setTimeout(() => { lp = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } setDark(!S().dark); }, 650); }, { passive: true });
+    sc.addEventListener('touchmove', e => { const t = e.touches[0]; if (lp && t && xy && Math.abs(t.clientX - xy[0]) + Math.abs(t.clientY - xy[1]) > 10) off(); }, { passive: true });
+    sc.addEventListener('touchend', off, { passive: true }); sc.addEventListener('touchcancel', off, { passive: true });
+    void st;
 }
 
 /* ---------- 查找聊天记录 ---------- */
@@ -4810,7 +4814,7 @@ ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部状态栏也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
         const ap = s.api;

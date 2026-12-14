@@ -61,7 +61,7 @@ function applyTags(c, log) {
             hb.open = { by: x.me ? '我' : x.from, amt: hbAmt(hb) }; x.ref = msgId(hb); x.amt = hb.open.amt; x.owner = hb.me ? ownerName() : (hb.from || c.name); x.text = ''; out.push(x); return;
         }
         if (x.k === 'tfok' || x.k === 'tfback') {
-            const tf = findPending('tf', !x.me, m => !m.st); if (!tf) return;
+            const tf = findPending('tf', !x.me, m => !m.st && !m.tfact); if (!tf) return;
             const act = x.k === 'tfok' ? 'ok' : 'back'; tf.st = act;
             const words = String(x.text || '').trim();
             x.k = 'tf'; x.tfact = act; x.amount = tf.amount; x.ref = msgId(tf); x.text = '';
@@ -137,7 +137,7 @@ function openLookPage() {
     });
 }
 
-/* ---------- 日/夜快速切换：双指双击屏幕 / 长按顶部状态栏 ---------- */
+/* ---------- 日/夜快速切换：双指双击屏幕 / 长按顶部标题 ---------- */
 function bindDarkGesture() {
     const sc = root.querySelector('.pp-screen'), st = root.querySelector('.pp-status');
     let g = null, lastTap = 0;
@@ -153,11 +153,14 @@ function bindDarkGesture() {
         if (!ok) { lastTap = 0; return; }
         const now = Date.now(); if (now - lastTap < 500) { lastTap = 0; setDark(!S().dark); } else lastTap = now;
     }, { passive: true, capture: true });
+    // 长按顶部标题（状态栏在嵌入时是隐藏的，所以用标题栏）
     let lp = 0, xy = null;
     const off = () => { clearTimeout(lp); lp = 0; };
-    st.addEventListener('touchstart', e => { if (e.touches.length !== 1 || root.classList.contains('pp-mini')) return; const t = e.touches[0]; xy = [t.clientX, t.clientY]; off(); lp = setTimeout(() => { lp = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } setDark(!S().dark); }, 650); }, { passive: true });
-    st.addEventListener('touchmove', e => { const t = e.touches[0]; if (lp && t && xy && Math.abs(t.clientX - xy[0]) + Math.abs(t.clientY - xy[1]) > 10) off(); }, { passive: true });
-    st.addEventListener('touchend', off, { passive: true }); st.addEventListener('touchcancel', off, { passive: true });
+    const HD = '.pp-hd, .pp-tophd, .pp-status';
+    sc.addEventListener('touchstart', e => { off(); if (e.touches.length !== 1 || !e.target.closest || !e.target.closest(HD) || e.target.closest('button, input, a')) return; const t = e.touches[0]; xy = [t.clientX, t.clientY]; lp = setTimeout(() => { lp = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { /* ignore */ } setDark(!S().dark); }, 650); }, { passive: true });
+    sc.addEventListener('touchmove', e => { const t = e.touches[0]; if (lp && t && xy && Math.abs(t.clientX - xy[0]) + Math.abs(t.clientY - xy[1]) > 10) off(); }, { passive: true });
+    sc.addEventListener('touchend', off, { passive: true }); sc.addEventListener('touchcancel', off, { passive: true });
+    void st;
 }
 
 /* ---------- 查找聊天记录 ---------- */
