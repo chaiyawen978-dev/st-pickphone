@@ -171,7 +171,7 @@ const WORLD_CARDS = [
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
-    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + clip(t, 1500) : ''; })()}）`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);

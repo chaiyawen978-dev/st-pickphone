@@ -397,14 +397,13 @@ function openModelSwitch(p) {
 }
 
 /* ---------------- 编辑人物 ---------------- */
-// v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目
-const SET_MAX = 5000;
+// v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目；1.3.5 不再限制字数（不截断）
 function ownerDefaultSetting() {
-    if (isUserAcct()) { const ch = curChar() || {}; return clip(ch.desc || '', SET_MAX).replace(/…$/, ''); }
+    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
     const desc = sub(ch.description || d.description, nm), per = sub(ch.personality || d.personality, nm), sc = sub(ch.scenario || d.scenario, nm);
-    return clip([desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n'), SET_MAX).replace(/…$/, '');
+    return [desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n').trim();
 }
 function stBooks() {
     const c = ctx(); const ch = rawChar() || {}; const ex = (ch.data && ch.data.extensions) || {}; const out = [...(S().wi.books || [])];
@@ -419,11 +418,12 @@ function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').incl
 function stNpcSetting(p) {
     const nm = String(p.name || '').trim(); if (!nm) return '';
     const ch = rawChar() || {}; const cn = ch.name || 'TA'; const out = [];
+    if (p.isUser && !isUserAcct()) { const u = realUser().descFull; if (u) out.push(u); }   // 联系人里的用户本人：酒馆人设（完整）
     const cb = ch.data && ch.data.character_book && Array.isArray(ch.data.character_book.entries) ? ch.data.character_book.entries : [];
     cb.forEach(e => { if (e && e.enabled !== false && e.content && nameHit(nm, e.comment || e.name, e.keys || e.key)) out.push(sub(e.content, cn)); });
     stBooks().forEach(b => (wiCache[b] || []).forEach(e => { if (!e.disable && nameHit(nm, e.comment, e.keys)) out.push(sub(e.content, cn)); }));
     if (!out.length) { const desc = sub(ch.description || (ch.data || {}).description, cn); desc.split(/\r?\n/).filter(l => l.includes(nm)).forEach(l => out.push(l.trim())); }
-    return clip([...new Set(out)].join('\n'), SET_MAX).replace(/…$/, '');
+    return [...new Set(out)].join('\n').trim();
 }
 function stSetting(p) { try { return isOwnerP(p) ? ownerDefaultSetting() : (p.group ? '' : stNpcSetting(p)); } catch (e) { return ''; } }
 function oldSummary(p) { const ch = curChar() || { name: 'TA' }; return clip([p.relation && ('和' + ch.name + '的关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / '))].filter(Boolean).join('\n'), 500).replace(/…$/, ''); }
@@ -433,7 +433,7 @@ async function genPersonSetting(p) {
     const t = await llm(baseSystem(p), `【人物设定】为${personBrief(p)}写一段人物设定，200-400 字：身份来历、性格、说话方式、和「${a === nm ? b : a}」的关系、最近的处境，写成第三人称的设定说明。${isOwnerP(p) ? '' : `TA是「${ch.name}」手机里的联系人，要和${ch.name}的人设、世界和剧情严丝合缝。`}
 ${fitRule()}
 只输出设定正文，不要标题，不要分点编号。`, 1200);
-    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, SET_MAX);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n');
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -469,15 +469,15 @@ function openEditPerson(p, after) {
 <div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
 <div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
 <div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
-<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="${SET_MAX}" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/${SET_MAX}</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
-${natIsUser(p) ? '' : natChipsHTML(p)}
+${natIsUser(p) ? '' : natRowHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);
-        const natVal = pg.querySelector('.pp-nat-ch') ? bindNatChips(pg) : null;
+        const natVal = pg.querySelector('.pp-nat-open') ? bindNatRow(pg, p) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
-        const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
-        cnt(n, 12); cnt(o, 12); cnt(s, SET_MAX); cnt(g, 50);
+        const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { const l = Array.from(inp.value).length; c.textContent = max ? `${l}/${max}` : `${l}字`; }; inp.addEventListener('input', up); up(); };
+        cnt(n, 12); cnt(o, 12); cnt(s, 0); cnt(g, 50);
         const fit = () => { s.style.height = 'auto'; s.style.height = Math.min(Math.max(s.scrollHeight, 110), 380) + 'px'; }; s.addEventListener('input', fit); requestAnimationFrame(fit);
         let touched = false; s.addEventListener('input', e => { if (e.isTrusted) touched = true; });
         const pull = async () => { try { await stWarm(); } catch (e) { /* ignore */ } return stSetting(p); };

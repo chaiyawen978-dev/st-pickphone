@@ -377,7 +377,7 @@ function realUser() {
     let desc = '';
     try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
     const sp = selPersona(); if (sp) desc = sp.desc || '';
-    return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800) };
+    return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800), descFull: String(sub(desc) || '').trim() };
 }
 function recentHistory(n) {
     const c = ctx(); const chat = Array.isArray(c.chat) ? c.chat : [];
@@ -1057,7 +1057,7 @@ const WORLD_CARDS = [
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
-    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + clip(t, 1500) : ''; })()}）`;
+    return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
@@ -2480,21 +2480,20 @@ function bindTrToggle(pg, c, draw) {
 }
 
 /* ---------- 设置：TA的设定 / 编辑人物 ---------- */
-function natChipsHTML(p) {
-    const n = natRaw(p) || { k: 'zh' }; const cur = n.k || 'zh';
-    return `<div class="pp-f-row pp-f-col pp-ep-nat"><div class="pp-ep-lh"><span>角色母语</span></div><input class="pp-f-in pp-nat-q" placeholder="搜索语言 / 国家，比如：巴西、粤语"><div class="pp-chips-in pp-nat-ch">${NAT_OPTS.map(([v]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''}" data-v="${v}" data-h="${esc(natOptHay(v))}">${natOptText(v)}</button>`).join('')}</div><input class="pp-f-in pp-nat-in ${cur === 'custom' ? '' : 'pp-hide'}" maxlength="10" placeholder="语言，比如：粤语 / 意大利语" value="${esc(cur === 'custom' ? n.name || '' : '')}"><small class="pp-nat-tip">${biOn() ? '母语不是中文时，TA会用母语发消息，每条带中文翻译（点气泡可收起单条翻译）；想让TA直接说中文就打开下面的开关' : '「设置」里的双语翻译总开关已关闭，现在所有人都说中文'}</small></div>
+// 1.3.5：选母语改成单独一页（和「所在地区」同款：顶部搜索 + 可滚动列表，当前项高亮）
+const natTip = () => biOn() ? '母语不是中文时，TA会用母语发消息，每条带中文翻译（点气泡可收起单条翻译）；想让TA直接说中文就打开「让角色说中文」' : '「设置」里的双语翻译总开关已关闭，现在所有人都说中文';
+const natValLabel = n => { if (!n || !n.k || n.k === 'zh') return '中文'; if (n.k === 'custom') return String(n.name || '').trim() || '中文'; return natOptText(n.k); };
+// 编辑人物页：一行「角色母语 ›」+「让角色说中文」开关；点了才打开选择页，保存时一起存
+function natRowHTML(p) {
+    const n = natRaw(p) || { k: 'zh' };
+    return `<div class="pp-f-row pp-ep-nat"><span>角色母语</span><button type="button" class="pp-nat-open"><b class="pp-nat-cur">${esc(natValLabel(n))}</b><i>${I.chevR}</i></button></div><small class="pp-nat-tip">${natTip()}</small>
 <div class="pp-f-row pp-zh-row"><span>让角色说中文</span><label class="pp-switch"><input type="checkbox" class="pp-zh-t" ${sayZh(p) ? 'checked' : ''}><i></i></label></div>`;
 }
-function bindNatChips(pg) {
-    let v = (pg.querySelector('.pp-nat-ch .pp-on') || {}).dataset; v = v ? v.v : 'zh';
-    const box = pg.querySelector('.pp-nat-ch'), inp = pg.querySelector('.pp-nat-in'), q = pg.querySelector('.pp-nat-q'), zt = pg.querySelector('.pp-zh-t');
-    q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); box.querySelectorAll('.pp-chip').forEach(b => b.classList.toggle('pp-hide', !!t && !b.dataset.h.toLowerCase().includes(t) && !b.classList.contains('pp-on'))); });
-    box.addEventListener('click', e => {
-        const b = e.target.closest('.pp-chip'); if (!b) return;
-        box.querySelectorAll('.pp-chip').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); });
-        v = b.dataset.v; inp.classList.toggle('pp-hide', v !== 'custom'); if (v === 'custom') inp.focus();
-    });
-    const f = () => { if (v === 'custom') { const nm = inp.value.trim(); return nm ? { k: 'custom', name: nm, src: 'user' } : { k: 'zh', src: 'user' }; } return { k: v, src: 'user' }; };
+function bindNatRow(pg, p) {
+    let val = natRaw(p) || { k: 'zh' };
+    const zt = pg.querySelector('.pp-zh-t');
+    pg.querySelector('.pp-nat-open').addEventListener('click', () => openNatPage(p, { cur: val, pick: v => { val = v; pg.querySelector('.pp-nat-cur').textContent = natValLabel(v); } }));
+    const f = () => ({ ...val, src: 'user' });
     f.zh = () => !!(zt && zt.checked);
     return f;
 }
@@ -2505,23 +2504,40 @@ function setNative(p, val) {
     const now = JSON.stringify(natRaw(p));
     return old.replace(/,"src":"\w+"/, '') !== now.replace(/,"src":"\w+"/, '');
 }
-// TA的设定 里的「角色母语」：两部分——角色母语（可搜索）/ 让角色说中文
-function openNatPick(p, after) {
-    actionSheet([
-        { label: '角色母语：' + natLabel(p), fn: () => openNatList(p, after) },
-        { label: '让角色说中文：' + (sayZh(p) ? '开' : '关'), fn: () => { setSayZh(p, !sayZh(p)); toast(sayZh(p) ? '已开启：TA直接说中文，不带翻译' : '已关闭「让角色说中文」'); if (after) after(); } },
-    ], { noCancel: false });
-}
-function openNatList(p, after, kw) {
-    const t = String(kw || '').trim().toLowerCase();
-    const opts = NAT_OPTS.filter(([v]) => !t || v === 'custom' || natOptHay(v).toLowerCase().includes(t));
-    const items = [{ label: t ? '🔍 搜索：' + kw + '（点这里重新搜）' : '🔍 搜索语言 / 国家', fn: async () => { const r = await dialog({ title: '搜索语言 / 国家', fields: [{ k: 'v', ph: '比如：巴西、粤语、意大利', val: kw || '' }], ok: '搜索' }); if (r) openNatList(p, after, r.v); } }].concat(opts.map(([v, tx]) => ({ label: (natLabel(p) === tx || (v === 'zh' && natLabel(p) === '中文') ? '✓ ' : '') + natOptText(v), fn: async () => {
-        let val = { k: v, src: 'user' };
-        if (v === 'custom') { const r = await dialog({ title: '自定义母语', fields: [{ k: 'v', ph: '语言，比如：粤语 / 意大利语', val: (natRaw(p) || {}).name || '' }], ok: '确定' }); if (!r || !r.v.trim()) return; val = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' }; }
-        if (setNative(p, val)) { const n = natOf(p); toast(n ? `已设置：TA之后会说${n.lang}，附中文翻译` : biOn() ? '已改回中文' : '已保存（双语翻译总开关是关的）'); }
-        if (after) after();
-    } })));
-    actionSheet(items, { noCancel: false });
+// TA的设定 里的「角色母语」：直接打开选择页，选了就保存
+function openNatPick(p, after) { openNatPage(p, { after }); }
+function openNatList(p, after) { openNatPage(p, { after }); }
+/* 选择页。opt.pick(val)：编辑人物页用，只把选中的值交回去；没有 pick 就直接保存（并带「让角色说中文」开关） */
+function openNatPage(p, opt = {}) {
+    push((pg, entry) => {
+        if (opt.after) entry.onPop = opt.after;
+        const direct = !opt.pick;
+        let cur = opt.cur || natRaw(p) || { k: 'zh' };
+        pg.classList.add('pp-gray', 'pp-natpg');
+        pg.innerHTML = `${header('角色母语')}<div class="pp-natpg-top">${direct ? `<div class="pp-set-card pp-natpg-zh"><div class="pp-set-row"><span>让角色说中文</span><label class="pp-switch"><input type="checkbox" class="pp-zh-t" ${sayZh(p) ? 'checked' : ''}><i></i></label></div></div>` : ''}<input type="search" class="pp-mdd-q pp-nat-q" placeholder="搜索语言 / 国家，比如：巴西、粤语" autocomplete="off"></div><div class="pp-scroll pp-nat-list"></div>`;
+        bindBack(pg);
+        const list = pg.querySelector('.pp-nat-list'), q = pg.querySelector('.pp-nat-q');
+        const exOf = v => { const n = NATS.find(x => x.k === v); return n ? n.ex.split('|||')[0] : v === 'zh' ? '不翻译，直接说中文' : (cur.k === 'custom' && cur.name ? '当前：' + cur.name : '自己填语言名'); };
+        const draw = () => {
+            const t = q.value.trim().toLowerCase(); const k = cur.k || 'zh';
+            const opts = NAT_OPTS.filter(([v]) => !t || natOptHay(v).toLowerCase().indexOf(t) >= 0);
+            list.innerHTML = opts.map(([v]) => `<button type="button" class="pp-mdd-i pp-nat-i ${v === k ? 'pp-on' : ''}" data-v="${v}"><span>${esc(natOptText(v))}</span><em>${esc(exOf(v))}</em></button>`).join('') || '<div class="pp-mdd-empty">没有匹配的语言</div>';
+        };
+        draw();
+        requestAnimationFrame(() => { const c0 = list.querySelector('.pp-on'); if (c0) list.scrollTop = c0.offsetTop - list.clientHeight / 2 + c0.offsetHeight / 2; });
+        q.addEventListener('input', draw);
+        const zt = pg.querySelector('.pp-zh-t');
+        if (zt) zt.addEventListener('change', () => { setSayZh(p, zt.checked); toast(zt.checked ? '已开启：TA直接说中文，不带翻译' : '已关闭「让角色说中文」'); });
+        list.addEventListener('click', async e => {
+            const b = e.target.closest('.pp-nat-i'); if (!b) return;
+            const v = b.dataset.v; let val = { k: v, src: 'user' };
+            if (v === 'custom') { const r = await dialog({ title: '自定义母语', fields: [{ k: 'v', ph: '语言，比如：粤语 / 意大利语', val: cur.k === 'custom' ? cur.name || '' : '' }], ok: '确定' }); if (!r || !r.v.trim()) return; val = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' }; }
+            cur = val; draw();
+            if (direct) { if (setNative(p, val)) { const n = natOf(p); toast(n ? `已设置：TA之后会说${n.lang}，附中文翻译` : biOn() ? '已改回中文' : '已保存（双语翻译总开关是关的）'); } }
+            else opt.pick(val);
+            setTimeout(() => { if (pg.isConnected && stack.length && stack[stack.length - 1].el === pg) pop(); }, 180);
+        });
+    });
 }
 // 空间里的文字：「原文|||中文」一行一行显示，翻译是原文下面的灰色小字
 function spaceTextHTML(t) {
@@ -2760,7 +2776,7 @@ function drawSettingTab(p, body) {
 function settingItem(p, k, pg) {
     const u = curUser();
     const chat = p.group ? null : chatOf(p);
-    const redraw = () => { if (pg && pg._redraw) pg._redraw(); };
+    const redraw = () => { if (pg && pg._redraw) pg._redraw(); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);
@@ -3204,14 +3220,13 @@ function openModelSwitch(p) {
 }
 
 /* ---------------- 编辑人物 ---------------- */
-// v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目
-const SET_MAX = 5000;
+// v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目；1.3.5 不再限制字数（不截断）
 function ownerDefaultSetting() {
-    if (isUserAcct()) { const ch = curChar() || {}; return clip(ch.desc || '', SET_MAX).replace(/…$/, ''); }
+    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
     const desc = sub(ch.description || d.description, nm), per = sub(ch.personality || d.personality, nm), sc = sub(ch.scenario || d.scenario, nm);
-    return clip([desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n'), SET_MAX).replace(/…$/, '');
+    return [desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n').trim();
 }
 function stBooks() {
     const c = ctx(); const ch = rawChar() || {}; const ex = (ch.data && ch.data.extensions) || {}; const out = [...(S().wi.books || [])];
@@ -3226,11 +3241,12 @@ function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').incl
 function stNpcSetting(p) {
     const nm = String(p.name || '').trim(); if (!nm) return '';
     const ch = rawChar() || {}; const cn = ch.name || 'TA'; const out = [];
+    if (p.isUser && !isUserAcct()) { const u = realUser().descFull; if (u) out.push(u); }   // 联系人里的用户本人：酒馆人设（完整）
     const cb = ch.data && ch.data.character_book && Array.isArray(ch.data.character_book.entries) ? ch.data.character_book.entries : [];
     cb.forEach(e => { if (e && e.enabled !== false && e.content && nameHit(nm, e.comment || e.name, e.keys || e.key)) out.push(sub(e.content, cn)); });
     stBooks().forEach(b => (wiCache[b] || []).forEach(e => { if (!e.disable && nameHit(nm, e.comment, e.keys)) out.push(sub(e.content, cn)); }));
     if (!out.length) { const desc = sub(ch.description || (ch.data || {}).description, cn); desc.split(/\r?\n/).filter(l => l.includes(nm)).forEach(l => out.push(l.trim())); }
-    return clip([...new Set(out)].join('\n'), SET_MAX).replace(/…$/, '');
+    return [...new Set(out)].join('\n').trim();
 }
 function stSetting(p) { try { return isOwnerP(p) ? ownerDefaultSetting() : (p.group ? '' : stNpcSetting(p)); } catch (e) { return ''; } }
 function oldSummary(p) { const ch = curChar() || { name: 'TA' }; return clip([p.relation && ('和' + ch.name + '的关系：' + p.relation), p.intro, p.tags && p.tags.length && ('标签：' + p.tags.join(' / '))].filter(Boolean).join('\n'), 500).replace(/…$/, ''); }
@@ -3240,7 +3256,7 @@ async function genPersonSetting(p) {
     const t = await llm(baseSystem(p), `【人物设定】为${personBrief(p)}写一段人物设定，200-400 字：身份来历、性格、说话方式、和「${a === nm ? b : a}」的关系、最近的处境，写成第三人称的设定说明。${isOwnerP(p) ? '' : `TA是「${ch.name}」手机里的联系人，要和${ch.name}的人设、世界和剧情严丝合缝。`}
 ${fitRule()}
 只输出设定正文，不要标题，不要分点编号。`, 1200);
-    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, SET_MAX);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n');
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -3276,15 +3292,15 @@ function openEditPerson(p, after) {
 <div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
 <div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
 <div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
-<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="${SET_MAX}" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/${SET_MAX}</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
-${natIsUser(p) ? '' : natChipsHTML(p)}
+${natIsUser(p) ? '' : natRowHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);
-        const natVal = pg.querySelector('.pp-nat-ch') ? bindNatChips(pg) : null;
+        const natVal = pg.querySelector('.pp-nat-open') ? bindNatRow(pg, p) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
-        const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
-        cnt(n, 12); cnt(o, 12); cnt(s, SET_MAX); cnt(g, 50);
+        const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { const l = Array.from(inp.value).length; c.textContent = max ? `${l}/${max}` : `${l}字`; }; inp.addEventListener('input', up); up(); };
+        cnt(n, 12); cnt(o, 12); cnt(s, 0); cnt(g, 50);
         const fit = () => { s.style.height = 'auto'; s.style.height = Math.min(Math.max(s.scrollHeight, 110), 380) + 'px'; }; s.addEventListener('input', fit); requestAnimationFrame(fit);
         let touched = false; s.addEventListener('input', e => { if (e.isTrusted) touched = true; });
         const pull = async () => { try { await stWarm(); } catch (e) { /* ignore */ } return stSetting(p); };

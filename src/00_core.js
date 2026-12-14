@@ -357,7 +357,7 @@ function realUser() {
     let desc = '';
     try { desc = (c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { /* ignore */ }
     const sp = selPersona(); if (sp) desc = sp.desc || '';
-    return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800) };
+    return { name: realUserName(), key: f || '', avatar, desc: clip(sub(desc), 800), descFull: String(sub(desc) || '').trim() };
 }
 function recentHistory(n) {
     const c = ctx(); const chat = Array.isArray(c.chat) ? c.chat : [];

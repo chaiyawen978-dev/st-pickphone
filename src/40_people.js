@@ -227,7 +227,7 @@ function drawSettingTab(p, body) {
 function settingItem(p, k, pg) {
     const u = curUser();
     const chat = p.group ? null : chatOf(p);
-    const redraw = () => { if (pg && pg._redraw) pg._redraw(); };
+    const redraw = () => { if (pg && pg._redraw) pg._redraw(); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);

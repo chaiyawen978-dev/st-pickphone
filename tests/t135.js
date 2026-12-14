@@ -1,0 +1,150 @@
+// v1.3.5 测试：消息引用（长按→引用→预览→发送→引用块，提示词带引用，角色 [引用:] 解析）、角色母语选择页（滚动/搜索/保存）、人物设定不限字数
+const { chromium } = require('/workspace/work/pw/node_modules/playwright');
+const fs = require('fs'); const OUT = __dirname + '/shots/'; fs.mkdirSync(OUT, { recursive: true });
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const UA = 'Mozilla/5.0 (Linux; U; Android 12; zh-cn; 2201123C Build/SKQ1.211006.001) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/89.0.4389.116 Mobile Safari/537.36 XiaoMi/MiuiBrowser/16.5.10';
+const DESC = '沈砚，28岁，刑警队长。' + '他从警校毕业后一直在城南分局，话少嘴硬。'.repeat(600) + '【结尾标记A】';
+const PERS = '林夏，法医。' + '她每天在解剖室待到很晚，嘴上不饶人。'.repeat(700) + '【结尾标记B】';
+const setup = ([DESC, PERS]) => {
+  __ES.st_pickphone = { lock: false, splash: false };
+  const g = window.SillyTavern.getContext;
+  window.SillyTavern.getContext = () => { const c = g(); c.characters = [Object.assign({}, c.characters[0], { description: DESC })]; c.powerUserSettings = { persona_description: PERS }; return c; };
+  const m = window.__ppMock; window.__us = [];
+  window.__ppMock = async (sys, u, ov) => { window.__us.push(u);
+    if (/联系人和群聊/.test(u)) return JSON.stringify({ contacts: [{ name: '小夏', isUser: true, gender: '女', relation: '女朋友', intro: '法医', last: '早点睡', time: '23:41', native: '中文' }, { name: '老周', gender: '男', relation: '副队长', intro: '老油条', last: '报告放桌上了', time: '21:03', native: '中文' }], groups: [] });
+    if (/【母语识别】/.test(u)) return '{"native":"中文","sure":true}';
+    if (/接下来的回复/.test(u)) { window.__replyU = u; return '小夏：[引用:到家了吗]早到了，你才想起来问？\n小夏：你呢'; }
+    return m(sys, u, ov); };
+};
+(async () => {
+  const b = await chromium.launch();
+  const ctxx = await b.newContext({ viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true, userAgent: UA });
+  const p = await ctxx.newPage(); p.setDefaultTimeout(8000); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const cdp = await ctxx.newCDPSession(p);
+  const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const center = async sel => p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const longPress = async (sel, move) => { await p.$eval(sel, e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250); const [x, y] = await center(sel); await touch('touchStart', x, y); if (move) { await p.waitForTimeout(80); await touch('touchMove', x, y + 30); } await p.waitForTimeout(650); await touch('touchEnd'); await p.waitForTimeout(450); };
+  const open = async () => {
+    await p.goto('http://127.0.0.1:8765/tests/harness.html'); await p.waitForSelector('#pp-wand');
+    await p.evaluate(setup, [DESC, PERS]);
+    await p.$eval('#pp-wand', e => e.click()); await p.waitForTimeout(1400);
+    if (await p.$('.pp-dlg-ok')) await p.tap('.pp-dlg-ok');
+    await p.waitForSelector('.pp-ci[data-id]');
+  };
+  await open();
+  const top = '.pp-push.pp-in:last-child';
+  const xiaId = await p.evaluate(() => [...document.querySelectorAll('.pp-ci[data-id]')].find(x => x.textContent.includes('小夏')).dataset.id);
+  const zhouId = await p.evaluate(() => [...document.querySelectorAll('.pp-ci[data-id]')].find(x => x.textContent.includes('老周')).dataset.id);
+  /* ---------- 1. 引用 ---------- */
+  await p.tap(`.pp-ci[data-id="${xiaId}"]`); await p.waitForSelector(top + ' .pp-msg[data-i]'); await p.waitForTimeout(500);
+  const target = await p.evaluate(() => { const m = [...document.querySelectorAll('.pp-push.pp-in:last-child .pp-msg.pp-r[data-i]')].find(x => x.textContent.includes('到家了吗')); return m && m.dataset.i; });
+  ok(target != null, '找到“我”的气泡「到家了吗」');
+  const bsel = `${top} .pp-msg[data-i="${target}"] .pp-bb`;
+  await longPress(bsel, true);
+  ok(!(await p.$('.pp-layer .pp-sheet')), '长按时手指移动 → 取消，不弹菜单');
+  await longPress(bsel);
+  const labels = await p.$$eval('.pp-layer .pp-sheet-i', e => e.map(x => x.textContent));
+  ok(labels[0] === '引用', '长按 450ms 弹出菜单，第一项「引用」 ' + JSON.stringify(labels));
+  await p.waitForTimeout(200);
+  await p.tap('.pp-layer .pp-sheet-i[data-i="0"]'); await p.waitForTimeout(500);
+  const qb = await p.evaluate(() => { const pg = document.querySelector('.pp-push.pp-in:last-child'); const q = pg.querySelector('.pp-qbar'); return { on: pg.classList.contains('pp-quoting'), vis: getComputedStyle(q).display !== 'none', t: q.textContent }; });
+  ok(qb.on && qb.vis && /到家了吗/.test(qb.t) && /✕/.test(qb.t), '输入框上方出现引用预览条 ' + JSON.stringify(qb));
+  // ✕ 取消再重新引用
+  await p.tap(top + ' .pp-qbar-x'); await p.waitForTimeout(200);
+  ok(!(await p.$eval(top, e => e.classList.contains('pp-quoting'))), '点 ✕ 取消引用');
+  await longPress(bsel); await p.waitForTimeout(200); await p.tap('.pp-layer .pp-sheet-i[data-i="0"]'); await p.waitForTimeout(400);
+  await p.screenshot({ path: OUT + 't135-qbar.png' });
+  await p.fill(top + ' .pp-ci-in', '这句话你还没回我'); await p.press(top + ' .pp-ci-in', 'Enter');
+  await p.waitForFunction(() => window.__replyU, null, { timeout: 8000 }); await p.waitForTimeout(800);
+  const after = await p.evaluate(() => { const ms = [...document.querySelectorAll('.pp-push.pp-in:last-child .pp-msg[data-i]')]; const mine = ms.filter(x => x.classList.contains('pp-r') && x.textContent.includes('这句话你还没回我')).pop(); const theirs = ms.filter(x => x.classList.contains('pp-l') && x.textContent.includes('早到了')).pop(); return { mine: mine && (mine.querySelector('.pp-quote') || {}).textContent, theirs: theirs && (theirs.querySelector('.pp-quote') || {}).textContent, tq: theirs && theirs.textContent, qbar: document.querySelector('.pp-push.pp-in:last-child').classList.contains('pp-quoting') }; });
+  ok(after.mine && /到家了吗/.test(after.mine), '发出的气泡上方显示引用块 ' + after.mine);
+  ok(!after.qbar, '发送后预览条消失');
+  const ru = await p.evaluate(() => window.__replyU);
+  ok(/【引用】/.test(ru) && /到家了吗/.test(ru) && /针对被引用/.test(ru), '回复提示词里带被引用的原文并要求针对它回应');
+  ok(/\[引用:到家了吗\]这句话你还没回我/.test(ru), '聊天记录里也标了引用');
+  ok(/\[引用:那条消息的前几个字\]/.test(ru), '提示词告诉角色可以用 [引用:前几个字]');
+  ok(after.theirs && /到家了吗/.test(after.theirs) && !/\[引用/.test(after.tq), '角色回复里的 [引用:到家了吗] 解析成引用块 ' + after.theirs);
+  // 点引用块 → 跳到原消息
+  await p.$eval(top + ' .pp-chat-body', e => { e.scrollTop = e.scrollHeight; });
+  const st0 = await p.$eval(top + ' .pp-chat-body', e => e.scrollTop);
+  const qs = await p.$$(top + ' .pp-msg.pp-l .pp-quote'); await qs[qs.length - 1].tap(); await p.waitForTimeout(900);
+  const fl = await p.evaluate(t => !!document.querySelector(`.pp-push.pp-in:last-child .pp-msg[data-i="${t}"].pp-flash`) || document.querySelector(`.pp-push.pp-in:last-child .pp-msg[data-i="${t}"]`).getBoundingClientRect().top > 0, target);
+  ok(fl, '点引用块跳到原消息（高亮）');
+  await p.screenshot({ path: OUT + 't135-quote.png' });
+  // 持久化：重新加载后引用还在
+  await p.waitForTimeout(800);
+  await open();
+  await p.tap(`.pp-ci[data-id="${xiaId}"]`); await p.waitForSelector(top + ' .pp-msg[data-i]'); await p.waitForTimeout(500);
+  ok((await p.$$(top + ' .pp-quote')).length >= 2, '刷新后引用仍在（随消息保存）');
+  await p.tap(top + ' .pp-back'); await p.waitForTimeout(400);
+  /* ---------- 2. 角色母语选择页 ---------- */
+  await p.tap('.pp-tab[data-tab=people]'); await p.waitForTimeout(500);
+  await p.tap(`.pp-pi[data-id="${zhouId}"]`); await p.waitForTimeout(700);
+  await p.tap(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(400);
+  await p.$eval(top + ' .pp-st-r[data-k=lang]', e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
+  await p.tap(top + ' .pp-st-r[data-k=lang]'); await p.waitForTimeout(600);
+  ok(!!(await p.$(top + '.pp-natpg')), '点「角色母语」打开独立的全屏选择页');
+  const rows = await p.$$eval(top + ' .pp-nat-i', e => e.map(x => x.dataset.v));
+  ok(rows.length === 39 && rows[0] === 'zh' && rows[rows.length - 1] === 'custom', '37 种语言 + 中文 + 自定义 = ' + rows.length);
+  ok(await p.$eval(top + ' .pp-nat-i.pp-on', e => e.dataset.v) === 'zh', '当前语言高亮');
+  ok(!!(await p.$(top + ' .pp-zh-t')), '页里有「让角色说中文」开关');
+  const css = await p.$eval(top + ' .pp-nat-list', e => { const s = getComputedStyle(e); return { oy: s.overflowY, ta: s.touchAction, sh: e.scrollHeight, ch: e.clientHeight, al: getComputedStyle(e.querySelector('.pp-nat-i')).textAlign }; });
+  ok(css.oy === 'auto' && /pan-y/.test(css.ta) && css.sh > css.ch && css.al === 'left', '列表 overflow-y:auto / touch-action:pan-y / 左对齐 ' + JSON.stringify(css));
+  await p.screenshot({ path: OUT + 't135-lang.png' });
+  const [lx, ly] = await center(top + ' .pp-nat-list');
+  await touch('touchStart', lx, ly + 150); for (let i = 1; i <= 8; i++) { await touch('touchMove', lx, ly + 150 - i * 40); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(700);
+  const s1 = await p.$eval(top + ' .pp-nat-list', e => e.scrollTop);
+  ok(s1 > 50, '手指上滑列表能滚动 scrollTop=' + s1);
+  await p.mouse.move(lx, ly); await p.mouse.wheel(0, 400); await p.waitForTimeout(500);
+  const s2 = await p.$eval(top + ' .pp-nat-list', e => e.scrollTop);
+  ok(s2 > s1, '滚轮也能滚动 scrollTop=' + s2);
+  await p.screenshot({ path: OUT + 't135-lang-scrolled.png' });
+  await p.fill(top + ' .pp-nat-q', '巴西'); await p.waitForTimeout(200);
+  const f1 = await p.$$eval(top + ' .pp-nat-i', e => e.map(x => x.dataset.v));
+  ok(f1.length === 1 && f1[0] === 'pt-br', '搜索「巴西」→ ' + JSON.stringify(f1));
+  await p.fill(top + ' .pp-nat-q', '韩'); await p.waitForTimeout(200);
+  await p.tap(top + ' .pp-nat-i[data-v="ko"]'); await p.waitForTimeout(700);
+  ok(!(await p.$('.pp-natpg')), '选中后返回');
+  const lv = await p.$eval(top + ' .pp-st-r[data-k=lang]', e => e.textContent);
+  ok(/韩语/.test(lv), 'TA的设定里显示已保存的母语：' + lv.trim());
+  /* ---------- 3. 人物设定不限字数（编辑人物页里也用新的母语页） ---------- */
+  await p.tap(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(800);
+  ok(/韩语/.test(await p.$eval(top + ' .pp-nat-cur', e => e.textContent)), '编辑人物：角色母语行显示韩语');
+  await p.$eval(top + ' .pp-nat-open', e => e.scrollIntoView({ block: 'center' })); await p.tap(top + ' .pp-nat-open'); await p.waitForTimeout(600);
+  ok(!!(await p.$(top + '.pp-natpg')) && await p.$eval(top + ' .pp-nat-i.pp-on', e => e.dataset.v) === 'ko', '编辑人物：打开同一个选择页，当前韩语高亮');
+  await p.tap(top + ' .pp-nat-i[data-v="ja"]'); await p.waitForTimeout(700);
+  ok(/日语/.test(await p.$eval(top + ' .pp-nat-cur', e => e.textContent)), '编辑人物：选日语后回到编辑页并显示');
+  const big = '老周，副队长。' + '他喝茶看报，关键时刻靠得住。'.repeat(800) + '【结尾标记C】';
+  await p.$eval(top + ' .pp-ep-s', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, big);
+  const c1 = await p.$eval(top + ' .pp-ep-s', e => ({ ml: e.maxLength, cnt: e.closest('.pp-f-row').querySelector('.pp-cnt').textContent, oy: getComputedStyle(e).overflowY }));
+  ok(c1.ml === -1 && c1.cnt === Array.from(big).length + '字' && c1.oy === 'auto', '人物设定无 maxlength，计数只显示字数，可滚动 ' + JSON.stringify(c1));
+  await p.tap(top + ' .pp-done'); await p.waitForTimeout(600);
+  ok(/日语/.test(await p.$eval(top + ' .pp-st-r[data-k=lang]', e => e.textContent)), '保存后母语=日语');
+  await p.tap(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(700);
+  ok((await p.$eval(top + ' .pp-ep-s', e => e.value)) === big, '联系人 ' + big.length + ' 字设定保存后不截断');
+  await p.tap(top + ' .pp-back'); await p.waitForTimeout(350); await p.tap(top + ' .pp-back'); await p.waitForTimeout(350);
+  // 主人：12000+ 字角色卡描述，同步 + 保存不截断
+  await p.tap(`.pp-pi[data-id="owner"]`); await p.waitForTimeout(700); await p.tap(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(300); await p.tap(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(800);
+  await p.fill(top + ' .pp-ep-s', 'x'); await p.tap(top + ' .pp-ep-sync'); await p.waitForTimeout(600);
+  let v = await p.$eval(top + ' .pp-ep-s', e => e.value);
+  ok(DESC.length > 12000 && v.startsWith('沈砚，28岁') && v.includes('【结尾标记A】') && v.length >= DESC.length, `主人：从酒馆同步完整角色卡（${v.length} 字，含结尾）`);
+  await p.$eval(top + ' .pp-ep-s', e => { e.value += '\n自己补一句【尾】'; e.dispatchEvent(new Event('input')); });
+  await p.tap(top + ' .pp-done'); await p.waitForTimeout(600);
+  await p.tap(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(700);
+  v = await p.$eval(top + ' .pp-ep-s', e => e.value);
+  ok(v.includes('【结尾标记A】') && v.endsWith('【尾】') && v.length > 12000, '主人：保存后完整（' + v.length + ' 字）');
+  await p.screenshot({ path: OUT + 't135-persona.png' });
+  await p.tap(top + ' .pp-back'); await p.waitForTimeout(350); await p.tap(top + ' .pp-back'); await p.waitForTimeout(350);
+  // 联系人里的用户本人：同步拉取完整酒馆人设
+  await p.tap(`.pp-pi[data-id="${xiaId}"]`); await p.waitForTimeout(700); await p.tap(top + ' .pp-pd-tab[data-k=set]'); await p.waitForTimeout(300); await p.tap(top + ' .pp-st-r[data-k=persona]'); await p.waitForTimeout(800);
+  await p.tap(top + ' .pp-ep-sync'); await p.waitForTimeout(600);
+  v = await p.$eval(top + ' .pp-ep-s', e => e.value);
+  ok(PERS.length > 12000 && v.includes('【结尾标记B】') && v.length >= PERS.length, `用户人设同步完整（${v.length} 字）`);
+  await p.tap(top + ' .pp-back'); await p.waitForTimeout(350); await p.tap(top + ' .pp-back'); await p.waitForTimeout(350);
+  // 提示词里用完整设定
+  await p.tap('.pp-tab[data-tab=chat]'); await p.waitForTimeout(400);
+  await p.tap(`.pp-ci[data-id="${zhouId}"]`); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => window.__us.some(u => u.includes('【结尾标记C】'))), '生成提示词里带完整联系人设定（含结尾）');
+  ok(errs.length === 0, 'no page errors ' + errs.join('|'));
+  await b.close();
+})();
