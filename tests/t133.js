@@ -27,7 +27,7 @@ const LONG = '沈砚，28岁，刑警队长，话少嘴硬。' + '他从警校�
   await openEdit('owner');
   let v = await p.$eval(top + ' .pp-ep-s', e => e.value);
   ok(v.startsWith('沈砚，28岁') && v.includes('性格：冷淡、可靠') && v.length > 500, '主人：角色卡描述+性格，长度 ' + v.length);
-  ok((await p.$eval(top + ' .pp-ep-s', e => e.maxLength)) === 5000, 'maxlength 5000');
+  ok((await p.$eval(top + ' .pp-ep-s', e => e.maxLength)) === -1, '1.3.5 人物设定不限字数（无 maxlength）');
   ok(!!(await p.$(top + ' .pp-ep-sync')), '有「从酒馆同步」按钮');
   await p.screenshot({ path: OUT + 't133-owner.png' });
   await back(p); await back(p);
