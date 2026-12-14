@@ -138,7 +138,7 @@ function openChat(c) {
             if (manual()) {
                 c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm, ...item } : { t: 'msg', me: true, from: '我', tm, ...item });
                 if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
-                c.last = previewOf(item); c.time = tm; saveData(); draw(); return;
+                c.last = previewOf(item); c.time = tm; saveData(); draw(); maybeSummarize(c); return;
             }
             c.log.push({ t: 'msg', me: true, from: '我', tm, ...item });
             touchChat(c);

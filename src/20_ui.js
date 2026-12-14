@@ -230,8 +230,8 @@ window.addEventListener('popstate', () => {
 function lockScreen() {
     if (screen.querySelector('.pp-lock')) return null;
     return new Promise(res => {
-        const d = new Date();
-        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
+        const d = zParts();
+        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.mo}月${d.d}日 星期${'日一二三四五六'[d.wd]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
         screen.appendChild(lk);
         const tk = setInterval(() => { const t = lk.querySelector('.pp-lk-t'); if (!lk.isConnected) return clearInterval(tk); t.textContent = nowHM(); }, 10000);
         let gone = false;

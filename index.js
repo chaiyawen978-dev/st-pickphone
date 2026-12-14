@@ -9,9 +9,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.8';
+const VERSION = '1.2.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.9', d: '2026-12-14', items: [
+        '修复时间乱跳（一会儿下午2点一会儿深夜23:25）：新增「时间模式」，默认「现实时间」，手机时间只按真实时间走，不再跳到剧情时间；想跟剧情走可以改成「跟剧情时间」。同一段聊天里时间不会往回走',
+        '新增「所在地区」：可以选你住在哪个国家 / 城市（70多个，可搜索），或跟随手机；时间按那里算（自动处理夏令时），回复也会按这个时间来，不会下午2点说晚安',
+        '新增「记忆系统」：手机聊天每 30 条（可改成 50 条或自定义）自动总结一次，总结会带进之后的回复里，人物不会忘了以前聊过的事；设置里可以查看、修改、删除总结，或点「立即总结」',
+    ] },
     { v: '1.2.8', d: '2026-12-13', items: [
         '修复手机不跟酒馆剧情时间的问题：以酒馆最新剧情时间为准，不会剧情下午了手机还在深夜',
         '新消息时间不会再比上一条早',
@@ -165,6 +170,11 @@ function S() {
     if (typeof a.stream !== 'boolean') a.stream = false;
     if (typeof a.preset !== 'boolean') a.preset = false;
     if (typeof s.mini !== 'boolean') s.mini = false;
+    if (s.timeMode !== 'story') s.timeMode = 'real';   // 默认现实时间
+    if (typeof s.tz !== 'string') s.tz = '';           // '' = 跟随手机
+    if (!s.mem || typeof s.mem !== 'object') s.mem = {};
+    if (typeof s.mem.on !== 'boolean') s.mem.on = true;
+    if (!(+s.mem.every >= 10)) s.mem.every = 30;
     if (typeof s.dark !== 'boolean') s.dark = false;
     if (!Array.isArray(s.personas)) s.personas = [];
     if (!s.personaByChar || typeof s.personaByChar !== 'object') s.personaByChar = {};
@@ -408,7 +418,7 @@ function z2(n) { return String(n).padStart(2, '0'); }
 // 推断酒馆剧情当前的时间：从最新一条往前看，最新的那条只要有时间就以它为准
 // （状态栏 / 时间：…… > 钟点 > 时间段词）
 function storyTime() {
-    if (!followOn()) return null;
+    if (timeMode() !== 'story' || !followOn()) return null;
     const all = stMsgs().slice(-6).reverse();
     for (const msg of all) {
         const txt = stPlain(msg.mes);
@@ -453,6 +463,9 @@ function phoneLast(c) {
 function phoneStamp(c, opt) {
     opt = opt || {};
     c.log = c.log || [];
+    if (timeMode() !== 'story') return realStamp(c, opt);
+    if (c.tsrc === 'real' && c.log.length) opt.chip = true;   // 刚从现实时间切过来：插时间条重新开始，不混在一起
+    c.tsrc = 'story';
     const st = storyTime();
     const now = new Date();
     const t = st || { h: now.getHours(), m: now.getMinutes(), seg: segOf(now.getHours()), date: `${now.getMonth() + 1}月${now.getDate()}日`, real: true };
@@ -481,13 +494,29 @@ function phoneStamp(c, opt) {
     }
     return minHM(next);
 }
+// 现实时间模式：只按所选地区的真实时间盖时间，永远不往回走，不看剧情里写的时间
+function realStamp(c, opt) {
+    const rt = realTime(); const sm = rt.h * 60 + rt.m;
+    const { last, chip } = phoneLast(c);
+    const chipDate = chip ? dateIn(chip.text) : '';
+    let need = !!opt.chip, next = sm;
+    if (last == null || (c.tsrc && c.tsrc !== 'real') || (!c.tsrc && c.log.length)) need = true;   // 新聊天 / 之前用的是剧情时间
+    else if (chipDate !== rt.date) need = true;                // 换了一天（或上一个时间条不是今天的）
+    else if (sm < last) { if (last - sm > 5) need = true; else next = last; }   // 不往回走；差很多（改了地区）就插时间条
+    else if (sm - last > 30) need = true;
+    c.tsrc = 'real';
+    if (need) { c.log.push({ t: 'time', text: rt.chip }); delete c.rr; next = sm; }
+    return minHM(next);
+}
 function storyBlock() {
     const { latest, older } = latestStory(); if (!latest) return '';
     const t = storyTime(); const ch = rawChar(); const cn = ch ? ch.name : 'TA';
+    const rt = timeMode() === 'story' ? null : realTime();
+    const tline = rt ? `现在的真实时间是「${nowStr()}」，消息要符合这个时间（以现实时间为准，剧情文字里写到的钟点不算）。` : t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。';
     return [
         older ? `【更早的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${older}` : '',
         `【当前主线剧情（酒馆最新进展，按时间顺序，最后一条就是此刻）】\n${latest}`,
-        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：现在是一天里的什么时候、${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。'}${dayGuard(t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
+        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：${rt ? '' : '现在是一天里的什么时候、'}${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${tline}${dayGuard(rt || t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
     ].filter(Boolean).join('\n\n');
 }
 // 白天 / 夜里的硬性提醒
@@ -501,10 +530,11 @@ function dayGuard(t) {
 // 写在用户提示词末尾的一句提醒（靠后的内容模型更重视）
 function storyNote(log) {
     if (!followOn() || !stMsgs().length) return '';
-    const t = storyTime();
-    const tt = t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
-    if (log) return `【注意】聊天记录最后一段要停在酒馆剧情的最新时刻${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
-    return `【注意】这条内容发生在酒馆剧情的最新时刻${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
+    const rt = timeMode() === 'story' ? null : realTime();
+    const t = rt || storyTime();
+    const tt = rt ? `（现在的真实时间：${nowStr()}，以现实时间为准，剧情里写的钟点不算）` : t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
+    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
+    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
 }
 
 /* ---------------- AI ---------------- */
@@ -654,6 +684,7 @@ function baseSystem(c) {
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
+        timeMode() === 'story' ? '' : `【现在的时间】${nowStr()}。手机里最新的消息就发生在此刻，内容要符合这个时间（深夜、清晨、饭点、工作日或周末）；${dayGuard(realTime()).replace(/；$/, '。')}`,
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }
@@ -724,6 +755,62 @@ function logToText(log, meName, otherName) {
         return `${who}：${tag}${body}`;
     }).join('\n');
 }
+
+/* ===== 07_time.js ===== */
+/* ---------------- 时间：现实时间（按所选地区）/ 跟剧情时间 ---------------- */
+// 地区列表：[中文名, IANA 时区]，夏令时由 Intl 自动处理
+const TZ_LIST = [
+    ['中国 北京', 'Asia/Shanghai'], ['中国 香港', 'Asia/Hong_Kong'], ['中国 澳门', 'Asia/Macau'], ['中国 台湾', 'Asia/Taipei'], ['中国 乌鲁木齐', 'Asia/Urumqi'],
+    ['日本 东京', 'Asia/Tokyo'], ['韩国 首尔', 'Asia/Seoul'], ['蒙古 乌兰巴托', 'Asia/Ulaanbaatar'],
+    ['新加坡', 'Asia/Singapore'], ['马来西亚 吉隆坡', 'Asia/Kuala_Lumpur'], ['泰国 曼谷', 'Asia/Bangkok'], ['越南 胡志明市', 'Asia/Ho_Chi_Minh'],
+    ['柬埔寨 金边', 'Asia/Phnom_Penh'], ['缅甸 仰光', 'Asia/Yangon'], ['印尼 雅加达', 'Asia/Jakarta'], ['印尼 巴厘岛', 'Asia/Makassar'], ['菲律宾 马尼拉', 'Asia/Manila'],
+    ['印度 新德里', 'Asia/Kolkata'], ['尼泊尔 加德满都', 'Asia/Kathmandu'], ['孟加拉 达卡', 'Asia/Dhaka'], ['斯里兰卡 科伦坡', 'Asia/Colombo'], ['巴基斯坦 卡拉奇', 'Asia/Karachi'],
+    ['哈萨克斯坦 阿拉木图', 'Asia/Almaty'], ['阿联酋 迪拜', 'Asia/Dubai'], ['沙特 利雅得', 'Asia/Riyadh'], ['卡塔尔 多哈', 'Asia/Qatar'], ['以色列 耶路撒冷', 'Asia/Jerusalem'], ['伊朗 德黑兰', 'Asia/Tehran'],
+    ['土耳其 伊斯坦布尔', 'Europe/Istanbul'], ['俄罗斯 莫斯科', 'Europe/Moscow'], ['俄罗斯 符拉迪沃斯托克', 'Asia/Vladivostok'],
+    ['英国 伦敦', 'Europe/London'], ['爱尔兰 都柏林', 'Europe/Dublin'], ['法国 巴黎', 'Europe/Paris'], ['德国 柏林', 'Europe/Berlin'], ['意大利 罗马', 'Europe/Rome'],
+    ['西班牙 马德里', 'Europe/Madrid'], ['葡萄牙 里斯本', 'Europe/Lisbon'], ['荷兰 阿姆斯特丹', 'Europe/Amsterdam'], ['比利时 布鲁塞尔', 'Europe/Brussels'], ['瑞士 苏黎世', 'Europe/Zurich'],
+    ['奥地利 维也纳', 'Europe/Vienna'], ['瑞典 斯德哥尔摩', 'Europe/Stockholm'], ['挪威 奥斯陆', 'Europe/Oslo'], ['芬兰 赫尔辛基', 'Europe/Helsinki'], ['丹麦 哥本哈根', 'Europe/Copenhagen'],
+    ['波兰 华沙', 'Europe/Warsaw'], ['捷克 布拉格', 'Europe/Prague'], ['匈牙利 布达佩斯', 'Europe/Budapest'], ['希腊 雅典', 'Europe/Athens'], ['乌克兰 基辅', 'Europe/Kiev'],
+    ['埃及 开罗', 'Africa/Cairo'], ['南非 约翰内斯堡', 'Africa/Johannesburg'], ['肯尼亚 内罗毕', 'Africa/Nairobi'], ['尼日利亚 拉各斯', 'Africa/Lagos'], ['摩洛哥 卡萨布兰卡', 'Africa/Casablanca'],
+    ['美国 纽约（东部）', 'America/New_York'], ['美国 芝加哥（中部）', 'America/Chicago'], ['美国 丹佛（山地）', 'America/Denver'], ['美国 凤凰城', 'America/Phoenix'],
+    ['美国 洛杉矶（西部）', 'America/Los_Angeles'], ['美国 安克雷奇', 'America/Anchorage'], ['美国 夏威夷', 'Pacific/Honolulu'],
+    ['加拿大 多伦多', 'America/Toronto'], ['加拿大 温哥华', 'America/Vancouver'], ['墨西哥 墨西哥城', 'America/Mexico_City'],
+    ['巴西 圣保罗', 'America/Sao_Paulo'], ['阿根廷 布宜诺斯艾利斯', 'America/Argentina/Buenos_Aires'], ['智利 圣地亚哥', 'America/Santiago'], ['秘鲁 利马', 'America/Lima'], ['哥伦比亚 波哥大', 'America/Bogota'],
+    ['澳大利亚 悉尼', 'Australia/Sydney'], ['澳大利亚 墨尔本', 'Australia/Melbourne'], ['澳大利亚 布里斯班', 'Australia/Brisbane'], ['澳大利亚 珀斯', 'Australia/Perth'], ['新西兰 奥克兰', 'Pacific/Auckland'],
+];
+const TZ_OK = {};
+function tzOk(z) { if (!z) return true; if (z in TZ_OK) return TZ_OK[z]; try { new Intl.DateTimeFormat('en-US', { timeZone: z }); TZ_OK[z] = true; } catch (e) { TZ_OK[z] = false; } return TZ_OK[z]; }
+function timeMode() { return S().timeMode === 'story' ? 'story' : 'real'; }
+// 当前选的时区：'' = 跟随手机
+function tzZone() { const z = S().tz || ''; return tzOk(z) ? z : ''; }
+function tzLabel(z) { if (z == null) z = tzZone(); if (!z) return '跟随手机'; const f = TZ_LIST.find(x => x[1] === z); return f ? f[0] : z; }
+const WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// 某个时刻在某个时区的年月日时分（z 不传 = 设置里选的；'' = 手机本地）
+function zParts(d, z) {
+    d = d || new Date(); if (z == null) z = tzZone();
+    if (z) {
+        try {
+            const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: z, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', weekday: 'short', hourCycle: 'h23' }).formatToParts(d).forEach(x => { p[x.type] = x.value; });
+            return { y: +p.year, mo: +p.month, d: +p.day, h: (+p.hour) % 24, m: +p.minute, wd: WD_EN.indexOf(p.weekday) };
+        } catch (e) { /* 退回本地 */ }
+    }
+    return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), m: d.getMinutes(), wd: d.getDay() };
+}
+function tzOffset(z) {
+    const d = new Date(); d.setSeconds(0, 0); const p = zParts(d, z == null ? tzZone() : z);
+    const off = Math.round((Date.UTC(p.y, p.mo - 1, p.d, p.h, p.m) - d.getTime()) / 60000);
+    const a = Math.abs(off); return 'UTC' + (off < 0 ? '-' : '+') + Math.floor(a / 60) + (a % 60 ? ':' + z2(a % 60) : '');
+}
+function zHM(z) { const p = zParts(null, z); return z2(p.h) + ':' + z2(p.m); }
+// 现实时间（所选地区）
+function realTime() {
+    const p = zParts(); const seg = segOf(p.h); const date = `${p.mo}月${p.d}日`;
+    return { h: p.h, m: p.m, seg, date, real: true, wd: p.wd, y: p.y,
+        text: `${p.y}年${date} 星期${'日一二三四五六'[p.wd] || ''} ${seg} ${z2(p.h)}:${z2(p.m)}`,
+        chip: `${date} ${seg}${z2(p.h)}:${z2(p.m)}` };
+}
+// 写进提示词的现实时间：「2026年12月14日 星期一 下午 14:58（中国 北京时间）」
+function nowStr() { const z = tzZone(); return `${realTime().text}（${z ? tzLabel(z) + '时间' : '手机本地时间'}）`; }
 
 /* ===== 10_data.js ===== */
 /* ---------------- 每个角色一部手机的数据 ---------------- */
@@ -829,7 +916,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${LOG_FORMA
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
-    if (!more) delete c.memCut;
+    if (!more) { delete c.memCut; delete c.sums; delete c.sumUpto; delete c.tsrc; }
     touchChat(c);
     const lastMsg = [...c.log].reverse().find(x => x.t === 'msg');
     if (lastMsg) c.last = (c.group && !lastMsg.me ? lastMsg.from + '：' : '') + previewOf(lastMsg);
@@ -839,10 +926,11 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${LOG_FORMA
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
-    const mlog = memLog(c).slice(-win);
+    const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
+    const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
     const pc = personCtx(c), rr = replyRules(c);
     const t = await llm(baseSystem(c), `${chatTarget(c)}
-${pc ? pc + '\n' : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
+${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 1200, modelOf(c));
@@ -856,13 +944,14 @@ ${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''
     c.last = (c.group ? lastMsg.from + '：' : '') + previewOf(lastMsg);
     c.time = tm; touchChat(c);
     saveData();
+    maybeSummarize(c);   // 后台总结，不阻塞聊天
     return log;
 }
 function previewOf(x) {
     if (!x) return '';
     return { img: '[图片]', voice: '[语音]', sticker: '[表情包]', gift: '[礼物]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '撤回了一条消息' }[x.k] || x.text || '';
 }
-function nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function nowHM() { return zHM(); }   // 所选地区的现实时间
 
 /* TA的世界 */
 const WORLD_CARDS = [
@@ -987,6 +1076,58 @@ async function genCompany(p, act) {
 ${LOG_FORMAT}
 说话人写“${who}”。`, 800);
     return parseLog(t, []).filter(x => x.t === 'msg').map(x => ({ ...x, from: who, me: false }));
+}
+
+/* ===== 15_memory.js ===== */
+/* ---------------- 记忆系统：每 N 条手机聊天自动总结，总结带进之后的回复 ---------------- */
+const SUM_BUSY = new Set();
+function sumEvery() { const n = Math.round(+S().mem.every); return n >= 10 ? n : 30; }
+function sumsOf(c) { if (!Array.isArray(c.sums)) c.sums = []; return c.sums; }
+// 还没总结的部分（从上次总结的位置 / 重启AI的位置往后）
+function sumPending(c) {
+    const log = c.log || []; let from = Math.max(c.sumUpto || 0, c.memCut || 0);
+    if (from > log.length) from = log.length;
+    const list = log.slice(from);
+    return { from, list, n: list.filter(x => x.t === 'msg').length };
+}
+// 写进提示词的总结（开着记忆系统才带；太长时保留最近的）
+function sumText(c) {
+    if (!c || !S().mem.on || !Array.isArray(c.sums) || !c.sums.length) return '';
+    let t = c.sums.map(x => String(x.text || '').trim()).filter(Boolean).join('\n');
+    if (t.length > 4000) t = '…' + t.slice(-4000);
+    return t;
+}
+function chatLabel(c) { return c.group ? `群聊「${c.name}」` : `「${c.name}」`; }
+async function summarize(c, force) {
+    if (SUM_BUSY.has(c.id)) { if (force) throw new Error('正在总结中'); return false; }
+    const { from, list, n } = sumPending(c);
+    if (!n) { if (force) throw new Error('没有新的聊天可以总结'); return false; }
+    SUM_BUSY.add(c.id);
+    try {
+        const ch = curChar() || { name: 'TA' };
+        const prev = (c.sums || []).map(x => x.text).join('\n');
+        const t = await llm('你是聊天记录总结助手。只输出总结正文，不要标题、不要任何其他文字。',
+            `下面是手机聊天 App 里「${ch.name}」（记录里的“我”）和${chatLabel(c)}的聊天记录。请只总结【新的聊天记录】，写成一段中文，150-400 字：发生过的事、约定和计划、提到的重要信息（时间、地点、人名、喜好）、彼此关系和情绪的变化。第三人称，按时间顺序，只写记录里有的，不要编造。${prev ? '【之前的聊天总结】只用来衔接，不要重复里面的内容。' : ''}
+${prev ? `【之前的聊天总结】\n${clip(prev, 3000)}\n\n` : ''}【新的聊天记录】
+${logToText(list, ch.name, c.name)}`, 900, modelOf(c));
+        const text = cleanAI(t).replace(/^(总结|聊天总结)[:：]\s*/, '').trim();
+        if (!text) throw new Error('总结为空');
+        sumsOf(c).push({ id: uid(), text: clip(text, 1500), n, at: Date.now() });
+        c.sumUpto = from + list.length; delete c.sumFail;
+        saveData();
+        return true;
+    } catch (e) {
+        c.sumFail = Date.now(); saveData();   // 失败了过一会儿再试，不影响聊天
+        console.warn('[捡手机] 聊天总结失败', e);
+        if (force) throw e;
+        return false;
+    } finally { SUM_BUSY.delete(c.id); }
+}
+function maybeSummarize(c) {
+    if (!c || !S().mem.on || SUM_BUSY.has(c.id)) return;
+    if (c.sumFail && Date.now() - c.sumFail < 120000) return;
+    if (sumPending(c).n < sumEvery()) return;
+    summarize(c).catch(() => { /* 已记录 */ });
 }
 
 /* ===== 20_ui.js ===== */
@@ -1222,8 +1363,8 @@ window.addEventListener('popstate', () => {
 function lockScreen() {
     if (screen.querySelector('.pp-lock')) return null;
     return new Promise(res => {
-        const d = new Date();
-        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
+        const d = zParts();
+        const lk = el(`<div class="pp-lock"><div class="pp-lk-top"><div class="pp-lk-t">${nowHM()}</div><div class="pp-lk-d">${d.mo}月${d.d}日 星期${'日一二三四五六'[d.wd]}</div></div><div class="pp-lk-up">${I.back}</div><div class="pp-lk-sl"><span class="pp-lk-tx">滑动解锁</span><i class="pp-lk-k">${I.chevR}</i></div></div>`);
         screen.appendChild(lk);
         const tk = setInterval(() => { const t = lk.querySelector('.pp-lk-t'); if (!lk.isConnected) return clearInterval(tk); t.textContent = nowHM(); }, 10000);
         let gone = false;
@@ -1542,7 +1683,7 @@ function openChat(c) {
             if (manual()) {
                 c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm, ...item } : { t: 'msg', me: true, from: '我', tm, ...item });
                 if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
-                c.last = previewOf(item); c.time = tm; saveData(); draw(); return;
+                c.last = previewOf(item); c.time = tm; saveData(); draw(); maybeSummarize(c); return;
             }
             c.log.push({ t: 'msg', me: true, from: '我', tm, ...item });
             touchChat(c);
@@ -2169,7 +2310,7 @@ function settingItem(p, k, pg) {
         if (chat && chat.log && chat.log.length) {
             delete chat.rr;
             chat.log.push({ t: 'time', text: '已重启AI · 之前的聊天记忆已遗忘' });
-            chat.memCut = chat.log.length;
+            chat.memCut = chat.log.length; delete chat.sums; chat.sumUpto = chat.memCut;
             const g = (personEdit(chat).greet || '').trim();
             if (g) { const tm = phoneStamp(chat); chat.log.push({ t: 'msg', me: false, from: chat.name, k: 'text', text: g, tm }); chat.last = g; chat.time = tm; }
         }
@@ -2257,7 +2398,7 @@ function replyRules(c) {
     r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包（[表情包]描述）。` : `「${nm}」不发表情包。`);
     const stt = storyTime();
     if (cs.timeAware && stt) r.push(`现在是酒馆剧情里的「${stt.text}」，回复要符合这个时间（以剧情时间为准，不看真实时间）。`);
-    else if (cs.timeAware) r.push(`现在的真实时间是 ${bjNow()}（北京时间），回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
+    else if (cs.timeAware) r.push(`现在的真实时间是 ${nowStr()}，回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
     return r.join('\n');
 }
 
@@ -2534,7 +2675,7 @@ function openChatMode(p, after) {
 <h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
 <h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
 <div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
-<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(北京时间)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
+<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
         bindBack(pg);
         const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
         let st = 0;
@@ -2709,7 +2850,7 @@ async function genGreet(c) {
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
-距离上一次聊天已经过去了大约 ${gap}，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${bjNow()}（北京时间）`; })()}。「${c.name}」主动给「${ch.name}」发来消息。
+距离上一次聊天已经过去了大约 ${gap}，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${nowStr()}`; })()}。「${c.name}」主动给「${ch.name}」发来消息。
 写出「${c.name}」主动发来的 1-3 条消息：要像TA本人在这个时间点、隔了这么久之后真的会发的——可以接着上次没聊完的话、说说TA自己正在做的事、关心对方，或者找对方有事；内容从TA的人设、你们的关系、记忆库、共同经历和最近剧情里来，不要泛泛的“在吗”“好久不见”。
 ${fitRule()}
 只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
@@ -2757,12 +2898,12 @@ function moDue(p, now) {
     if (now - lastPostAt(p) < MO_GAP) return false;
     return now - ((D.moFail || {})[p.id] || 0) >= RETRY_GAP;
 }
-function momentTime(d) { d = d || new Date(); const z = n => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+function momentTime(d) { const p = d ? { mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), m: d.getMinutes() } : zParts(); return `${z2(p.mo)}-${z2(p.d)} ${z2(p.h)}:${z2(p.m)}`; }
 async function genAutoMoment(p) {
     const ch = curChar() || { name: 'TA' };
     const others = (D.contacts || []).filter(x => x !== p && !x.isUser).map(x => x.name);
     const pc = personCtx(p);
-    const j = await llmJSON(baseSystem(p), `【人物发朋友圈】${personBrief(p)}刚刚发了一条朋友圈，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${bjNow()}（北京时间）`; })()}。
+    const j = await llmJSON(baseSystem(p), `【人物发朋友圈】${personBrief(p)}刚刚发了一条朋友圈，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${nowStr()}`; })()}。
 ${pc ? pc + '\n' : ''}${fitRule()}
 写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
 再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
@@ -2772,7 +2913,7 @@ JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评�
     if (!text) throw new Error('没有生成出朋友圈');
     const ok = new Set([...others, p.name]);
     const post = {
-        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(storyDate()), at: Date.now(), auto: true,
+        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
         likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
         comments: ((o && o.comments) || []).map(c => ({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: stripNarr(c && c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
     };
@@ -3293,7 +3434,11 @@ function openSettings() {
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${s.follow ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${followOn() ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-h">时间</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>时间模式</span><div class="pp-seg pp-tm-seg"><button type="button" data-v="real" class="${timeMode() === 'real' ? 'pp-on' : ''}">现实时间</button><button type="button" data-v="story" class="${timeMode() === 'story' ? 'pp-on' : ''}">跟剧情时间</button></div></div><small class="pp-acct-tip pp-tm-tip"></small><div class="pp-mfield pp-tz-f"><span class="pp-mlab">所在地区</span><button type="button" class="pp-tz-box"><span class="pp-tz-cur"></span><em class="pp-tz-now"></em><i class="pp-mdd-t">${I.chevR}</i></button><div class="pp-mdd pp-tz-dd pp-hide"><input type="search" class="pp-mdd-q pp-tz-q" placeholder="搜索国家 / 城市" autocomplete="off"><div class="pp-mdd-list pp-tz-list"></div></div></div></div>
+<div class="pp-set-h">记忆系统</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
@@ -3377,9 +3522,78 @@ function openSettings() {
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
+        // 时间模式
+        const tmTip = pg.querySelector('.pp-tm-tip');
+        const upTm = () => { tmTip.textContent = timeMode() === 'real' ? '按所在地区的真实时间走，不会跳到剧情里的时间' : '按酒馆剧情里写的时间走（状态栏 / 钟点），剧情往前走时插时间条'; };
+        upTm();
+        pg.querySelectorAll('.pp-tm-seg button').forEach(b => b.addEventListener('click', () => { s.timeMode = b.dataset.v; saveSettings(); pg.querySelectorAll('.pp-tm-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); upTm(); }));
+        // 所在地区：页面里的下拉（搜索 + 高亮），每项显示那里现在的时间
+        const tzDd = pg.querySelector('.pp-tz-dd'), tzL = pg.querySelector('.pp-tz-list'), tzQ = pg.querySelector('.pp-tz-q'), tzBox = pg.querySelector('.pp-tz-box');
+        const tzAll = [['跟随手机', ''], ...TZ_LIST.filter(x => tzOk(x[1]))];
+        const upTzBox = () => { pg.querySelector('.pp-tz-cur').textContent = tzLabel(); pg.querySelector('.pp-tz-now').textContent = `${zHM()} · ${tzOffset()}`; };
+        const drawTz = () => {
+            const q = tzQ.value.trim().toLowerCase(); const cur = tzZone();
+            const list = q ? tzAll.filter(([n, z]) => (n + ' ' + z + ' ' + tzOffset(z)).toLowerCase().includes(q)) : tzAll;
+            tzL.innerHTML = list.map(([n, z]) => `<button type="button" class="pp-mdd-i pp-tz-i ${z === cur ? 'pp-on' : ''}" data-z="${esc(z)}"><span>${esc(n)}</span><em>${zHM(z)} · ${tzOffset(z)}</em></button>`).join('') || '<div class="pp-mdd-empty">没有匹配的地区</div>';
+        };
+        const openTz = on => {
+            tzDd.classList.toggle('pp-hide', !on); tzBox.classList.toggle('pp-on', on);
+            if (on) { drawTz(); const c0 = tzL.querySelector('.pp-on'); if (c0) tzL.scrollTop = c0.offsetTop - tzL.clientHeight / 2 + c0.offsetHeight / 2; }
+        };
+        upTzBox();
+        tzBox.addEventListener('click', () => openTz(tzDd.classList.contains('pp-hide')));
+        tzQ.addEventListener('input', drawTz);
+        tzL.addEventListener('click', e => {
+            const b = e.target.closest('.pp-tz-i'); if (!b) return;
+            s.tz = b.dataset.z; saveSettings(); openTz(false); tzQ.value = ''; upTzBox();
+            const ck = root && root.querySelector('.pp-clock'); if (ck) ck.textContent = nowHM();
+            toast(`已切换到 ${tzLabel()}，现在 ${nowHM()}`);
+        });
+        const tzTick = setInterval(() => { if (!pg.isConnected) return clearInterval(tzTick); upTzBox(); }, 20000);
+        // 记忆系统
+        const memSeg = pg.querySelectorAll('.pp-mem-seg button'), memCw = pg.querySelector('.pp-mem-cw'), memC = pg.querySelector('.pp-mem-c');
+        let memCustom = ![30, 50].includes(+s.mem.every);
+        const upMem = () => { memSeg.forEach(x => x.classList.toggle('pp-on', x.dataset.v === 'c' ? memCustom : !memCustom && +x.dataset.v === +s.mem.every)); memCw.classList.toggle('pp-hide', !memCustom); };
+        upMem();
+        memSeg.forEach(b => b.addEventListener('click', () => { memCustom = b.dataset.v === 'c'; if (!memCustom) { s.mem.every = +b.dataset.v; saveSettings(); } upMem(); if (memCustom) memC.focus(); }));
+        memC.addEventListener('change', () => { const v = Math.round(+memC.value); if (!(v >= 10 && v <= 500)) { toast('请输入 10-500 之间的数字'); memC.value = s.mem.every; return; } s.mem.every = v; saveSettings(); toast(`每 ${v} 条总结一次`); });
+        pg.querySelector('.pp-mem-t').addEventListener('change', e => { s.mem.on = e.target.checked; saveSettings(); });
+        pg.querySelector('.pp-sum-open').addEventListener('click', openSummaries);
         pg.querySelector('.pp-follow-t').addEventListener('change', e => { s.follow = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', openChangelog);
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
+    });
+}
+
+/* 聊天总结：查看 / 编辑 / 删除 / 立即总结（当前这部手机的所有聊天） */
+function openSummaries() {
+    push(async (pg) => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('聊天总结')}<div class="pp-scroll pp-set pp-sum"></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-sum');
+        await loadData();
+        const draw = () => {
+            const chats = [...(D.contacts || []), ...(D.groups || [])].filter(c => c && ((c.log || []).length || (c.sums || []).length));
+            if (!chats.length) { box.innerHTML = '<div class="pp-set-card"><p class="pp-wi-empty">还没有聊天记录</p></div>'; return; }
+            box.innerHTML = (S().mem.on ? '' : '<small class="pp-acct-tip">记忆系统已关闭：不会自动总结，总结也不会带进回复</small>') + chats.map(c => {
+                const sm = c.sums || []; const pn = sumPending(c).n;
+                return `<div class="pp-set-h">${esc(chatLabel(c))}</div><div class="pp-set-card" data-c="${esc(c.id)}"><div class="pp-sum-top"><span>${sm.length ? `已总结 ${sm.length} 段` : '还没有总结'} · 待总结 ${pn} 条</span><button type="button" class="pp-pill pp-sum-now" ${SUM_BUSY.has(c.id) ? 'disabled' : ''}>${SUM_BUSY.has(c.id) ? '总结中…' : '立即总结'}</button></div>${sm.map((x, i) => `<div class="pp-sum-i" data-i="${i}"><small>第 ${i + 1} 段 · ${x.n || 0} 条消息</small><textarea class="pp-set-in pp-sum-tx" rows="5">${esc(x.text)}</textarea><div class="pp-sum-act"><button type="button" class="pp-pill pp-sum-save">保存</button><button type="button" class="pp-pill pp-sum-del">删除</button></div></div>`).join('')}</div>`;
+            }).join('');
+        };
+        draw();
+        box.addEventListener('click', async e => {
+            const card = e.target.closest('[data-c]'); if (!card) return;
+            const c = [...(D.contacts || []), ...(D.groups || [])].find(x => x && x.id === card.dataset.c); if (!c) return;
+            const it = e.target.closest('.pp-sum-i'); const i = it ? +it.dataset.i : -1;
+            if (e.target.closest('.pp-sum-save')) { const v = it.querySelector('textarea').value.trim(); if (!v) return toast('总结不能为空，可以点删除'); c.sums[i].text = v; saveData(); toast('已保存'); }
+            else if (e.target.closest('.pp-sum-del')) { if (!(await dialog({ title: '删除总结', text: '删除这段总结？对应的聊天之后不会再被总结。', ok: '删除' }))) return; c.sums.splice(i, 1); saveData(); draw(); toast('已删除'); }
+            else if (e.target.closest('.pp-sum-now')) {
+                const p = summarize(c, true); draw();
+                try { await p; toast('总结好了'); } catch (er) { toast('总结失败：' + (er && er.message || er)); }
+                if (pg.isConnected) draw();
+            }
+        });
     });
 }
 

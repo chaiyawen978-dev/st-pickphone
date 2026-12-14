@@ -35,7 +35,7 @@ async function genGreet(c) {
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
-距离上一次聊天已经过去了大约 ${gap}，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${bjNow()}（北京时间）`; })()}。「${c.name}」主动给「${ch.name}」发来消息。
+距离上一次聊天已经过去了大约 ${gap}，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${nowStr()}`; })()}。「${c.name}」主动给「${ch.name}」发来消息。
 写出「${c.name}」主动发来的 1-3 条消息：要像TA本人在这个时间点、隔了这么久之后真的会发的——可以接着上次没聊完的话、说说TA自己正在做的事、关心对方，或者找对方有事；内容从TA的人设、你们的关系、记忆库、共同经历和最近剧情里来，不要泛泛的“在吗”“好久不见”。
 ${fitRule()}
 只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
@@ -83,12 +83,12 @@ function moDue(p, now) {
     if (now - lastPostAt(p) < MO_GAP) return false;
     return now - ((D.moFail || {})[p.id] || 0) >= RETRY_GAP;
 }
-function momentTime(d) { d = d || new Date(); const z = n => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+function momentTime(d) { const p = d ? { mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), m: d.getMinutes() } : zParts(); return `${z2(p.mo)}-${z2(p.d)} ${z2(p.h)}:${z2(p.m)}`; }
 async function genAutoMoment(p) {
     const ch = curChar() || { name: 'TA' };
     const others = (D.contacts || []).filter(x => x !== p && !x.isUser).map(x => x.name);
     const pc = personCtx(p);
-    const j = await llmJSON(baseSystem(p), `【人物发朋友圈】${personBrief(p)}刚刚发了一条朋友圈，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${bjNow()}（北京时间）`; })()}。
+    const j = await llmJSON(baseSystem(p), `【人物发朋友圈】${personBrief(p)}刚刚发了一条朋友圈，${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」` : `现在是 ${nowStr()}`; })()}。
 ${pc ? pc + '\n' : ''}${fitRule()}
 写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
 再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
@@ -98,7 +98,7 @@ JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评�
     if (!text) throw new Error('没有生成出朋友圈');
     const ok = new Set([...others, p.name]);
     const post = {
-        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(storyDate()), at: Date.now(), auto: true,
+        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
         likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
         comments: ((o && o.comments) || []).map(c => ({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: stripNarr(c && c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
     };

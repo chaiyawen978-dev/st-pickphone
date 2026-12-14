@@ -61,7 +61,7 @@ function replyRules(c) {
     r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包（[表情包]描述）。` : `「${nm}」不发表情包。`);
     const stt = storyTime();
     if (cs.timeAware && stt) r.push(`现在是酒馆剧情里的「${stt.text}」，回复要符合这个时间（以剧情时间为准，不看真实时间）。`);
-    else if (cs.timeAware) r.push(`现在的真实时间是 ${bjNow()}（北京时间），回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
+    else if (cs.timeAware) r.push(`现在的真实时间是 ${nowStr()}，回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
     return r.join('\n');
 }
 
@@ -338,7 +338,7 @@ function openChatMode(p, after) {
 <h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
 <h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
 <div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
-<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(北京时间)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
+<h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}</div>`;
         bindBack(pg);
         const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
         let st = 0;

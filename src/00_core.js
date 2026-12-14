@@ -4,9 +4,14 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.8';
+const VERSION = '1.2.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.2.9', d: '2026-12-14', items: [
+        '修复时间乱跳（一会儿下午2点一会儿深夜23:25）：新增「时间模式」，默认「现实时间」，手机时间只按真实时间走，不再跳到剧情时间；想跟剧情走可以改成「跟剧情时间」。同一段聊天里时间不会往回走',
+        '新增「所在地区」：可以选你住在哪个国家 / 城市（70多个，可搜索），或跟随手机；时间按那里算（自动处理夏令时），回复也会按这个时间来，不会下午2点说晚安',
+        '新增「记忆系统」：手机聊天每 30 条（可改成 50 条或自定义）自动总结一次，总结会带进之后的回复里，人物不会忘了以前聊过的事；设置里可以查看、修改、删除总结，或点「立即总结」',
+    ] },
     { v: '1.2.8', d: '2026-12-13', items: [
         '修复手机不跟酒馆剧情时间的问题：以酒馆最新剧情时间为准，不会剧情下午了手机还在深夜',
         '新消息时间不会再比上一条早',
@@ -160,6 +165,11 @@ function S() {
     if (typeof a.stream !== 'boolean') a.stream = false;
     if (typeof a.preset !== 'boolean') a.preset = false;
     if (typeof s.mini !== 'boolean') s.mini = false;
+    if (s.timeMode !== 'story') s.timeMode = 'real';   // 默认现实时间
+    if (typeof s.tz !== 'string') s.tz = '';           // '' = 跟随手机
+    if (!s.mem || typeof s.mem !== 'object') s.mem = {};
+    if (typeof s.mem.on !== 'boolean') s.mem.on = true;
+    if (!(+s.mem.every >= 10)) s.mem.every = 30;
     if (typeof s.dark !== 'boolean') s.dark = false;
     if (!Array.isArray(s.personas)) s.personas = [];
     if (!s.personaByChar || typeof s.personaByChar !== 'object') s.personaByChar = {};
@@ -403,7 +413,7 @@ function z2(n) { return String(n).padStart(2, '0'); }
 // 推断酒馆剧情当前的时间：从最新一条往前看，最新的那条只要有时间就以它为准
 // （状态栏 / 时间：…… > 钟点 > 时间段词）
 function storyTime() {
-    if (!followOn()) return null;
+    if (timeMode() !== 'story' || !followOn()) return null;
     const all = stMsgs().slice(-6).reverse();
     for (const msg of all) {
         const txt = stPlain(msg.mes);
@@ -448,6 +458,9 @@ function phoneLast(c) {
 function phoneStamp(c, opt) {
     opt = opt || {};
     c.log = c.log || [];
+    if (timeMode() !== 'story') return realStamp(c, opt);
+    if (c.tsrc === 'real' && c.log.length) opt.chip = true;   // 刚从现实时间切过来：插时间条重新开始，不混在一起
+    c.tsrc = 'story';
     const st = storyTime();
     const now = new Date();
     const t = st || { h: now.getHours(), m: now.getMinutes(), seg: segOf(now.getHours()), date: `${now.getMonth() + 1}月${now.getDate()}日`, real: true };
@@ -476,13 +489,29 @@ function phoneStamp(c, opt) {
     }
     return minHM(next);
 }
+// 现实时间模式：只按所选地区的真实时间盖时间，永远不往回走，不看剧情里写的时间
+function realStamp(c, opt) {
+    const rt = realTime(); const sm = rt.h * 60 + rt.m;
+    const { last, chip } = phoneLast(c);
+    const chipDate = chip ? dateIn(chip.text) : '';
+    let need = !!opt.chip, next = sm;
+    if (last == null || (c.tsrc && c.tsrc !== 'real') || (!c.tsrc && c.log.length)) need = true;   // 新聊天 / 之前用的是剧情时间
+    else if (chipDate !== rt.date) need = true;                // 换了一天（或上一个时间条不是今天的）
+    else if (sm < last) { if (last - sm > 5) need = true; else next = last; }   // 不往回走；差很多（改了地区）就插时间条
+    else if (sm - last > 30) need = true;
+    c.tsrc = 'real';
+    if (need) { c.log.push({ t: 'time', text: rt.chip }); delete c.rr; next = sm; }
+    return minHM(next);
+}
 function storyBlock() {
     const { latest, older } = latestStory(); if (!latest) return '';
     const t = storyTime(); const ch = rawChar(); const cn = ch ? ch.name : 'TA';
+    const rt = timeMode() === 'story' ? null : realTime();
+    const tline = rt ? `现在的真实时间是「${nowStr()}」，消息要符合这个时间（以现实时间为准，剧情文字里写到的钟点不算）。` : t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。';
     return [
         older ? `【更早的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${older}` : '',
         `【当前主线剧情（酒馆最新进展，按时间顺序，最后一条就是此刻）】\n${latest}`,
-        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：现在是一天里的什么时候、${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。'}${dayGuard(t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
+        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：${rt ? '' : '现在是一天里的什么时候、'}${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${tline}${dayGuard(rt || t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
     ].filter(Boolean).join('\n\n');
 }
 // 白天 / 夜里的硬性提醒
@@ -496,10 +525,11 @@ function dayGuard(t) {
 // 写在用户提示词末尾的一句提醒（靠后的内容模型更重视）
 function storyNote(log) {
     if (!followOn() || !stMsgs().length) return '';
-    const t = storyTime();
-    const tt = t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
-    if (log) return `【注意】聊天记录最后一段要停在酒馆剧情的最新时刻${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
-    return `【注意】这条内容发生在酒馆剧情的最新时刻${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
+    const rt = timeMode() === 'story' ? null : realTime();
+    const t = rt || storyTime();
+    const tt = rt ? `（现在的真实时间：${nowStr()}，以现实时间为准，剧情里写的钟点不算）` : t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
+    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
+    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
 }
 
 /* ---------------- AI ---------------- */
@@ -649,6 +679,7 @@ function baseSystem(c) {
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
+        timeMode() === 'story' ? '' : `【现在的时间】${nowStr()}。手机里最新的消息就发生在此刻，内容要符合这个时间（深夜、清晨、饭点、工作日或周末）；${dayGuard(realTime()).replace(/；$/, '。')}`,
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
     ].filter(Boolean).join('\n\n');
 }

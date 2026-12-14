@@ -242,7 +242,7 @@ function settingItem(p, k, pg) {
         if (chat && chat.log && chat.log.length) {
             delete chat.rr;
             chat.log.push({ t: 'time', text: '已重启AI · 之前的聊天记忆已遗忘' });
-            chat.memCut = chat.log.length;
+            chat.memCut = chat.log.length; delete chat.sums; chat.sumUpto = chat.memCut;
             const g = (personEdit(chat).greet || '').trim();
             if (g) { const tm = phoneStamp(chat); chat.log.push({ t: 'msg', me: false, from: chat.name, k: 'text', text: g, tm }); chat.last = g; chat.time = tm; }
         }

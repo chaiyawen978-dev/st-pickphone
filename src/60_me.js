@@ -176,7 +176,11 @@ function openSettings() {
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${s.follow ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${followOn() ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-h">时间</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>时间模式</span><div class="pp-seg pp-tm-seg"><button type="button" data-v="real" class="${timeMode() === 'real' ? 'pp-on' : ''}">现实时间</button><button type="button" data-v="story" class="${timeMode() === 'story' ? 'pp-on' : ''}">跟剧情时间</button></div></div><small class="pp-acct-tip pp-tm-tip"></small><div class="pp-mfield pp-tz-f"><span class="pp-mlab">所在地区</span><button type="button" class="pp-tz-box"><span class="pp-tz-cur"></span><em class="pp-tz-now"></em><i class="pp-mdd-t">${I.chevR}</i></button><div class="pp-mdd pp-tz-dd pp-hide"><input type="search" class="pp-mdd-q pp-tz-q" placeholder="搜索国家 / 城市" autocomplete="off"><div class="pp-mdd-list pp-tz-list"></div></div></div></div>
+<div class="pp-set-h">记忆系统</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">其他</div>
@@ -260,9 +264,78 @@ function openSettings() {
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
+        // 时间模式
+        const tmTip = pg.querySelector('.pp-tm-tip');
+        const upTm = () => { tmTip.textContent = timeMode() === 'real' ? '按所在地区的真实时间走，不会跳到剧情里的时间' : '按酒馆剧情里写的时间走（状态栏 / 钟点），剧情往前走时插时间条'; };
+        upTm();
+        pg.querySelectorAll('.pp-tm-seg button').forEach(b => b.addEventListener('click', () => { s.timeMode = b.dataset.v; saveSettings(); pg.querySelectorAll('.pp-tm-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); upTm(); }));
+        // 所在地区：页面里的下拉（搜索 + 高亮），每项显示那里现在的时间
+        const tzDd = pg.querySelector('.pp-tz-dd'), tzL = pg.querySelector('.pp-tz-list'), tzQ = pg.querySelector('.pp-tz-q'), tzBox = pg.querySelector('.pp-tz-box');
+        const tzAll = [['跟随手机', ''], ...TZ_LIST.filter(x => tzOk(x[1]))];
+        const upTzBox = () => { pg.querySelector('.pp-tz-cur').textContent = tzLabel(); pg.querySelector('.pp-tz-now').textContent = `${zHM()} · ${tzOffset()}`; };
+        const drawTz = () => {
+            const q = tzQ.value.trim().toLowerCase(); const cur = tzZone();
+            const list = q ? tzAll.filter(([n, z]) => (n + ' ' + z + ' ' + tzOffset(z)).toLowerCase().includes(q)) : tzAll;
+            tzL.innerHTML = list.map(([n, z]) => `<button type="button" class="pp-mdd-i pp-tz-i ${z === cur ? 'pp-on' : ''}" data-z="${esc(z)}"><span>${esc(n)}</span><em>${zHM(z)} · ${tzOffset(z)}</em></button>`).join('') || '<div class="pp-mdd-empty">没有匹配的地区</div>';
+        };
+        const openTz = on => {
+            tzDd.classList.toggle('pp-hide', !on); tzBox.classList.toggle('pp-on', on);
+            if (on) { drawTz(); const c0 = tzL.querySelector('.pp-on'); if (c0) tzL.scrollTop = c0.offsetTop - tzL.clientHeight / 2 + c0.offsetHeight / 2; }
+        };
+        upTzBox();
+        tzBox.addEventListener('click', () => openTz(tzDd.classList.contains('pp-hide')));
+        tzQ.addEventListener('input', drawTz);
+        tzL.addEventListener('click', e => {
+            const b = e.target.closest('.pp-tz-i'); if (!b) return;
+            s.tz = b.dataset.z; saveSettings(); openTz(false); tzQ.value = ''; upTzBox();
+            const ck = root && root.querySelector('.pp-clock'); if (ck) ck.textContent = nowHM();
+            toast(`已切换到 ${tzLabel()}，现在 ${nowHM()}`);
+        });
+        const tzTick = setInterval(() => { if (!pg.isConnected) return clearInterval(tzTick); upTzBox(); }, 20000);
+        // 记忆系统
+        const memSeg = pg.querySelectorAll('.pp-mem-seg button'), memCw = pg.querySelector('.pp-mem-cw'), memC = pg.querySelector('.pp-mem-c');
+        let memCustom = ![30, 50].includes(+s.mem.every);
+        const upMem = () => { memSeg.forEach(x => x.classList.toggle('pp-on', x.dataset.v === 'c' ? memCustom : !memCustom && +x.dataset.v === +s.mem.every)); memCw.classList.toggle('pp-hide', !memCustom); };
+        upMem();
+        memSeg.forEach(b => b.addEventListener('click', () => { memCustom = b.dataset.v === 'c'; if (!memCustom) { s.mem.every = +b.dataset.v; saveSettings(); } upMem(); if (memCustom) memC.focus(); }));
+        memC.addEventListener('change', () => { const v = Math.round(+memC.value); if (!(v >= 10 && v <= 500)) { toast('请输入 10-500 之间的数字'); memC.value = s.mem.every; return; } s.mem.every = v; saveSettings(); toast(`每 ${v} 条总结一次`); });
+        pg.querySelector('.pp-mem-t').addEventListener('change', e => { s.mem.on = e.target.checked; saveSettings(); });
+        pg.querySelector('.pp-sum-open').addEventListener('click', openSummaries);
         pg.querySelector('.pp-follow-t').addEventListener('change', e => { s.follow = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-cl-show').addEventListener('click', openChangelog);
         pg.querySelector('.pp-close-phone').addEventListener('click', close);
+    });
+}
+
+/* 聊天总结：查看 / 编辑 / 删除 / 立即总结（当前这部手机的所有聊天） */
+function openSummaries() {
+    push(async (pg) => {
+        pg.classList.add('pp-gray');
+        pg.innerHTML = `${header('聊天总结')}<div class="pp-scroll pp-set pp-sum"></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-sum');
+        await loadData();
+        const draw = () => {
+            const chats = [...(D.contacts || []), ...(D.groups || [])].filter(c => c && ((c.log || []).length || (c.sums || []).length));
+            if (!chats.length) { box.innerHTML = '<div class="pp-set-card"><p class="pp-wi-empty">还没有聊天记录</p></div>'; return; }
+            box.innerHTML = (S().mem.on ? '' : '<small class="pp-acct-tip">记忆系统已关闭：不会自动总结，总结也不会带进回复</small>') + chats.map(c => {
+                const sm = c.sums || []; const pn = sumPending(c).n;
+                return `<div class="pp-set-h">${esc(chatLabel(c))}</div><div class="pp-set-card" data-c="${esc(c.id)}"><div class="pp-sum-top"><span>${sm.length ? `已总结 ${sm.length} 段` : '还没有总结'} · 待总结 ${pn} 条</span><button type="button" class="pp-pill pp-sum-now" ${SUM_BUSY.has(c.id) ? 'disabled' : ''}>${SUM_BUSY.has(c.id) ? '总结中…' : '立即总结'}</button></div>${sm.map((x, i) => `<div class="pp-sum-i" data-i="${i}"><small>第 ${i + 1} 段 · ${x.n || 0} 条消息</small><textarea class="pp-set-in pp-sum-tx" rows="5">${esc(x.text)}</textarea><div class="pp-sum-act"><button type="button" class="pp-pill pp-sum-save">保存</button><button type="button" class="pp-pill pp-sum-del">删除</button></div></div>`).join('')}</div>`;
+            }).join('');
+        };
+        draw();
+        box.addEventListener('click', async e => {
+            const card = e.target.closest('[data-c]'); if (!card) return;
+            const c = [...(D.contacts || []), ...(D.groups || [])].find(x => x && x.id === card.dataset.c); if (!c) return;
+            const it = e.target.closest('.pp-sum-i'); const i = it ? +it.dataset.i : -1;
+            if (e.target.closest('.pp-sum-save')) { const v = it.querySelector('textarea').value.trim(); if (!v) return toast('总结不能为空，可以点删除'); c.sums[i].text = v; saveData(); toast('已保存'); }
+            else if (e.target.closest('.pp-sum-del')) { if (!(await dialog({ title: '删除总结', text: '删除这段总结？对应的聊天之后不会再被总结。', ok: '删除' }))) return; c.sums.splice(i, 1); saveData(); draw(); toast('已删除'); }
+            else if (e.target.closest('.pp-sum-now')) {
+                const p = summarize(c, true); draw();
+                try { await p; toast('总结好了'); } catch (er) { toast('总结失败：' + (er && er.message || er)); }
+                if (pg.isConnected) draw();
+            }
+        });
     });
 }
 
