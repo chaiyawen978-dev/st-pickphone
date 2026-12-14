@@ -208,6 +208,7 @@ async function open(opt) {
     const ch = curChar();
     await loadData();
     try { await wiPreload(); } catch (e) { /* ignore */ }
+    natBoot();   // 第一次打开：识别机主是不是外国人（双语翻译）
     if (lockP) await lockP;
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();

@@ -183,6 +183,8 @@ function openSettings() {
 <div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
+<div class="pp-set-h">双语翻译</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>外国角色双语翻译</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-bi-t" ${s.bi ? 'checked' : ''}><i></i></label></div><small class="pp-acct-tip">开：母语不是中文的人物（打开时自动识别，也可以在「TA的设定 → 角色母语」里改）用母语发消息，气泡里原文下面带中文翻译，点气泡可收起单条翻译。关：所有人都说中文</small></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -261,6 +263,7 @@ function openSettings() {
         drawWI(); bq.addEventListener('input', drawWI);
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
+        pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });

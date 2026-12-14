@@ -25,7 +25,7 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
         pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
@@ -159,8 +159,8 @@ function openSpaceItem(k) {
         const box = pg.querySelector('.pp-sp-text');
         const draw = () => {
             const t = (D.space[k] && D.space[k].text) || '';
-            if (k === 'impress') { const lines = t.split('\n'); const tagLine = lines.find(l => /#/.test(l)) || ''; const tags = tagLine.match(/#[^#\s]+/g) || []; box.innerHTML = `<div class="pp-tags pp-tags-big">${tags.map(x => `<span>${esc(x.slice(1))}</span>`).join('')}</div><div class="pp-pre">${esc(lines.filter(l => l !== tagLine).join('\n').trim())}</div>`; }
-            else box.innerHTML = `<div class="pp-pre">${esc(t)}</div>`;
+            if (k === 'impress') { const lines = t.split('\n'); const tagLine = lines.find(l => /#/.test(l)) || ''; const [tagO, tagT] = tagLine.split('|||'); const tags = tagO.match(/#[^#\s]+/g) || []; box.innerHTML = `<div class="pp-tags pp-tags-big">${tags.map(x => `<span>${esc(x.slice(1))}</span>`).join('')}</div>${tagT && biOn() ? `<div class="pp-sp-tr">${esc(tagT.trim())}</div>` : ''}${spaceTextHTML(lines.filter(l => l !== tagLine).join('\n').trim())}`; }
+            else box.innerHTML = spaceTextHTML(t);
         };
         const run = () => lazy(box, () => !!(D.space[k] && D.space[k].text), () => once('space:' + k, () => genSpace(k)), draw, 'text');
         run();

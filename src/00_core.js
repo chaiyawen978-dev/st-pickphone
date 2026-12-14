@@ -4,9 +4,15 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.9';
+const VERSION = '1.3.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.0', d: '2026-12-14', items: [
+        '新增「角色母语 · 双语翻译」：每个人物可以设母语（中文、韩语、日语、英语美式 / 英式、法语、德语、西班牙语、俄语、泰语、越南语或自定义）',
+        '外国角色自动识别：角色卡、世界书、人物介绍里写了外国国籍或母语，第一次打开时自动开启双语；拿不准时用当前 API 判断一次',
+        '母语不是中文时：TA用母语发消息，气泡里原文下面带灰色小字中文翻译，不能关闭；点一下气泡可以收起 / 展开这一条的翻译',
+        '聊天、朋友圈、空间都生效；你自己发的消息不变。在「TA的设定 → 角色母语」或「编辑人物」里改，总开关在 设置 →「双语翻译」',
+    ] },
     { v: '1.2.9', d: '2026-12-14', items: [
         '修复时间乱跳（一会儿下午2点一会儿深夜23:25）：新增「时间模式」，默认「现实时间」，手机时间只按真实时间走，不再跳到剧情时间；想跟剧情走可以改成「跟剧情时间」。同一段聊天里时间不会往回走',
         '新增「所在地区」：可以选你住在哪个国家 / 城市（70多个，可搜索），或跟随手机；时间按那里算（自动处理夏令时），回复也会按这个时间来，不会下午2点说晚安',
@@ -192,6 +198,7 @@ function S() {
     if (typeof s.splash !== 'boolean') s.splash = true;
     if (typeof s.lock !== 'boolean') s.lock = true;
     if (typeof s.follow !== 'boolean') s.follow = true;
+    if (typeof s.bi !== 'boolean') s.bi = true;        // 双语翻译总开关（外国角色）
     return s;
 }
 const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
@@ -680,7 +687,7 @@ function baseSystem(c) {
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
         timeMode() === 'story' ? '' : `【现在的时间】${nowStr()}。手机里最新的消息就发生在此刻，内容要符合这个时间（深夜、清晨、饭点、工作日或周末）；${dayGuard(realTime()).replace(/；$/, '。')}`,
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文（另有【语言】规则的外国角色按那条规则来）。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -707,9 +714,10 @@ const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情�
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
+    const nat = opt && typeof opt.nat === 'function' ? opt.nat : null;   // 双语：这个说话人要不要拆「原文|||中文」
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
-    const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
+    const lines = (nat ? natNorm(text) : String(text || '')).replace(/```\w*/g, '').split(/\r?\n/);
     for (let raw of lines) {
         let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
         if (!line) continue;
@@ -720,33 +728,41 @@ function parseLog(text, meNames, opt) {
         const who = m[1].replace(/^["“「『]|["”」』]$/g, '').trim();
         if (/^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i.test(who)) continue;
         let body = m[2].trim();
+        // 模型把中文翻译单独写成「翻译：……」一行：并到上一条原文下面
+        if (nat && TR_WHO.test(who)) { const pv = out[out.length - 1]; const tx = stripNarr(body.replace(/^\|{3}/, '')); if (pv && pv.t === 'msg' && !pv.tr && pv.k === 'text' && tx) pv.tr = tx; continue; }
         const item = { t: 'msg', from: who, me: me.has(who) };
+        const isNat = !!(nat && nat(who, item.me));
         const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
         if (sm && SPECIAL[sm[1]]) {
             item.k = SPECIAL[sm[1]];
             const rest = stripNarr(sm[2]);
             // 不发语音：模型写了语音就只留转成的文字，当普通消息
-            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; }
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; if (isNat) { const sp = splitNat(tx); if (sp) { item.text = sp[0]; item.tr = sp[1]; } else item.text = tx.replace(/\|{3}/g, ' ').trim(); } }
             else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
             else item.text = rest;
             out.push(item); continue;
         }
+        let tr = '';
+        if (isNat) { const sp = splitNat(body); if (sp) { body = sp[0]; tr = stripNarr(sp[1]); } else body = body.replace(/\|{3}/g, ' ').trim(); }
+        else if (nat) body = body.replace(/\s*\|{3}.*$/, '');   // 不是外国人却带了翻译：只留原文
         body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
         const pv = out[out.length - 1];
-        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
+        if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; continue; }   // 翻译另起了一行
+        if (tr) item.tr = tr;
+        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
     return out;
 }
-function logToText(log, meName, otherName) {
+function logToText(log, meName, otherName, plain) {
     return (log || []).map(x => {
         if (x.t === 'time') return `#时间 ${x.text}`;
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
-        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '');
+        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
         return `${who}：${tag}${body}`;
     }).join('\n');
 }

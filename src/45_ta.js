@@ -441,8 +441,10 @@ function openEditPerson(p, after) {
 <div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="500" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/500</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
+${natIsUser(p) ? '' : natChipsHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);
+        const natVal = pg.querySelector('.pp-nat-ch') ? bindNatChips(pg) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
         const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
         cnt(n, 12); cnt(o, 12); cnt(s, 500); cnt(g, 50);
@@ -468,6 +470,7 @@ function openEditPerson(p, after) {
             const vals = { origin: o.value.trim(), setting: set && set !== defSet ? set : '', greet: g.value.trim(), kind, pub };
             if (own) { D.profile.nick = nm !== ch.name ? nm : ''; D.profile.gender = gender; D.profile.avatar = av; Object.assign(D.ownerEdit || (D.ownerEdit = {}), vals); }
             else { p.name = nm; p.gender = gender === '无' ? '' : gender; p.avatar = av; Object.assign(p, vals); }
+            if (natVal) setNative(p, natVal());
             saveData(); pop(); refreshTab(); stack.forEach(e => { if (e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); toast('保存成功');
         });
     });

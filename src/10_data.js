@@ -55,12 +55,13 @@ async function genContacts() {
 - 群聊 ${s.nGroups} 个，每个群 3-8 个成员（不含「${ch.name}」本人），成员名可以和联系人重名。
 - 按最近聊天时间从新到旧排序。
 JSON 格式：
-{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm"}],
+{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm","native":"TA的母语：人设里明确是外国人才写外语（如 韩语 / 日语 / 英语），否则写 中文"}],
 "groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
     const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
         id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
-        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || '').replace(/\s*(\|{2,}|｜{2,}).*$/, ''), time: normTime(x.time), log: null, _nat: x.native,
     }));
+    cs.forEach(c => { natFromGen(c, c._nat); delete c._nat; });
     if (!cs.some(c => c.isUser)) cs.unshift({ id: uid(), name: u.name, isUser: true, gender: '', relation: '', intro: '', last: '', time: '', log: null });
     const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
         id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
@@ -91,13 +92,13 @@ async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c);
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
-${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 3500, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) });
+${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
@@ -113,13 +114,13 @@ async function genReply(c, text) {
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 1200, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
+${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
@@ -171,8 +172,9 @@ async function genMoments() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `生成「${ch.name}」手机里朋友圈能看到的 6 条动态：其中 2-3 条是「${ch.name}」自己发的，其余是联系人（${names}）发的。每条带点赞的人和评论（评论是线上文字，可以互相回复）。
-JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
-    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => ({ id: uid(), author: stripNarr(x.author), text: stripNarr(x.text), image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text) }));
+${(() => { const r = natJSONRule([ch.name, ...(D.contacts || []).map(c => c.name)].map(n => n === ch.name ? '我' : n)).replace(/「我」/g, `「${ch.name}」`); return r ? r + '\n' : ''; })()}JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
+    const own = a => (a === ch.name ? '我' : a);
+    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => natFixTr({ id: uid(), author: stripNarr(x.author), text: natNorm(x.text), tr: x.tr, image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, own(stripNarr(c.from)))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text) }, own(stripNarr(x.author)))).map(x => ({ ...x, text: stripNarr(x.text) }));
     if (!arr.length) throw new Error('没有生成出朋友圈');
     D.moments = arr; saveData();
     return arr;
@@ -183,9 +185,9 @@ async function genMomentReplies(post) {
     const j = await llmJSON(baseSystem(), `${ch.isMe ? `「${ch.name}」发了一条朋友圈：` : `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：`}
 “${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
 请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
-JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
+${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r ? r + '\n' : ''; })()}JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
     post.likes = (j.likes || []).map(stripNarr).filter(Boolean);
-    post.comments = (j.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text);
+    post.comments = (j.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, stripNarr(c.from) === ch.name ? '我' : stripNarr(c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text);
     saveData();
 }
 
@@ -216,8 +218,10 @@ async function genSpace(k) {
     const row = SPACE_ROWS.find(x => x.k === k);
     const ch = curChar() || { name: 'TA' };
     const ask = row.ask.replace(/\{C\}/g, ch.name).replace(/\{U\}/g, userName());
-    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。`, 1800);
-    const text = t.split(/\r?\n/).map(l => stripNarr(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const n = natOf(personById('owner'));
+    const nr = n ? `\n【语言｜最高优先级】「${ch.name}」是${n.who}，母语是${n.lang}：正文用${n.lang}写，每一行原文后面在同一行加「|||」再写这一行的简体中文翻译（格式：原文|||中文翻译；#标签、日期这类短行也一样）。` : '';
+    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。${nr}`, 1800);
+    const text = t.split(/\r?\n/).map(l => { if (!n) return stripNarr(l.replace(/\s*(\|{2,}|｜{2,}).*$/, '')); const sp = splitNat(l); return sp ? stripNarr(sp[0]) + '|||' + stripNarr(sp[1]) : stripNarr(natNorm(l).replace(/\|{3}/g, ' ')); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) throw new Error('没有生成出内容');
     D.space[k] = { text, at: Date.now() }; saveData();
     return text;

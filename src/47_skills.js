@@ -31,7 +31,7 @@ async function genGreet(c) {
     const ch = curChar() || { name: 'TA' };
     const h = Math.max(1, Math.floor((Date.now() - (c.lastAt || Date.now())) / 3600e3));
     const gap = h >= 48 ? `${Math.floor(h / 24)} 天` : `${h} 个小时`;
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
@@ -39,8 +39,8 @@ ${logToText(memLog(c).slice(-30), ch.name, c.name)}
 写出「${c.name}」主动发来的 1-3 条消息：要像TA本人在这个时间点、隔了这么久之后真的会发的——可以接着上次没聊完的话、说说TA自己正在做的事、关心对方，或者找对方有事；内容从TA的人设、你们的关系、记忆库、共同经历和最近剧情里来，不要泛泛的“在吗”“好久不见”。
 ${fitRule()}
 只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
-${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 900, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
+${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 900, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
     if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     log = log.slice(0, 3);
     if (!log.length) throw new Error('没有生成出消息');
@@ -92,15 +92,16 @@ async function genAutoMoment(p) {
 ${pc ? pc + '\n' : ''}${fitRule()}
 写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
 再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
-JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
+${(() => { const r = natJSONRule([p.name, ...others]); return r ? r + '\n' : ''; })()}JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
     const o = Array.isArray(j) ? j[0] : j;
-    const text = stripNarr((o && o.text) || '');
+    const fx = natFixTr({ text: natNorm((o && o.text) || ''), tr: o && o.tr }, p.name);
+    const text = stripNarr(fx.text);
     if (!text) throw new Error('没有生成出朋友圈');
     const ok = new Set([...others, p.name]);
     const post = {
-        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
+        id: uid(), author: p.name, text, ...(fx.tr ? { tr: fx.tr } : {}), image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
         likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
-        comments: ((o && o.comments) || []).map(c => ({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: stripNarr(c && c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
+        comments: ((o && o.comments) || []).map(c => natFixTr({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: natNorm(c && c.text), tr: c && c.tr }, stripNarr(c && c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
     };
     D.moments = [post, ...(D.moments || [])];
     D.moLast = D.moLast || {}; D.moLast[p.id] = post.at;

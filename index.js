@@ -9,9 +9,15 @@ const PP_BASE = (() => {
     return t ? t.replace(/[^/]*$/, '') : '/scripts/extensions/third-party/st-pickphone/';
 })();
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.2.9';
+const VERSION = '1.3.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.3.0', d: '2026-12-14', items: [
+        '新增「角色母语 · 双语翻译」：每个人物可以设母语（中文、韩语、日语、英语美式 / 英式、法语、德语、西班牙语、俄语、泰语、越南语或自定义）',
+        '外国角色自动识别：角色卡、世界书、人物介绍里写了外国国籍或母语，第一次打开时自动开启双语；拿不准时用当前 API 判断一次',
+        '母语不是中文时：TA用母语发消息，气泡里原文下面带灰色小字中文翻译，不能关闭；点一下气泡可以收起 / 展开这一条的翻译',
+        '聊天、朋友圈、空间都生效；你自己发的消息不变。在「TA的设定 → 角色母语」或「编辑人物」里改，总开关在 设置 →「双语翻译」',
+    ] },
     { v: '1.2.9', d: '2026-12-14', items: [
         '修复时间乱跳（一会儿下午2点一会儿深夜23:25）：新增「时间模式」，默认「现实时间」，手机时间只按真实时间走，不再跳到剧情时间；想跟剧情走可以改成「跟剧情时间」。同一段聊天里时间不会往回走',
         '新增「所在地区」：可以选你住在哪个国家 / 城市（70多个，可搜索），或跟随手机；时间按那里算（自动处理夏令时），回复也会按这个时间来，不会下午2点说晚安',
@@ -197,6 +203,7 @@ function S() {
     if (typeof s.splash !== 'boolean') s.splash = true;
     if (typeof s.lock !== 'boolean') s.lock = true;
     if (typeof s.follow !== 'boolean') s.follow = true;
+    if (typeof s.bi !== 'boolean') s.bi = true;        // 双语翻译总开关（外国角色）
     return s;
 }
 const saveSettings = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* ignore */ } };
@@ -685,7 +692,7 @@ function baseSystem(c) {
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
         timeMode() === 'story' ? '' : `【现在的时间】${nowStr()}。手机里最新的消息就发生在此刻，内容要符合这个时间（深夜、清晨、饭点、工作日或周末）；${dayGuard(realTime()).replace(/；$/, '。')}`,
-        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文。`,
+        `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文（另有【语言】规则的外国角色按那条规则来）。`,
     ].filter(Boolean).join('\n\n');
 }
 const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其他文字）：
@@ -712,9 +719,10 @@ const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情�
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
+    const nat = opt && typeof opt.nat === 'function' ? opt.nat : null;   // 双语：这个说话人要不要拆「原文|||中文」
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
-    const lines = String(text || '').replace(/```\w*/g, '').split(/\r?\n/);
+    const lines = (nat ? natNorm(text) : String(text || '')).replace(/```\w*/g, '').split(/\r?\n/);
     for (let raw of lines) {
         let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
         if (!line) continue;
@@ -725,33 +733,41 @@ function parseLog(text, meNames, opt) {
         const who = m[1].replace(/^["“「『]|["”」』]$/g, '').trim();
         if (/^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i.test(who)) continue;
         let body = m[2].trim();
+        // 模型把中文翻译单独写成「翻译：……」一行：并到上一条原文下面
+        if (nat && TR_WHO.test(who)) { const pv = out[out.length - 1]; const tx = stripNarr(body.replace(/^\|{3}/, '')); if (pv && pv.t === 'msg' && !pv.tr && pv.k === 'text' && tx) pv.tr = tx; continue; }
         const item = { t: 'msg', from: who, me: me.has(who) };
+        const isNat = !!(nat && nat(who, item.me));
         const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
         if (sm && SPECIAL[sm[1]]) {
             item.k = SPECIAL[sm[1]];
             const rest = stripNarr(sm[2]);
             // 不发语音：模型写了语音就只留转成的文字，当普通消息
-            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; }
+            if (item.k === 'voice') { const p = rest.split(/[|｜]/); const tx = stripNarr(p.slice(1).join('|') || (isNaN(parseInt(p[0], 10)) ? p[0] : '')); if (!tx) continue; item.k = 'text'; item.text = tx; if (isNat) { const sp = splitNat(tx); if (sp) { item.text = sp[0]; item.tr = sp[1]; } else item.text = tx.replace(/\|{3}/g, ' ').trim(); } }
             else if (item.k === 'tf') { const p = rest.split(/[|｜]/); item.amount = (p[0] || '').replace(/[^\d.]/g, '') || '0'; item.text = p.slice(1).join('|'); }
             else item.text = rest;
             out.push(item); continue;
         }
+        let tr = '';
+        if (isNat) { const sp = splitNat(body); if (sp) { body = sp[0]; tr = stripNarr(sp[1]); } else body = body.replace(/\|{3}/g, ' ').trim(); }
+        else if (nat) body = body.replace(/\s*\|{3}.*$/, '');   // 不是外国人却带了翻译：只留原文
         body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) continue;
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
         const pv = out[out.length - 1];
-        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
+        if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; continue; }   // 翻译另起了一行
+        if (tr) item.tr = tr;
+        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
         out.push(item);
     }
     return out;
 }
-function logToText(log, meName, otherName) {
+function logToText(log, meName, otherName, plain) {
     return (log || []).map(x => {
         if (x.t === 'time') return `#时间 ${x.text}`;
         const who = x.me ? '我' : (x.from || otherName);
         const tag = { img: '[图片]', voice: '[语音]', sticker: '[表情包]', hb: '[红包]', tf: '[转账]', loc: '[位置]', recall: '[撤回]' }[x.k] || '';
-        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '');
+        const body = x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '');
         return `${who}：${tag}${body}`;
     }).join('\n');
 }
@@ -870,12 +886,13 @@ async function genContacts() {
 - 群聊 ${s.nGroups} 个，每个群 3-8 个成员（不含「${ch.name}」本人），成员名可以和联系人重名。
 - 按最近聊天时间从新到旧排序。
 JSON 格式：
-{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm"}],
+{"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm","native":"TA的母语：人设里明确是外国人才写外语（如 韩语 / 日语 / 英语），否则写 中文"}],
 "groups":[{"name":"群名","members":["成员名"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
     const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
         id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
-        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
+        relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || '').replace(/\s*(\|{2,}|｜{2,}).*$/, ''), time: normTime(x.time), log: null, _nat: x.native,
     }));
+    cs.forEach(c => { natFromGen(c, c._nat); delete c._nat; });
     if (!cs.some(c => c.isUser)) cs.unshift({ id: uid(), name: u.name, isUser: true, gender: '', relation: '', intro: '', last: '', time: '', log: null });
     const gs = (Array.isArray(j.groups) ? j.groups : []).filter(x => x && x.name).map(x => ({
         id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
@@ -906,13 +923,13 @@ async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c);
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
-${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 3500, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) });
+${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     c.log = more && c.log ? [...c.log, ...log] : log;
@@ -928,13 +945,13 @@ async function genReply(c, text) {
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? '群成员' : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 1200, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me);
+${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     if (!log.length) throw new Error('对方没有回复');
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
@@ -986,8 +1003,9 @@ async function genMoments() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `生成「${ch.name}」手机里朋友圈能看到的 6 条动态：其中 2-3 条是「${ch.name}」自己发的，其余是联系人（${names}）发的。每条带点赞的人和评论（评论是线上文字，可以互相回复）。
-JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
-    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => ({ id: uid(), author: stripNarr(x.author), text: stripNarr(x.text), image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text) }));
+${(() => { const r = natJSONRule([ch.name, ...(D.contacts || []).map(c => c.name)].map(n => n === ch.name ? '我' : n)).replace(/「我」/g, `「${ch.name}」`); return r ? r + '\n' : ''; })()}JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
+    const own = a => (a === ch.name ? '我' : a);
+    const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => natFixTr({ id: uid(), author: stripNarr(x.author), text: natNorm(x.text), tr: x.tr, image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, own(stripNarr(c.from)))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text) }, own(stripNarr(x.author)))).map(x => ({ ...x, text: stripNarr(x.text) }));
     if (!arr.length) throw new Error('没有生成出朋友圈');
     D.moments = arr; saveData();
     return arr;
@@ -998,9 +1016,9 @@ async function genMomentReplies(post) {
     const j = await llmJSON(baseSystem(), `${ch.isMe ? `「${ch.name}」发了一条朋友圈：` : `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：`}
 “${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
 请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
-JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
+${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r ? r + '\n' : ''; })()}JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
     post.likes = (j.likes || []).map(stripNarr).filter(Boolean);
-    post.comments = (j.comments || []).map(c => ({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: stripNarr(c.text) })).filter(c => c.from && c.text);
+    post.comments = (j.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, stripNarr(c.from) === ch.name ? '我' : stripNarr(c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text);
     saveData();
 }
 
@@ -1031,8 +1049,10 @@ async function genSpace(k) {
     const row = SPACE_ROWS.find(x => x.k === k);
     const ch = curChar() || { name: 'TA' };
     const ask = row.ask.replace(/\{C\}/g, ch.name).replace(/\{U\}/g, userName());
-    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。`, 1800);
-    const text = t.split(/\r?\n/).map(l => stripNarr(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const n = natOf(personById('owner'));
+    const nr = n ? `\n【语言｜最高优先级】「${ch.name}」是${n.who}，母语是${n.lang}：正文用${n.lang}写，每一行原文后面在同一行加「|||」再写这一行的简体中文翻译（格式：原文|||中文翻译；#标签、日期这类短行也一样）。` : '';
+    const t = await llm(baseSystem(), `生成${ask}。这是写在手机“空间”App 里的文字。只输出正文，不要标题说明，不要括号动作。${nr}`, 1800);
+    const text = t.split(/\r?\n/).map(l => { if (!n) return stripNarr(l.replace(/\s*(\|{2,}|｜{2,}).*$/, '')); const sp = splitNat(l); return sp ? stripNarr(sp[0]) + '|||' + stripNarr(sp[1]) : stripNarr(natNorm(l).replace(/\|{3}/g, ' ')); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) throw new Error('没有生成出内容');
     D.space[k] = { text, at: Date.now() }; saveData();
     return text;
@@ -1341,6 +1361,7 @@ async function open(opt) {
     const ch = curChar();
     await loadData();
     try { await wiPreload(); } catch (e) { /* ignore */ }
+    natBoot();   // 第一次打开：识别机主是不是外国人（双语翻译）
     if (lockP) await lockP;
     if (!ch) { showTabs(); renderNoChar(); return; }
     if (S().splash) await splash();
@@ -1599,7 +1620,7 @@ function bubbleHTML(x, c, opt = {}) {
         case 'hb': inner = `<div class="pp-mpay pp-hb"><div class="pp-mpay-t"><span class="pp-hb-ic"></span><b>${esc(x.text || '恭喜发财，大吉大利')}</b></div><div class="pp-mpay-b">红包</div></div>`; break;
         case 'tf': inner = `<div class="pp-mpay pp-tf"><div class="pp-mpay-t"><span class="pp-tf-ic">¥</span><div><b>¥${esc(x.amount || '0')}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></div><div class="pp-mpay-b">转账</div></div>`; break;
         case 'loc': inner = `<div class="pp-mloc"><b>${esc(x.text || '位置')}</b><div class="pp-mloc-map">${I.location}</div></div>`; break;
-        default: inner = `<div class="pp-bb">${esc(x.text)}</div>`;
+        default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${esc(x.text)}</div>`;
     }
     const showAv = !x.me || opt.myAv;
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
@@ -1642,6 +1663,7 @@ function openChat(c) {
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
         };
         bindChatX(pg, c, { draw, body, scroller });
+        bindTrToggle(pg, c, draw);
         const manual = () => !c.group && personEdit(c).kind === 'manual';
         let asThem = false;
         const whoBtn = pg.querySelector('.pp-ci-who');
@@ -1672,7 +1694,7 @@ function openChat(c) {
             ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },
-            { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name).replace(/^我：/gm, ownerName() + '：')) },
+            { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
         ]));
         // 输入：捡到手机的人冒充机主发消息
         const inp = pg.querySelector('.pp-ci-in');
@@ -1845,11 +1867,13 @@ function bindChatX(pg, c, h) {
         const fields = [];
         if (hasText) fields.push({ k: 'text', label: { tf: '转账备注', img: '图片内容', voice: '语音转文字', hb: '红包祝福语', loc: '地点' }[x.k] || '消息内容', val: x.text || '', type: x.k === 'text' || !x.k ? 'textarea' : '' });
         if (x.k === 'tf') fields.push({ k: 'amount', label: '金额', val: x.amount || '' });
+        if (x.tr) fields.push({ k: 'tr', label: '中文翻译', val: x.tr, type: 'textarea' });
         fields.push({ k: 'tm', label: '显示时间', ph: '如 21:30，留空自动', val: shown });
         const r = await dialog({ title: '编辑消息', fields, ok: '保存' });
         if (!r) return;
         if (hasText) { if (!r.text && (x.k === 'text' || !x.k)) return toast('内容不能为空'); x.text = r.text; }
         if (x.k === 'tf') x.amount = (r.amount || '').replace(/[^\d.]/g, '') || x.amount;
+        if (x.tr) { if (r.tr && r.tr.trim()) x.tr = r.tr.trim(); else { delete x.tr; delete x.trHide; } }
         if (r.tm) x.tm = r.tm; else delete x.tm;
         chatLast(c); saveData(); h.draw(); refreshTab(); toast('已保存');
     }
@@ -2063,6 +2087,252 @@ function openBuyCoins(after) {
         };
         draw();
     });
+}
+
+/* ===== 37_lang.js ===== */
+/* ---------------- 角色母语 · 双语翻译（1.3.0，移植自 LUMI 的 v30「角色母语 + 双语翻译」） ----------------
+   每个人物（机主 / 联系人）有自己的母语：personEdit(p).native = { k, name?, src: 'auto' | 'ai' | 'user' }。
+   母语不是中文时：模型一次输出「原文|||中文」，不多调一次 API；气泡里原文下面一条细线 + 灰色小字翻译，
+   人物层面不能关翻译，单条消息点一下可以收起 / 展开（x.trHide）。全局开关在「设置（账号管理）」里：S().bi。 */
+const NATS = [
+    { k: 'ko', lang: '韩语', who: '韩国人', ex: '뭐해? 보고 싶어|||在干嘛？想你了' },
+    { k: 'ja', lang: '日语', who: '日本人', ex: 'まだ起きてるの?|||还没睡吗?' },
+    { k: 'en-us', lang: '英语（美式）', who: '美国人', ex: 'you up? kinda miss you|||还醒着吗？有点想你' },
+    { k: 'en-gb', lang: '英语（英式）', who: '英国人', ex: 'fancy a cuppa later?|||待会儿要不要喝杯茶？' },
+    { k: 'fr', lang: '法语', who: '法国人', ex: 'tu dors déjà ?|||你已经睡了吗？' },
+    { k: 'de', lang: '德语', who: '德国人', ex: 'schläfst du schon?|||你已经睡了吗？' },
+    { k: 'es', lang: '西班牙语', who: '母语是西班牙语的人', ex: '¿todavía no duermes?|||还没睡吗？' },
+    { k: 'ru', lang: '俄语', who: '俄罗斯人', ex: 'ты уже спишь?|||你已经睡了吗？' },
+    { k: 'th', lang: '泰语', who: '泰国人', ex: 'นอนหรือยัง|||睡了吗？' },
+    { k: 'vi', lang: '越南语', who: '越南人', ex: 'ngủ chưa?|||睡了吗？' },
+];
+// 设置里的选项：中文（不设置）+ 上面这些 + 自定义
+const NAT_OPTS = [['zh', '中文'], ...NATS.map(n => [n.k, n.lang.replace('（', ' · ').replace('）', '')]), ['custom', '自定义']];
+function biOn() { return S().bi !== false; }
+function natRaw(p) { if (!p || p.group) return null; const n = personEdit(p).native; return n && n.k ? n : null; }
+// 这个人是不是用户本人（用户的消息永远不动）
+function natIsUser(p) { if (!p) return false; if (isOwnerP(p)) return !!(curChar() || {}).isMe; return !!p.isUser && !isUserAcct(); }
+function natOf(p) {
+    if (!biOn() || !p || p.group || natIsUser(p)) return null;
+    natDetect(p);
+    const n = natRaw(p); if (!n || n.k === 'zh') return null;
+    if (n.k === 'custom') { const nm = String(n.name || '').trim(); if (!nm || /^(中文|汉语|普通话|简体中文)$/.test(nm)) return null; return { k: 'custom', lang: nm, who: '母语是' + nm + '的人', ex: '' }; }
+    return NATS.find(x => x.k === n.k) || null;
+}
+function natLabel(p) { const n = natRaw(p); if (!n || n.k === 'zh') return '中文'; if (n.k === 'custom') return String(n.name || '').trim() || '中文'; const o = NAT_OPTS.find(x => x[0] === n.k); return o ? o[1] : '中文'; }
+
+/* ---------- 识别：角色卡 / 世界书 / 人物介绍里写了外国国籍或语言 ---------- */
+const NAT_RE = {
+    ko: [/(韩国|韓國|南韩)(人|籍|裔|出身|出生|长大|偶像|练习生|男团|女团)|韩裔|国籍[:：\s]*(韩国|韓國|南韩)|母语[是为:：\s]*(韩语|韩文|朝鲜语)|\b(is|a|an)\s+(south\s+)?korean\b|\bkorean[- ](man|woman|boy|girl|idol|national|citizen|born|american)\b|nationality[:：\s]*(south\s+)?korean?\b/i],
+    ja: [/日本(人|籍|裔|出身|出生|长大)|日裔|国籍[:：\s]*日本|母语[是为:：\s]*(日语|日文)|\b(is|a|an)\s+japanese\b|\bjapanese[- ](man|woman|boy|girl|national|citizen|born)\b|nationality[:：\s]*japan(ese)?\b/i],
+    'en-us': [/美国(人|籍|出身|出生|长大)|美籍|国籍[:：\s]*美国|\b(is|a|an)\s+american\b|\bamerican[- ](man|woman|boy|girl|citizen|born)\b|nationality[:：\s]*(american|usa?|united states)\b/i],
+    'en-gb': [/英国(人|籍|出身|出生|长大)|英籍|国籍[:：\s]*英国|母语[是为:：\s]*英语|\b(is|a|an)\s+british\b|\bbritish[- ](man|woman|boy|girl|citizen|born)\b|\benglish(man|woman)\b|nationality[:：\s]*(british|uk|united kingdom)\b/i],
+    fr: [/法国(人|籍|裔|出身|出生|长大)|法籍|国籍[:：\s]*法国|母语[是为:：\s]*法语|\b(is|a|an)\s+french\b|\bfrench(man|woman)\b|nationality[:：\s]*french?\b/i],
+    de: [/德国(人|籍|裔|出身|出生|长大)|德籍|国籍[:：\s]*德国|母语[是为:：\s]*德语|\b(is|a|an)\s+german\b|nationality[:：\s]*german(y)?\b/i],
+    es: [/(西班牙|墨西哥|阿根廷|智利|哥伦比亚)(人|籍|裔)|国籍[:：\s]*(西班牙|墨西哥|阿根廷)|母语[是为:：\s]*西班牙语|\b(is|a|an)\s+(spanish|mexican|argentinian|colombian)\b|nationality[:：\s]*(spanish|mexican)\b/i],
+    ru: [/(俄罗斯|俄国)(人|籍|裔)|俄籍|国籍[:：\s]*俄罗斯|母语[是为:：\s]*俄语|\b(is|a|an)\s+russian\b|nationality[:：\s]*russian?\b/i],
+    th: [/泰国(人|籍|裔|出身|出生|长大)|泰籍|国籍[:：\s]*泰国|母语[是为:：\s]*泰语|\b(is|a|an)\s+thai\b|nationality[:：\s]*thai(land)?\b/i],
+    vi: [/越南(人|籍|裔|出身|出生|长大)|越籍|国籍[:：\s]*越南|母语[是为:：\s]*越南语|\b(is|a|an)\s+vietnamese\b|nationality[:：\s]*vietnam(ese)?\b/i],
+};
+const NAT_ZH = /母语[是为:：\s]*(中文|汉语|普通话)|国籍[:：\s]*中国|华裔|华人|中国人|中.{0,2}混血/;
+const NAT_WEAK = /首尔|釜山|东京|大阪|京都|纽约|洛杉矶|旧金山|伦敦|巴黎|柏林|马德里|莫斯科|曼谷|河内|胡志明|混血|外国人|外籍|留学生|移民|国籍|欧美|\b(korea|japan|usa|america|england|london|paris|seoul|tokyo|moscow|bangkok)\b/i;
+// 名字或正文里有大段外文文字：韩文 / 日文假名 / 西里尔 / 泰文
+function natScript(t) {
+    const n = re => (String(t).match(re) || []).length;
+    if (n(/[\uac00-\ud7af]/g) >= 6) return 'ko';
+    if (n(/[\u3040-\u30ff]/g) >= 6) return 'ja';
+    if (n(/[\u0400-\u04ff]/g) >= 8) return 'ru';
+    if (n(/[\u0e00-\u0e7f]/g) >= 6) return 'th';
+    return '';
+}
+// 返回 { k, strong } 或 null
+function natGuess(text) {
+    const t = String(text || ''); if (!t.trim()) return null;
+    const hits = Object.keys(NAT_RE).filter(k => NAT_RE[k].some(re => re.test(t)));
+    const sc = natScript(t);
+    if (hits.length === 1 || (sc && (!hits.length || hits.includes(sc)))) {
+        const k = hits.length === 1 ? hits[0] : sc;
+        return { k, strong: !NAT_ZH.test(t) };   // 「韩国华裔」「中韩混血」这类拿不准：交给 AI 判断
+    }
+    if (hits.length > 1) return { k: hits[0], strong: false };
+    if (NAT_WEAK.test(t)) return { k: '', strong: false };
+    return null;
+}
+// 「韩语」「Korean」「法文」……→ NATS 的 k；中文 → 'zh'；认不出 → ''
+function natKey(s) {
+    s = String(s || '').trim(); if (!s) return '';
+    if (/中文|汉语|普通话|国语|chinese|mandarin|^zh/i.test(s)) return 'zh';
+    if (/韩|朝鲜|korean|^ko/i.test(s)) return 'ko';
+    if (/日|japanese|^ja/i.test(s)) return 'ja';
+    if (/英式|英国|british|en-gb/i.test(s)) return 'en-gb';
+    if (/英|english|美|american|en-us|^en/i.test(s)) return 'en-us';
+    if (/法|french|^fr/i.test(s)) return 'fr';
+    if (/德|german|^de/i.test(s)) return 'de';
+    if (/西班牙|spanish|^es/i.test(s)) return 'es';
+    if (/俄|russian|^ru/i.test(s)) return 'ru';
+    if (/泰|thai|^th/i.test(s)) return 'th';
+    if (/越南|vietnam|^vi/i.test(s)) return 'vi';
+    return '';
+}
+function natSrcText(p) {
+    if (isOwnerP(p) || (p.isUser && isUserAcct())) {
+        const ch = charCard() || {}; const pe = personEdit(p);
+        return [ch.name, ch.desc, ch.personality, ch.scenario, ch.world, wiText(ch.name), pe.setting, pe.origin].filter(Boolean).join('\n');
+    }
+    return [p.name, p.relation, p.intro, (p.tags || []).join(' '), p.setting, p.origin].filter(Boolean).join('\n');
+}
+// 第一次打开时识别一次（正则，很轻）；拿不准的机主再用当前 API 问一句（只问一次）
+function natDetect(p) {
+    if (!p || p.group || natIsUser(p)) return;
+    const pe = personEdit(p);
+    if (pe.native || pe.natChk) return;
+    const g = natGuess(natSrcText(p));
+    pe.natChk = 1;
+    if (g && g.k && g.strong) { pe.native = { k: g.k, src: 'auto' }; saveData(); return; }
+    saveData();
+    if (g && (isOwnerP(p) || (p.isUser && isUserAcct()))) natAskAI(p);
+}
+async function natAskAI(p) {
+    const pe = personEdit(p); if (pe.natAi) return; pe.natAi = 1; saveData();
+    try {
+        const ch = charCard() || { name: 'TA' };
+        const j = await llmJSON('你是角色设定分析助手，只根据给出的资料判断，不要编造。', `【母语识别】下面是角色「${ch.name}」的资料。判断TA的母语（平时说的语言）是不是中文。只有资料明确写了TA是外国人、外国国籍或母语是外语时才算外语；只是去过外国、喜欢外国文化、资料用英文写的，都算中文。
+${clip(natSrcText(p), 3000)}
+JSON：{"native":"中文 / 韩语 / 日语 / 英语（美式）/ 英语（英式）/ 法语 / 德语 / 西班牙语 / 俄语 / 泰语 / 越南语 / 其他语言名","sure":true或false}`, 200);
+        const k = natKey(j && j.native);
+        if (pe.native) return;   // 用户这期间自己设过了
+        if (k && k !== 'zh' && j.sure !== false) { pe.native = { k, src: 'ai' }; saveData(); natRefresh(); }
+        else if (!k && j && j.native && j.sure !== false && !/中/.test(j.native)) { pe.native = { k: 'custom', name: clip(String(j.native), 10).replace(/…$/, ''), src: 'ai' }; saveData(); natRefresh(); }
+    } catch (e) { console.warn('[捡手机] 母语识别', e); }
+}
+function natRefresh() { try { stack.forEach(e => { if (e.el._refresh) e.el._refresh(); }); } catch (e) { /* ignore */ } }
+// 打开手机时：识别机主（和登自己号时的当前角色）
+function natBoot() { try { if (!D || !biOn()) return; natOf(personById('owner')); (D.contacts || []).forEach(c => { if (c.isUser) natOf(c); }); } catch (e) { console.warn('[捡手机] 母语', e); } }
+// 生成联系人时模型给的 native 字段
+function natFromGen(p, s) { if (!p || p.isUser) return; const k = natKey(s); p.natChk = 1; if (k && k !== 'zh') p.native = { k, src: 'ai' }; else if (!k && s && !/中/.test(s) && String(s).trim().length <= 10) p.native = { k: 'custom', name: String(s).trim(), src: 'ai' }; }
+
+/* ---------- 提示词 ---------- */
+// 一段聊天里说话的人：私聊 = 对方 + 机主；群聊 = 群成员 + 机主
+function natSpeakers(c) {
+    const out = []; const add = (p, nm) => { const n = natOf(p); if (n) out.push({ name: nm, n }); };
+    if (!c) return out;
+    if (c.group) (c.members || []).forEach(m => { const p = personByName(m); if (p) add(p, m); });
+    else add(c, c.name);
+    add(personById('owner'), '我');
+    return out;
+}
+function natLine(sp) {
+    const { name, n } = sp; const who = name === '我' ? `“我”（${(curChar() || {}).name || '机主'}）` : `「${name}」`;
+    const ex = n.ex ? `，例如：${name}：${n.ex}` : '';
+    return `· ${who}是${n.who}，母语是${n.lang}，平时只说${n.lang}：TA的每一条文字消息都用${n.lang}写（口语、自然、符合人设和年龄，不要突然改说中文），并在同一行加「|||」再写这条的简体中文翻译，格式：说话人：原文|||中文翻译${ex}。`;
+}
+function natRule(c, opt) {
+    let sps = natSpeakers(c);
+    if (opt && opt.noMe) sps = sps.filter(x => x.name !== '我');
+    if (!sps.length) return '';
+    return `【语言｜最高优先级】\n${sps.map(natLine).join('\n')}\n· 每一条都要有「|||」和中文翻译，翻译要自然、像人话；其他人照常说中文，不加翻译。\n· 图片、表情包、红包、转账、位置这些特殊消息照旧用中文写，不用翻译。`;
+}
+// 朋友圈 / 评论：作者或评论人是外国人的，text 用母语，另给 tr
+function natJSONRule(names) {
+    const ps = [...new Set(names)].map(nm => { const p = nm === '我' ? personById('owner') : personByName(nm); const n = natOf(p); return n ? `「${nm}」→${n.lang}` : ''; }).filter(Boolean);
+    if (!ps.length) return '';
+    return `【语言｜最高优先级】这些人母语不是中文：${ps.join('、')}。他们写的 text（正文、评论）用自己的母语写，并多加一个 "tr" 字段写简体中文翻译；其他人照常用中文，不要 tr 字段。`;
+}
+// 把 {text, tr} 里的翻译理顺（模型也可能把「原文|||中文」塞在 text 里）
+function natFixTr(o, who) {
+    if (!o || typeof o.text !== 'string') return o;
+    const p = who === '我' ? personById('owner') : personByName(who);
+    if (!natOf(p)) { delete o.tr; o.text = o.text.replace(/\s*\|{3}.*$/, ''); return o; }
+    const sp = splitNat(o.text);
+    if (sp) { o.text = stripNarr(sp[0]); o.tr = o.tr || stripNarr(sp[1]); }
+    if (o.tr) o.tr = stripNarr(String(o.tr)); if (!o.tr) delete o.tr;
+    return o;
+}
+
+/* ---------- 解析：各种分隔写法都认 ---------- */
+const NAT_SEP = /\s*(?:\|{2,}|｜{2,}|\|｜|｜\|)\s*/g;
+function natNorm(t) { return String(t || '').replace(NAT_SEP, '|||'); }
+function hanN(s) { return (String(s).match(/[\u4e00-\u9fff]/g) || []).length; }
+function isZh(s) {
+    s = String(s || ''); const h = hanN(s); if (h < 1) return false;
+    if (/[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u0e00-\u0e7f\u0400-\u04ff]/.test(s)) return false;
+    return (s.match(/[A-Za-z]/g) || []).length <= Math.max(2, h * 0.6);
+}
+function splitNat(txt) {
+    const t = natNorm(txt).trim();
+    const i = t.indexOf('|||');
+    if (i >= 0) { const a = t.slice(0, i).trim(), b = t.slice(i + 3).replace(/\|{3}/g, ' ').trim(); if (a && b) return [a, b]; return null; }
+    const m = /^(.*\S)\s*[（(]([^（）()]{1,200})[）)]\s*$/.exec(t); if (m && isZh(m[2]) && !isZh(m[1])) return [m[1].trim(), m[2].trim()];
+    const m2 = /^(.*\S)\s+[|｜/／]\s+(.+)$/.exec(t); if (m2 && isZh(m2[2]) && !isZh(m2[1])) return [m2[1].trim(), m2[2].trim()];
+    return null;
+}
+// parseLog 用：这一行的说话人要不要按双语拆
+function natParseOpt(c) {
+    if (!biOn() || !c) return null;
+    const owner = natOf(personById('owner'));
+    const one = !c.group ? natOf(c) : null;
+    const memo = {};
+    const f = (who, isMe) => {
+        if (isMe) return !!owner;
+        if (!c.group) return !!one || !!natOf(personByName(who));
+        if (!(who in memo)) memo[who] = !!natOf(personByName(who));
+        return memo[who];
+    };
+    return (owner || one || (c.group && (c.members || []).some(m => f(m, false)))) ? f : null;
+}
+const TR_WHO = /^(翻译|中文|译文|中文翻译|译|translation|中译)$/i;
+
+/* ---------- 显示 ---------- */
+function trBubble(x) {
+    return `<div class="pp-bb pp-bi${x.trHide ? ' pp-trh' : ''}">${esc(x.text)}${x.trHide ? '<em class="pp-trf">译</em>' : ''}<div class="pp-tr">${esc(x.tr)}</div></div>`;
+}
+// 点气泡：收起 / 展开这一条的翻译
+function bindTrToggle(pg, c, draw) {
+    pg.querySelector('.pp-chat-inner').addEventListener('click', e => {
+        if (pg._sel) return;
+        const b = e.target.closest('.pp-bi'); if (!b) return;
+        const row = b.closest('[data-i]'); if (!row) return;
+        const x = (c.log || [])[+row.dataset.i]; if (!x || !x.tr) return;
+        x.trHide = !x.trHide; saveData(); draw();
+    });
+}
+
+/* ---------- 设置：TA的设定 / 编辑人物 ---------- */
+function natChipsHTML(p) {
+    const n = natRaw(p) || { k: 'zh' }; const cur = n.k || 'zh';
+    return `<div class="pp-f-row pp-f-col pp-ep-nat"><div class="pp-ep-lh"><span>角色母语</span></div><div class="pp-chips-in pp-nat-ch">${NAT_OPTS.map(([v, t]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''}" data-v="${v}">${t}</button>`).join('')}</div><input class="pp-f-in pp-nat-in ${cur === 'custom' ? '' : 'pp-hide'}" maxlength="10" placeholder="语言，比如：粤语 / 意大利语" value="${esc(cur === 'custom' ? n.name || '' : '')}"><small class="pp-nat-tip">${biOn() ? '母语不是中文时，TA会用母语发消息，每条带中文翻译（不能关闭，点气泡可收起单条翻译）' : '「设置」里的双语翻译总开关已关闭，现在所有人都说中文'}</small></div>`;
+}
+function bindNatChips(pg) {
+    let v = (pg.querySelector('.pp-nat-ch .pp-on') || {}).dataset; v = v ? v.v : 'zh';
+    const box = pg.querySelector('.pp-nat-ch'), inp = pg.querySelector('.pp-nat-in');
+    box.addEventListener('click', e => {
+        const b = e.target.closest('.pp-chip'); if (!b) return;
+        box.querySelectorAll('.pp-chip').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); });
+        v = b.dataset.v; inp.classList.toggle('pp-hide', v !== 'custom'); if (v === 'custom') inp.focus();
+    });
+    return () => { if (v === 'custom') { const nm = inp.value.trim(); return nm ? { k: 'custom', name: nm, src: 'user' } : { k: 'zh', src: 'user' }; } return { k: v, src: 'user' }; };
+}
+function setNative(p, val) {
+    const pe = personEdit(p); const old = JSON.stringify(natRaw(p) || { k: 'zh' });
+    pe.native = val; pe.natChk = 1; saveData();
+    const now = JSON.stringify(natRaw(p));
+    return old.replace(/,"src":"\w+"/, '') !== now.replace(/,"src":"\w+"/, '');
+}
+// TA的设定 里的「角色母语」：小面板选
+function openNatPick(p, after) {
+    const items = NAT_OPTS.map(([v, t]) => ({ label: (natLabel(p) === t || (v === 'zh' && natLabel(p) === '中文') ? '✓ ' : '') + t, fn: async () => {
+        let val = { k: v, src: 'user' };
+        if (v === 'custom') { const r = await dialog({ title: '自定义母语', fields: [{ k: 'v', ph: '语言，比如：粤语 / 意大利语', val: (natRaw(p) || {}).name || '' }], ok: '确定' }); if (!r || !r.v.trim()) return; val = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' }; }
+        if (setNative(p, val)) { const n = natOf(p); toast(n ? `已设置：TA之后会说${n.lang}，附中文翻译` : biOn() ? '已改回中文' : '已保存（双语翻译总开关是关的）'); }
+        if (after) after();
+    } }));
+    actionSheet(items, { noCancel: false });
+}
+// 空间里的文字：「原文|||中文」一行一行显示，翻译是原文下面的灰色小字
+function spaceTextHTML(t) {
+    t = String(t || '');
+    if (!t.includes('|||')) return `<div class="pp-pre">${esc(t)}</div>`;
+    return `<div class="pp-pre pp-sp-bi">${t.split('\n').map(l => { const [a, b] = l.split('|||'); return `<div>${esc(a)}</div>${b && biOn() ? `<div class="pp-sp-tr">${esc(b.trim())}</div>` : ''}`; }).join('')}</div>`;
 }
 
 /* ===== 40_people.js ===== */
@@ -2286,7 +2556,7 @@ function drawSettingTab(p, body) {
     D.longMem = D.longMem || {};
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}</div>
+<h3>基础设定</h3><div class="pp-st-card">${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natLabel(p)) + (natOf(p) ? ' · 双语' : ''))}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -2299,6 +2569,7 @@ function settingItem(p, k, pg) {
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
     if (k === 'persona') return openEditPerson(p, redraw);
     if (k === 'talk') return openChatMode(p);
+    if (k === 'lang') return openNatPick(p, () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
     if (k === 'mem') return openMemory(p);
     if (k === 'event') return openEvents(p);
     if (k === 'self') return show('自设', `${u.name}\n\n${u.desc || '（无）'}`);
@@ -2778,8 +3049,10 @@ function openEditPerson(p, after) {
 <div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-s" maxlength="500" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0/500</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
+${natIsUser(p) ? '' : natChipsHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);
+        const natVal = pg.querySelector('.pp-nat-ch') ? bindNatChips(pg) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
         const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { c.textContent = `${Array.from(inp.value).length}/${max}`; }; inp.addEventListener('input', up); up(); };
         cnt(n, 12); cnt(o, 12); cnt(s, 500); cnt(g, 50);
@@ -2805,6 +3078,7 @@ function openEditPerson(p, after) {
             const vals = { origin: o.value.trim(), setting: set && set !== defSet ? set : '', greet: g.value.trim(), kind, pub };
             if (own) { D.profile.nick = nm !== ch.name ? nm : ''; D.profile.gender = gender; D.profile.avatar = av; Object.assign(D.ownerEdit || (D.ownerEdit = {}), vals); }
             else { p.name = nm; p.gender = gender === '无' ? '' : gender; p.avatar = av; Object.assign(p, vals); }
+            if (natVal) setNative(p, natVal());
             saveData(); pop(); refreshTab(); stack.forEach(e => { if (e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); toast('保存成功');
         });
     });
@@ -2846,7 +3120,7 @@ async function genGreet(c) {
     const ch = curChar() || { name: 'TA' };
     const h = Math.max(1, Math.floor((Date.now() - (c.lastAt || Date.now())) / 3600e3));
     const gap = h >= 48 ? `${Math.floor(h / 24)} 天` : `${h} 个小时`;
-    const pc = personCtx(c), rr = replyRules(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
@@ -2854,8 +3128,8 @@ ${logToText(memLog(c).slice(-30), ch.name, c.name)}
 写出「${c.name}」主动发来的 1-3 条消息：要像TA本人在这个时间点、隔了这么久之后真的会发的——可以接着上次没聊完的话、说说TA自己正在做的事、关心对方，或者找对方有事；内容从TA的人设、你们的关系、记忆库、共同经历和最近剧情里来，不要泛泛的“在吗”“好久不见”。
 ${fitRule()}
 只写「${c.name}」的消息，不要写“我”的消息；不要发语音。
-${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${LOG_FORMAT}`, 900, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
+${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 900, modelOf(c));
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k !== 'voice' && x.k !== 'recall');
     if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     log = log.slice(0, 3);
     if (!log.length) throw new Error('没有生成出消息');
@@ -2907,15 +3181,16 @@ async function genAutoMoment(p) {
 ${pc ? pc + '\n' : ''}${fitRule()}
 写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
 再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
-JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
+${(() => { const r = natJSONRule([p.name, ...others]); return r ? r + '\n' : ''; })()}JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
     const o = Array.isArray(j) ? j[0] : j;
-    const text = stripNarr((o && o.text) || '');
+    const fx = natFixTr({ text: natNorm((o && o.text) || ''), tr: o && o.tr }, p.name);
+    const text = stripNarr(fx.text);
     if (!text) throw new Error('没有生成出朋友圈');
     const ok = new Set([...others, p.name]);
     const post = {
-        id: uid(), author: p.name, text, image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
+        id: uid(), author: p.name, text, ...(fx.tr ? { tr: fx.tr } : {}), image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
         likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
-        comments: ((o && o.comments) || []).map(c => ({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: stripNarr(c && c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
+        comments: ((o && o.comments) || []).map(c => natFixTr({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: natNorm(c && c.text), tr: c && c.tr }, stripNarr(c && c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
     };
     D.moments = [post, ...(D.moments || [])];
     D.moLast = D.moLast || {}; D.moLast[p.id] = post.at;
@@ -2998,7 +3273,7 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
         pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
@@ -3132,8 +3407,8 @@ function openSpaceItem(k) {
         const box = pg.querySelector('.pp-sp-text');
         const draw = () => {
             const t = (D.space[k] && D.space[k].text) || '';
-            if (k === 'impress') { const lines = t.split('\n'); const tagLine = lines.find(l => /#/.test(l)) || ''; const tags = tagLine.match(/#[^#\s]+/g) || []; box.innerHTML = `<div class="pp-tags pp-tags-big">${tags.map(x => `<span>${esc(x.slice(1))}</span>`).join('')}</div><div class="pp-pre">${esc(lines.filter(l => l !== tagLine).join('\n').trim())}</div>`; }
-            else box.innerHTML = `<div class="pp-pre">${esc(t)}</div>`;
+            if (k === 'impress') { const lines = t.split('\n'); const tagLine = lines.find(l => /#/.test(l)) || ''; const [tagO, tagT] = tagLine.split('|||'); const tags = tagO.match(/#[^#\s]+/g) || []; box.innerHTML = `<div class="pp-tags pp-tags-big">${tags.map(x => `<span>${esc(x.slice(1))}</span>`).join('')}</div>${tagT && biOn() ? `<div class="pp-sp-tr">${esc(tagT.trim())}</div>` : ''}${spaceTextHTML(lines.filter(l => l !== tagLine).join('\n').trim())}`; }
+            else box.innerHTML = spaceTextHTML(t);
         };
         const run = () => lazy(box, () => !!(D.space[k] && D.space[k].text), () => once('space:' + k, () => genSpace(k)), draw, 'text');
         run();
@@ -3441,6 +3716,8 @@ function openSettings() {
 <div class="pp-set-card"><div class="pp-set-row"><span>自动总结</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-mem-t" ${s.mem.on ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>每多少条总结</span><div class="pp-seg pp-mem-seg"><button type="button" data-v="30">30</button><button type="button" data-v="50">50</button><button type="button" data-v="c">自定义</button></div></div><label class="pp-mem-cw pp-hide">自定义条数（10-500）<input class="pp-set-in pp-mem-c" type="number" min="10" max="500" inputmode="numeric" value="${esc(s.mem.every)}"></label><small class="pp-acct-tip">手机聊天每到这么多条，用生成的 API 总结一次，之后的回复会带上「之前的聊天总结」，人物不会忘了以前的事</small><button type="button" class="pp-set-link pp-sum-open">查看 / 编辑聊天总结<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
+<div class="pp-set-h">双语翻译</div>
+<div class="pp-set-card"><div class="pp-set-row"><span>外国角色双语翻译</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-bi-t" ${s.bi ? 'checked' : ''}><i></i></label></div><small class="pp-acct-tip">开：母语不是中文的人物（打开时自动识别，也可以在「TA的设定 → 角色母语」里改）用母语发消息，气泡里原文下面带中文翻译，点气泡可收起单条翻译。关：所有人都说中文</small></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式</span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -3519,6 +3796,7 @@ function openSettings() {
         drawWI(); bq.addEventListener('input', drawWI);
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
+        pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });

@@ -54,7 +54,7 @@ function bubbleHTML(x, c, opt = {}) {
         case 'hb': inner = `<div class="pp-mpay pp-hb"><div class="pp-mpay-t"><span class="pp-hb-ic"></span><b>${esc(x.text || '恭喜发财，大吉大利')}</b></div><div class="pp-mpay-b">红包</div></div>`; break;
         case 'tf': inner = `<div class="pp-mpay pp-tf"><div class="pp-mpay-t"><span class="pp-tf-ic">¥</span><div><b>¥${esc(x.amount || '0')}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></div><div class="pp-mpay-b">转账</div></div>`; break;
         case 'loc': inner = `<div class="pp-mloc"><b>${esc(x.text || '位置')}</b><div class="pp-mloc-map">${I.location}</div></div>`; break;
-        default: inner = `<div class="pp-bb">${esc(x.text)}</div>`;
+        default: inner = x.tr && biOn() ? trBubble(x) : `<div class="pp-bb">${esc(x.text)}</div>`;
     }
     const showAv = !x.me || opt.myAv;
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? x.from : c.name)}</div>`;
@@ -97,6 +97,7 @@ function openChat(c) {
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
         };
         bindChatX(pg, c, { draw, body, scroller });
+        bindTrToggle(pg, c, draw);
         const manual = () => !c.group && personEdit(c).kind === 'manual';
         let asThem = false;
         const whoBtn = pg.querySelector('.pp-ci-who');
@@ -127,7 +128,7 @@ function openChat(c) {
             ...(c.group ? [] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },
-            { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name).replace(/^我：/gm, ownerName() + '：')) },
+            { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
         ]));
         // 输入：捡到手机的人冒充机主发消息
         const inp = pg.querySelector('.pp-ci-in');

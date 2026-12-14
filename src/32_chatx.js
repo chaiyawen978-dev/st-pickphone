@@ -90,11 +90,13 @@ function bindChatX(pg, c, h) {
         const fields = [];
         if (hasText) fields.push({ k: 'text', label: { tf: '转账备注', img: '图片内容', voice: '语音转文字', hb: '红包祝福语', loc: '地点' }[x.k] || '消息内容', val: x.text || '', type: x.k === 'text' || !x.k ? 'textarea' : '' });
         if (x.k === 'tf') fields.push({ k: 'amount', label: '金额', val: x.amount || '' });
+        if (x.tr) fields.push({ k: 'tr', label: '中文翻译', val: x.tr, type: 'textarea' });
         fields.push({ k: 'tm', label: '显示时间', ph: '如 21:30，留空自动', val: shown });
         const r = await dialog({ title: '编辑消息', fields, ok: '保存' });
         if (!r) return;
         if (hasText) { if (!r.text && (x.k === 'text' || !x.k)) return toast('内容不能为空'); x.text = r.text; }
         if (x.k === 'tf') x.amount = (r.amount || '').replace(/[^\d.]/g, '') || x.amount;
+        if (x.tr) { if (r.tr && r.tr.trim()) x.tr = r.tr.trim(); else { delete x.tr; delete x.trHide; } }
         if (r.tm) x.tm = r.tm; else delete x.tm;
         chatLast(c); saveData(); h.draw(); refreshTab(); toast('已保存');
     }

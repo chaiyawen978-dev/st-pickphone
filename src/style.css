@@ -1062,3 +1062,20 @@
 #pp-root.pp-dark .pp-cm h3 span { color: #f2f2f2 !important; background: linear-gradient(transparent 68%, rgba(251, 225, 75, .6) 68%, rgba(251, 225, 75, .6) 92%, transparent 92%); }
 #pp-root.pp-dark .pp-cm-tag.pp-on { background-color: rgba(251, 225, 75, .2) !important; border-color: #f2d23a !important; color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-it-heart { color: #ff8f8f; }
+
+/* ---------- 1.3.0 双语翻译：原文下面细线 + 灰色小字翻译（白色 TalkMaker 气泡内） ---------- */
+#pp-root .pp-bb.pp-bi { cursor: pointer; }
+#pp-root .pp-bb .pp-tr { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(0, 0, 0, .08); font-size: 12.5px; line-height: 1.4; color: #8e8e93; white-space: pre-wrap; }
+#pp-root .pp-chat-body.pp-big .pp-bb .pp-tr { font-size: 14.5px; }
+#pp-root .pp-bb.pp-trh .pp-tr { display: none; }
+#pp-root .pp-bb .pp-trf { display: inline-block; margin-left: 6px; padding: 0 4px; font-style: normal; font-size: 9.5px; line-height: 14px; border-radius: 7px; background: rgba(0, 0, 0, .06); color: #999; vertical-align: 1px; }
+#pp-root .pp-mo-m p.pp-mo-tr { margin-top: 2px; padding-top: 3px; border-top: 1px solid #efefef; font-size: 12.5px; line-height: 1.45; color: #8e8e93; }
+#pp-root .pp-mo-ctr { display: block; font-size: 12px; line-height: 1.4; color: #999; }
+#pp-root .pp-sp-bi { white-space: normal; }
+#pp-root .pp-sp-bi > div:empty { height: .9em; }
+#pp-root .pp-sp-tr { font-size: 12.5px; line-height: 1.5; color: #9a9a9f; margin-bottom: 4px; }
+#pp-root .pp-ep-nat .pp-nat-ch { flex-wrap: wrap; gap: 6px; }
+#pp-root .pp-ep-nat .pp-nat-in { margin-top: 8px; width: 100%; }
+#pp-root .pp-ep-nat .pp-nat-tip { display: block; margin-top: 6px; font-size: 12px; color: #999; line-height: 1.45; }
+#pp-root .pp-ep-nat .pp-nat-in.pp-hide { display: none; }
+#pp-root .pp-msg.pp-r .pp-bb .pp-tr { color: rgba(0, 0, 0, .45); border-top-color: rgba(0, 0, 0, .1); }
