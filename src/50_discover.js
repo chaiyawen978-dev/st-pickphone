@@ -211,18 +211,20 @@ function openForumPost(f, after) {
         pg.classList.add('pp-white');
         const draw = () => {
             const kind = f.kind || '帖子';
-            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}${f.ctr && biOn() ? `<div class="pp-tr">${esc(f.ctr)}</div>` : ''}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p>${r.tr && biOn() ? `<div class="pp-tr pp-fp-tr">${esc(r.tr)}</div>` : ''}</div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
+            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.ttr && biOn() ? `<div class="pp-tr pp-fp-ttr">${esc(f.ttr)}</div>` : ''}${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}${f.ctr && biOn() ? `<div class="pp-tr">${esc(f.ctr)}</div>` : ''}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p>${r.tr && biOn() ? `<div class="pp-tr pp-fp-tr">${esc(r.tr)}</div>` : ''}</div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
             bindBack(pg);
             pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
             pg.querySelector('.pp-fp-more').addEventListener('click', async e => {
                 if (busy.has('fmore:' + f.id)) return;
                 e.currentTarget.textContent = '正在加楼…';
-                try { const n2 = await once('fmore:' + f.id, () => genForumReplies(f)); toast(`新增 ${n2} 条回复`); } catch (er) { toast(er.message); }
+                try { const n2 = await once('fmore:' + f.id, () => genForumReplies(f)); toast(`新增 ${n2} 条回复`); try { await forumFillTr(f); } catch (e3) { /* ignore */ } } catch (er) { toast(er.message); }
                 if (pg.isConnected) { const sc = pg.querySelector('.pp-scroll'); const y = sc ? sc.scrollTop : 0; draw(); const sc2 = pg.querySelector('.pp-scroll'); if (sc2) sc2.scrollTop = y; }
                 if (after) after();
             });
         };
         draw();
+        // 1.4.8 漏了翻译的外语行：一次批量补译后重画
+        if (biOn() && forumMissing(f).length && !busy.has('ftr:' + f.id)) once('ftr:' + f.id, () => forumFillTr(f)).then(n => { if (n && pg.isConnected) { const sc = pg.querySelector('.pp-scroll'); const y = sc ? sc.scrollTop : 0; draw(); const sc2 = pg.querySelector('.pp-scroll'); if (sc2) sc2.scrollTop = y; } }, () => {});
     });
 }
 

@@ -306,11 +306,19 @@ function forumWhoRule() {
     const { ch } = forumNames(); const cast = forumCast();
     return `【谁来发帖 / 回帖】手机里的角色（${cast.length ? cast.join('、') : ch.name}）都要经常出场：发帖人经常是这些角色本人（可以用小号/匿名但要看得出是TA），每篇的回帖里也要有几位角色本人出来回复或楼中楼互动，不要整篇都是NPC。此外这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友也可以发帖回帖；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
 }
-function forumReply(r) { const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; if (r && r.tr && biOn()) o.tr = stripNarr(String(r.tr)); return o; }
+// 1.4.8 论坛双语：外语的标题 / 正文 / 回帖都要有中文翻译（tr 存下来，模型把「原文|||中文」塞进同一字段也拆开）
+function fTrPair(t, tr) { t = natNorm(t || ''); tr = tr ? stripNarr(String(tr)) : ''; const sp = splitNat(t); if (sp) { t = sp[0]; tr = tr || sp[1]; } t = stripNarr(t); if (tr && isZh(t)) tr = ''; return [t, tr]; }
+function fForeign(t) { t = String(t || ''); return !!t.trim() && !isZh(t) && /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0590-\u06ff\u0e00-\u0e7f\u3040-\u30ff\uac00-\ud7af]{2,}/.test(t); }
+function forumReply(r) { const [text, tr] = fTrPair(r && r.text, r && r.tr); const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text }; if (tr) o.tr = tr; return o; }
 // 1.4.4 外国人物发帖 / 回帖用母语，另给 tr 中文翻译
-function forumLangRule(extra) { const { ch, names } = forumNames(); const r = natJSONRule([ch.name, ...names, ...(extra || [])]); return (r ? r.replace('text（正文、评论）', 'content / text（正文、回帖）') + '（帖子正文的翻译写在 "ctr" 字段）' : langFallback()) + '\n'; }
+function forumLangRule(extra) { const { ch, names } = forumNames(); const r = natJSONRule([ch.name, ...names, ...(extra || [])]); return (r ? r.replace('text（正文、评论）', 'title / content / text（标题、正文、回帖）') : langFallback()) + '\n【翻译格式｜必须遵守】每个人用自己的母语写；只要 title / content / text 不是中文（不管谁写的、是不是匿名昵称），就必须带简体中文翻译：标题的翻译写在 "ttr"，正文的翻译写在 "ctr"（翻译完整正文，不是标题），每条回帖的翻译写在该回帖的 "tr"。一条都不能漏；中文的内容不要写翻译字段。\n'; }
 function forumPost(j, kind, opt) {
-    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), ...(j && j.ctr && biOn() ? { ctr: stripNarr(String(j.ctr)) } : {}), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
+    const [title, ttr0] = fTrPair((j && j.title) || (opt && opt.title) || '无题', j && j.ttr);
+    const [content, ctr0] = fTrPair((j && j.content) || (opt && opt.content) || '', j && j.ctr);
+    let ttr = ttr0, ctr = ctr0;
+    // 模型常把标题的翻译写进 ctr：ctr 比正文短得多、又没有 ttr → 当作标题翻译，正文翻译留给补译
+    if (ctr && !ttr && fForeign(title) && content.length > 80 && ctr.length < content.length * 0.25) { ttr = ctr; ctr = ''; }
+    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title, author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content, heat: stripNarr((j && j.heat) || ''), ...(ttr ? { ttr } : {}), ...(ctr ? { ctr } : {}), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
 }
 async function genForum(opt) {
     const ch = curChar() || { name: 'TA' };
@@ -326,7 +334,7 @@ async function genForum(opt) {
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
 ${forumWhoRule()}
 ${forumLangRule(who ? [who] : [])}${fitRule()}
-JSON：{"title":"标题","author":"${who || '发帖人'}","content":"正文","heat":"","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
+JSON：{"title":"标题","ttr":"标题中文翻译（标题不是中文才写）","author":"${who || '发帖人'}","content":"正文","ctr":"正文中文翻译（正文不是中文才写）","heat":"","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复","tr":"回复中文翻译（不是中文才写）"}]}`, 2200);
     const p = forumPost(j, kind, { ...opt, author: who || undefined });
     if (who) p.author = who;
     D.forum = [p, ...(D.forum || [])]; saveData();
@@ -342,7 +350,7 @@ ${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) |
 内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
 ${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】至少一半的帖子由手机里的角色（' + (forumCast().join('、') || (curChar() || {}).name || 'TA') + '）本人发，不同帖子换不同角色（可用小号/匿名口吻），其余由世界里的 NPC 发，不要写成“我”/用户本人。\n'}${forumWhoRule()}
 ${forumLangRule(poster ? [poster] : [])}${fitRule()}
-JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"正文中文翻译，只有外国人发帖才写","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
+JSON 数组：[{"type":"类型","title":"标题","ttr":"标题中文翻译（标题不是中文才写）","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"完整正文的中文翻译（正文不是中文才写）","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复","tr":"回复中文翻译（不是中文才写）"}]}]`, 3600);
     const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
     const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => { const p = forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]); if (poster && !/匿名|投稿/.test(p.author)) p.author = poster; return p; });
     if (!out.length) throw new Error('没有生成出帖子');
@@ -369,11 +377,35 @@ async function genForumReplies(f) {
 ${(f.replies || []).slice(-12).map(r => `${r.nick}${r.who && r.who !== r.nick ? '（' + r.who + '）' : ''}：${r.text}`).join('\n') || '（还没有回复）'}
 ${forumWhoRule()}
 ${forumLangRule()}${fitRule()}
-JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复"}]`, 1600);
+JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复","tr":"回复中文翻译（不是中文才写）"}]`, 1600);
     const add = (Array.isArray(j) ? j : (j && j.replies) || []).map(forumReply).filter(r => r.text);
     if (!add.length) throw new Error('没有生成出回复');
     f.replies = [...(f.replies || []), ...add]; saveData();
     return add.length;
+}
+
+// 1.4.8 兜底补译：模型漏了翻译的外语标题 / 正文 / 回帖，一次批量翻译，结果存进帖子（缓存，不重复调）
+function forumMissing(f) {
+    // 旧帖：标题翻译被存进了 ctr（正文下面只有一句标题翻译）→ 挪到标题下，正文重新补译
+    if (!f.ttr && f.ctr && fForeign(f.title) && String(f.content || '').length > 80 && f.ctr.length < f.content.length * 0.25) { f.ttr = f.ctr; delete f.ctr; }
+    const m = [];
+    if (fForeign(f.title) && !f.ttr) m.push({ k: 't', s: f.title });
+    if (fForeign(f.content) && !f.ctr) m.push({ k: 'c', s: f.content });
+    (f.replies || []).forEach((r, i) => { if (fForeign(r.text) && !r.tr) m.push({ k: i, s: r.text }); });
+    return m;
+}
+async function forumFillTr(f) {
+    if (!biOn() || !f) return 0;
+    const m = forumMissing(f); if (!m.length) return 0;
+    const key = m.map(x => x.k + ':' + x.s.length).join(',');
+    if (f.trTried === key) return 0;
+    f.trTried = key;
+    let j; try { j = await llmJSON('你是翻译。把每一条外语逐条翻成自然的简体中文，条数和顺序不变，不要解释。', `${m.map((x, i) => `${i + 1}. ${x.s.replace(/\n+/g, ' / ')}`).join('\n')}\nJSON 数组（${m.length} 个字符串，按编号顺序）：["第1条的中文翻译", ...]`, Math.min(3000, 300 + m.reduce((a, x) => a + x.s.length, 0) * 2)); } catch (e) { delete f.trTried; throw e; }
+    const arr = Array.isArray(j) ? j : (j && (j.list || j.tr || j.items)) || [];
+    let n = 0;
+    m.forEach((x, i) => { const t = arr[i] && stripNarr(String(arr[i])).replace(/^\d+[.、]\s*/, ''); if (!t) return; n++; if (x.k === 't') f.ttr = t; else if (x.k === 'c') f.ctr = t; else if (f.replies[x.k]) f.replies[x.k].tr = t; });
+    if (n) saveData();
+    return n;
 }
 
 /* 空间 */
