@@ -63,45 +63,56 @@ function lineNoteSys(c) {
         return t ? lineNote(t) : '';
     } catch (e) { return ''; }
 }
+// 1.6.4 新建的线是完全空白的（没有聊天记录、记忆、事件、时间线、备注、亲密度、TA的世界、运势），打开聊天时不自动生成
+function lineBlankNow(c) { const l = curLine(c); return !!(l && l.blank && !(c.log || []).some(x => x && x.t === 'msg')); }
+function lineAutoName(ls) { let n = ls.filter(x => x.id !== 'main').length + 1; while (ls.some(x => x.name === '支线' + n)) n++; return '支线' + n; }
+// 切换 / 新建后直接进这条线的聊天
+function lineGoChat(c) { setTimeout(() => { try { dropStack(); switchTab('chat'); openChat(c); } catch (e) { console.warn('[捡手机] 剧情线', e); } }, 260); }
 function openLines(p, after) {
     const c = lineChatFor(p);
     if (!c || c.group) return toast('这里没有可以分剧情线的聊天');
     push(pg => {
         pg.classList.add('pp-white');
-        pg.innerHTML = `${header('剧情线')}<div class="pp-scroll pp-lines"><div class="pp-lines-tip">「${esc(dn(c))}」的每条剧情线各有自己的聊天记录、关系设定、亲密度、备注、记忆和TA的世界${c.isUser ? '、空间、朋友圈' : ''}，互不影响；表情包、气泡、聊天背景等设置共用。点一条即可切换。</div><div class="pp-lines-l"></div><button type="button" class="pp-ypill pp-lines-new">＋ 新建剧情线</button></div>`;
+        pg.innerHTML = `${header('剧情线')}<div class="pp-scroll pp-lines"><p class="pp-lines-tip">每条线的聊天记录、记忆、亲密度、备注和TA的世界各自独立；新建的线从空白开始。点一条即可切换并进入聊天。</p><div class="pp-lines-card"></div><button type="button" class="pp-ybtn pp-lines-new">＋ 新建剧情线</button></div>`;
         bindBack(pg);
-        const box = pg.querySelector('.pp-lines-l');
+        const box = pg.querySelector('.pp-lines-card');
         const draw = () => {
             const ls = linesOf(c) || [{ id: 'main', name: '主线', rel: '' }]; const cur = curLine(c) || ls[0];
-            box.innerHTML = ls.map(l => `<div class="pp-line-i ${l.id === cur.id ? 'pp-on' : ''}" data-id="${l.id}" role="button"><div class="pp-line-m"><b>${esc(l.name)}${l.id === cur.id ? '<em>当前</em>' : ''}</b><small>${esc(l.rel ? '关系 / 身份：' + l.rel : '未填写关系设定（按人设和原来的关系）')}</small></div><button type="button" class="pp-ib pp-line-ed" aria-label="编辑">✎</button>${ls.length > 1 ? '<button type="button" class="pp-ib pp-line-del" aria-label="删除">✕</button>' : ''}</div>`).join('');
+            box.innerHTML = ls.map(l => `<div class="pp-line-i ${l.id === cur.id ? 'pp-on' : ''}" data-id="${l.id}" role="button"><div class="pp-line-m"><div class="pp-line-n"><b>${esc(l.name)}</b>${l.id === cur.id ? '<em class="pp-line-badge">当前</em>' : ''}</div><small>${esc(l.rel ? l.rel : '未填写')}</small></div><button type="button" class="pp-ib pp-line-ed" aria-label="编辑">${I.edit}</button>${l.id !== 'main' ? `<button type="button" class="pp-ib pp-line-del" aria-label="删除">${I.trash}</button>` : ''}</div>`).join('');
         };
-        const done = sw => { draw(); try { refreshTab(); } catch (e) { /* ignore */ } if (sw && after) after(); };
         draw();
         box.addEventListener('click', async e => {
             const row = e.target.closest('.pp-line-i'); if (!row) return;
             const id = row.dataset.id; const ls = lineInit(c); const l = ls.find(x => x.id === id); if (!l) return;
             if (e.target.closest('.pp-line-ed')) {
-                const r = await dialog({ title: '编辑剧情线', fields: [{ k: 'name', label: '名字', val: l.name, ph: '如：养父线' }, { k: 'rel', label: '关系设定 / 身份', val: l.rel || '', ph: '如：养父', type: 'textarea' }], ok: '保存' });
-                if (!r) return; l.name = clip(r.name, 12) || l.name; l.rel = clip(r.rel || '', 300); saveData(); done(curLine(c).id === id); return;
+                const r = await dialog({ title: '编辑剧情线', fields: [{ k: 'name', label: '名字', val: l.name, ph: '如：养父线' }, { k: 'rel', label: '描述 / 关系设定（可不填）', val: l.rel || '', ph: '如：养父', type: 'textarea' }], ok: '保存' });
+                if (!r) return; l.name = clip(r.name, 12) || l.name; l.rel = clip(r.rel || '', 300); saveData(); draw(); try { refreshTab(); } catch (er) { /* ignore */ } return;
             }
             if (e.target.closest('.pp-line-del')) {
+                if (id === 'main') return toast('主线不能删除');
                 const ok = await dialog({ title: '删除剧情线', text: `确定删除「${l.name}」吗？这条线的聊天记录和相关内容会一起删除，无法恢复。`, ok: '删除' });
                 if (!ok) return;
                 const wasCur = curLine(c).id === id;
-                if (wasCur) { const nx = ls.find(x => x.id !== id); if (!lineSwitch(c, nx.id)) return; }
-                c.lines = c.lines.filter(x => x.id !== id); saveData(); toast('已删除'); done(wasCur); return;
+                if (wasCur && !lineSwitch(c, 'main')) return;
+                c.lines = c.lines.filter(x => x.id !== id); saveData(); toast('已删除'); draw(); try { refreshTab(); } catch (er) { /* ignore */ } return;
             }
-            if (lineSwitch(c, id)) { toast('已切换到「' + l.name + '」'); done(true); }
+            const cur = curLine(c);
+            if (cur && cur.id === id) return lineGoChat(c);
+            if (lineSwitch(c, id)) { toast('已切换到「' + l.name + '」'); try { refreshTab(); } catch (er) { /* ignore */ } lineGoChat(c); }
         });
         pg.querySelector('.pp-lines-new').addEventListener('click', async () => {
-            const r = await dialog({ title: '新建剧情线', fields: [{ k: 'name', label: '名字', ph: '如：恋爱线' }, { k: 'rel', label: '关系设定 / 身份', ph: '如：恋人', type: 'textarea' }], ok: '创建并切换' });
+            const r = await dialog({ title: '新建剧情线', text: '新的线是完全空白的，从头开始。名字和描述都可以不填。', fields: [{ k: 'name', label: '名字', ph: '不填自动命名，如：支线1' }, { k: 'rel', label: '描述 / 关系设定', ph: '如：恋人', type: 'textarea' }], ok: '创建并进入' });
             if (!r) return;
-            const name = clip(r.name, 12); if (!name) return toast('请填写剧情线名字');
-            const ls = lineInit(c); if (ls.some(x => x.name === name)) return toast('已经有同名的剧情线');
-            const l = { id: uid(), name, rel: clip(r.rel || '', 300), snap: null }; ls.push(l);
-            if (lineBusy(c)) { saveData(); toast('已创建；正在生成内容，等生成完再切换'); draw(); return; }
-            const cur = curLine(c); cur.snap = lineSnap(c); c.line = l.id;   // 新线：空白开始
-            saveData(); toast('已创建并切换到「' + name + '」'); done(true);
+            const ls = lineInit(c);
+            let name = clip(r.name || '', 12).replace(/…$/, ''); if (!name) name = lineAutoName(ls);
+            if (ls.some(x => x.name === name)) return toast('已经有同名的剧情线');
+            if (lineBusy(c)) return toast('正在生成内容，等生成完再新建');
+            try { flushData(); } catch (e) { /* ignore */ }
+            const l = { id: uid(), name, rel: clip(r.rel || '', 300), snap: null, blank: true }; ls.push(l);
+            const cur = curLine(c); cur.snap = lineSnap(c); c.line = l.id;   // 主线数据原样收进它的 snap，一点不动
+            c.log = []; c.last = ''; c.time = '';                               // 新线：完全空白
+            saveData(); toast('已创建「' + name + '」'); try { refreshTab(); } catch (e) { /* ignore */ }
+            lineGoChat(c);
         });
     }, 'pp-white');
 }

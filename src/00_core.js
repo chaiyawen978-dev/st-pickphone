@@ -21,9 +21,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.4', d: '2026-12-16', items: ['剧情线页在手机上完全没样式（文字贴左边、「主线当前」挤在一起、✎ ✕ 乱飘）：样式没加 #pp-root 前缀被全局重置清掉了；现在重做成和设置页一样：卡片列表、名字 + 「当前」小标、下面一行是描述（没填显示「未填写」）、编辑 / 删除图标按钮（主线不能删）、底部整宽的「新建剧情线」按钮，夜间模式也正常', '新建剧情线现在是完全空白的新线：名字和描述都可以不填（自动叫「支线1」「支线2」…）；没有聊天记录、记忆、事件、时间线、备注、TA的世界、运势，亲密度为 0；主线的数据原样保留。以前新线一打开聊天就会自动生成一大段聊天记录，看起来像接着主线；建完也只是退回资料页。现在建好 / 点一条线会直接进入这条线的聊天，空白线不再自动生成', '空白剧情线的聊天里（和右上角 ≡ 菜单）有「根据酒馆生成聊天记录」：按酒馆当前聊天剧情为这条线生成聊天记录；也可以直接发消息从头开始', '人物资料页：「剧情线」条原来浮在「TA的世界 / TA的设定」上方、靠左没对齐；现在放进「TA的设定 → 基础设定」里（人物设定下面一行，显示当前线名，点开就是剧情线页），聊天右上角 ≡ 里的入口照旧', '编辑人物 →「从酒馆同步」只拉到一百来字（「我自己的号」里角色本人被当成普通联系人，只挑了描述里含名字的几句）：现在角色本人同步整张角色卡——描述全文 + 性格 + 场景（带标签），不截断、不按关键词筛；生成时用的角色卡描述 / 性格 / 场景也去掉了字数上限', 'TA的世界视角：所有卡片（一键生成 / 单项 / 刷新 / 情绪日历 / 今日运势）都明确是「这个人物自己的手机」，用TA本人的第一人称口吻写；备忘录、日记、搜索等是TA记下的，提到你时用名字或TA对你的称呼，不再混成你写的；「你」那条联系人的TA的世界对象也修正了。旧的内容需要点右上角刷新才会按新规则重写'] },
     { v: '1.6.3', d: '2026-12-16', items: ['切换角色或账号时，正在生成的内容（TA的世界、联系人、朋友圈、线下剧情同步等）会被写进新角色的手机：现在生成途中切换了，结果直接丢弃，不会串到别的角色', '剧情线：「你」的 TA的世界一键生成 / 情绪 / 运势 / 记忆 / 事件还在生成时也能切换剧情线，生成结果会落到切过去的那条线：现在会提示「等生成完再切换」', '刚打开一个页面不到 0.6 秒就在新页面里点下一项（如「更多」→「常见问题」）时没反应：防重复点击误把它当成重复，现在新页面里的点击照常打开', '关掉手机再打开 / 切换账号时，没点返回的页面不会收尾：语言风格里刚打的字丢失、陪伴模式的计时器在后台一直跑；现在会先保存、停掉计时器', '夜间模式：今日运势卡片在夜间是浅色底配白字（标题和运势一句话看不见）；搜索结果页标题深蓝色看不清；TA的世界详情 / 设置 / 列表里的分隔线、物流时间线在夜间是刺眼的白线；成就页未解锁说明文字太暗'] },
     { v: '1.6.2', d: '2026-12-16', items: ['TA的世界每一项都能点开：所有卡片（浏览记录、消费记录、位置、备忘录、信箱、情绪、日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单、快递、闹钟/日程、草稿箱）列表里的每一条都能点开独立详情页（网页、账单、足迹、备忘录正文、信件、日记全文、搜索结果页、商品页、订单详情、通话详情、播放页、物流时间线等）；情绪日历的日期和最近记录也能点开', '新增 3 张卡片：快递（物流列表，点开看状态时间线，有的是 TA 偷偷买给你的礼物）、闹钟/日程（闹钟列表 + 课表 / 加班 / 约会等日程）、草稿箱（TA 打了没发、发了又撤回的话，点开看全文和时间）', '「记事本」改名「备忘录」（同一张卡片，旧数据保留），内容偏向 TA 记下的关于你的事：喜好、生日、要给你买的东西；日记改为从今天往前每天一篇，写 TA 对你没说出口的真实想法；搜索记录点开是仿真的搜索结果页；消费记录就是账单（带分类、支付方式、备注）', '一键生成合批：每 3 张卡片合成一次请求（情绪日历单独一次），16 项只需约 6 次调用，比原来更少；合批里没生成出来的卡片自动单独补一次。内容仍按人物、按剧情线分开缓存，打开才生成，右上角可重新生成'] },
     { v: '1.6.1', d: '2026-12-16', items: ['剧情线：聊天右上角 ≡ →「剧情线」，或人物资料页顶部「剧情线」条，可为同一个人新建多条完全分开的剧情线（名字 + 关系设定 / 身份，如 养父线·养父、恋爱线·恋人），可改名、删除（确认一次）、点一下切换；每条线各有自己的聊天记录、关系设定、亲密度、备注、记忆库 / 事件 / 时间线 / 相册、TA的世界和今日运势，你本人那条聊天还分开机主的空间和朋友圈；表情包、气泡、聊天背景等设置共用。原来的数据自动成为默认的「主线」，不丢任何数据', '生成时只用当前线的关系设定和这条线的聊天记录（线下酒馆剧情背景照旧带上）；聊天列表和聊天标题在名字后显示当前线（如「哥哥 · 养父线」，只有一条线时不显示）；通知、主动消息、线下同步都进当前线'] },
@@ -378,7 +379,7 @@ function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(
 function curChar() {
     if (isUserAcct()) {
         const ch = charCard(); const u = realUser();
-        return { key: 'me#' + (u.key || u.name) + '#' + (ch ? ch.key : '_'), name: u.name, avatar: u.avatar, desc: u.desc || '（用户本人）', personality: '', scenario: ch ? clip(ch.scenario, 400) : '', world: ch ? ch.world : '', isMe: true };
+        return { key: 'me#' + (u.key || u.name) + '#' + (ch ? ch.key : '_'), name: u.name, avatar: u.avatar, desc: u.desc || '（用户本人）', personality: '', scenario: ch ? ch.scenario : '', world: ch ? ch.world : '', isMe: true };
     }
     return charCard();
 }
@@ -391,14 +392,14 @@ function charCard() {
     const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
     return {
         key: ch.avatar || name, name, avatar,
-        desc: clip(sub(ch.description || d.description, name), 2400),
-        personality: clip(sub(ch.personality || d.personality, name), 500),
-        scenario: clip(sub(ch.scenario || d.scenario, name), 500),
+        desc: String(sub(ch.description || d.description, name) || '').trim(),   // 1.6.4 角色卡人设不截断
+        personality: String(sub(ch.personality || d.personality, name) || '').trim(),
+        scenario: String(sub(ch.scenario || d.scenario, name) || '').trim(),
         world: clip(book.join('\n'), 1600),
     };
 }
 function curUser() {
-    if (isUserAcct()) { const ch = charCard() || { name: 'TA', avatar: '', desc: '' }; return { name: ch.name, avatar: ch.avatar, desc: clip([ch.desc, ch.personality && ('性格：' + ch.personality)].filter(Boolean).join('\n'), 2400) }; }
+    if (isUserAcct()) { const ch = charCard() || { name: 'TA', avatar: '', desc: '' }; return { name: ch.name, avatar: ch.avatar, desc: [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('场景：' + ch.scenario)].filter(Boolean).join('\n') }; }
     return realUser();
 }
 function realUser() {

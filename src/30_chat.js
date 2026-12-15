@@ -119,7 +119,7 @@ function openChat(c) {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
             const read = readOn(c);
-            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
+            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
             // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
@@ -158,10 +158,19 @@ function openChat(c) {
         if (c.group) setTimeout(() => { if (pg.isConnected) showNotice(c, true); }, 450);
         const load = () => {
             if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = []; if (g) { const tm = phoneStamp(c); c.log.push({ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm }); } saveData(); draw(); return; }
+            if (lineBlankNow(c)) { c.log = c.log || []; draw(); return; }   // 1.6.4 新剧情线：空白，不自动生成
             if (needLangPick(c)) { langPickFirst(c, body, intro()).then(() => { if (pg.isConnected) lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat'); }); return; }
             lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
         };
         load();
+        // 1.6.4 空白剧情线：根据酒馆当前剧情生成这条线的聊天记录
+        pg._lineGen = () => {
+            if (!stMsgs().length) return toast('酒馆当前聊天是空的，没有剧情可以参考');
+            if (!lineBlankNow(c)) return toast('这条线已经有聊天记录了，可以用「继续生成聊天记录」');
+            body.innerHTML = intro() + skeleton('chat');
+            once('chat:' + c.id, () => genChat(c)).then(() => { toast('已根据酒馆剧情生成聊天记录'); }).catch(e => toast(e.message)).finally(() => { if (pg.isConnected) { draw(); scroller.scrollTop = scroller.scrollHeight; } refreshTab(); });
+        };
+        body.addEventListener('click', e => { if (e.target.closest('.pp-line-gen')) pg._lineGen(); });
         body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
@@ -194,7 +203,7 @@ function openChat(c) {
         ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
+            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, ...(lineBlankNow(c) ? [{ label: '根据酒馆生成聊天记录', fn: () => pg._lineGen() }] : []), { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
             { label: '继续生成聊天记录', fn: () => regen(true) },

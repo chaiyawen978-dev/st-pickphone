@@ -143,7 +143,7 @@ function openWorld(p, k) {
 function moodOf(p) { const w = D.world[p.id] || {}; const m = w.moodcal; const n = new Date(); const ym = n.getFullYear() + '-' + (n.getMonth() + 1); return m && m.ym === ym ? m : null; }
 async function genMood(p) {
     const n = new Date(); const y = n.getFullYear(), mo = n.getMonth() + 1, dd = n.getDate();
-    const j = await llmJSON(baseSystem(p), `【情绪日历】生成${personBrief(p)}在 ${y}年${mo}月1日 到 ${mo}月${dd}日 每天的情绪记录（记在手机情绪App里的）。
+    const j = await llmJSON(baseSystem(p), `【情绪日历】生成${personBrief(p)}在 ${y}年${mo}月1日 到 ${mo}月${dd}日 每天的情绪记录（「${worldOwn(p)}」自己记在手机情绪App里的）。\n${worldPov(p)}
 ${fitRule()}
 情绪的起伏要符合TA的性格、处境、和身边人的关系以及最近剧情；可以有 1-3 天没记录（直接跳过）。
 每天：day 日期数字；emoji 一个表情符号；mood 两个字的情绪词；color 代表这种情绪的浅色十六进制颜色；text TA当天在情绪App里写下的一句话（第一人称，20-50字，具体到当天发生的事，口吻符合TA）。
@@ -408,12 +408,24 @@ function openModelSwitch(p) {
 
 /* ---------------- 编辑人物 ---------------- */
 // v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目；1.3.5 不再限制字数（不截断）
-function ownerDefaultSetting() {
-    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
+// 1.6.4 角色卡完整人设：描述全文 + 性格 + 场景（有就带，带标签），不截断、不按关键词筛
+function cardPersonaFull() {
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
-    const desc = sub(ch.description || d.description, nm), per = sub(ch.personality || d.personality, nm), sc = sub(ch.scenario || d.scenario, nm);
-    return [desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n').trim();
+    const desc = String(sub(ch.description || d.description, nm) || '').trim(), per = String(sub(ch.personality || d.personality, nm) || '').trim(), sc = String(sub(ch.scenario || d.scenario, nm) || '').trim();
+    return [desc, per && ('性格：' + per), sc && ('场景：' + sc)].filter(Boolean).join('\n').trim();
+}
+// 这个联系人就是酒馆角色卡本人（「我自己的号」里的角色，或和角色卡同名的联系人）
+function isCardCharP(p) {
+    if (!p || p.group || isOwnerP(p)) return false;
+    const ch = rawChar(); if (!ch) return false;
+    if (p.stChar && p.stChar === (ch.avatar || ch.name)) return true;
+    if (isUserAcct() && p.isUser) return true;
+    return !!ch.name && String(p.name || '').trim() === String(ch.name).trim();
+}
+function ownerDefaultSetting() {
+    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
+    return cardPersonaFull();
 }
 function stBooks() {
     const c = ctx(); const ch = rawChar() || {}; const ex = (ch.data && ch.data.extensions) || {}; const out = [...(S().wi.books || [])];
@@ -428,6 +440,7 @@ function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').incl
 function stNpcSetting(p) {
     const nm = String(p.name || '').trim(); if (!nm) return '';
     const ch = rawChar() || {}; const cn = ch.name || 'TA'; const out = [];
+    if (isCardCharP(p)) { const full = cardPersonaFull(); if (full) return full; }   // 1.6.4 角色本人：整张卡，不再只挑含名字的句子
     if (p.isUser && !isUserAcct()) { const u = realUser().descFull; if (u) out.push(u); }   // 联系人里的用户本人：酒馆人设（完整）
     const cb = ch.data && ch.data.character_book && Array.isArray(ch.data.character_book.entries) ? ch.data.character_book.entries : [];
     cb.forEach(e => { if (e && e.enabled !== false && e.content && nameHit(nm, e.comment || e.name, e.keys || e.key)) out.push(sub(e.content, cn)); });

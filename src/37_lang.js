@@ -358,7 +358,7 @@ async function natAuto(p) {
         const ch = charCard() || {};
         const j = await llmJSON('你是角色设定分析助手，只根据给出的资料判断，不要编造。', `【语言判断】判断人物「${p.name}」平时聊天用什么语言。资料明确写了是外国人 / 外国国籍 / 母语是外语才算外语，否则算中文。
 人物资料：${clip(src, 2000)}
-角色卡：${clip([ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n'), 2500)}
+角色卡：${[ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n')}
 JSON：{"native":"中文 / 韩语 / 日语 / 英语（美式）/ 英语（英式）/ 法语 / 德语 / 西班牙语 / 俄语 / 其他语言名"}`, 200);
         const s = j && j.native; const k = natKey(s);
         if (k && k !== 'zh') pe.native = { k, src: 'user' };

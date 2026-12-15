@@ -203,12 +203,12 @@ const WORLD_CARDS = [
     { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","summary":"这个页面上写了什么，40-80字","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
     { k: 'spend', name: '消费记录', sub: 'TA的账单流水', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","category":"分类，如 餐饮 / 交通 / 购物 / 转账 / 收入","method":"支付方式，如 零钱 / 银行卡","note":"账单备注或一句话，说明这笔钱的来龙去脉","time":"时间"}]，8-12 条，金额带正负号' },
     { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内","stay":"停留时长，如 2小时","detail":"TA去那里做了什么，一两句"}]，6-10 条' },
-    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，像手机备忘录随手记的样子，可以分行、带清单","time":"时间"}]，5-7 条，至少一半是TA记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话' },
+    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，{O}自己随手记的，像手机备忘录的样子，可以分行、带清单","time":"时间"}]，5-7 条，全部是{O}本人写给自己看的（我={O}）；其余是{O}自己的生活 / 工作琐事，至少一半是{O}记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话——写成{O}的笔记（如「{U}不吃香菜」「下周三{U}生日，礼物还没买」），不是{U}写的，也不要用“你”称呼{U}' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
     // 1.4.2 新增
-    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，120-260字"}]，从今天往前连续 5-7 天、每天一篇；写TA当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
-    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，{O}的第一人称（我={O}），120-260字"}]，从今天往前连续 5-7 天、每天一篇；是{O}写的日记，写{O}当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"{O}在搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
     { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
     { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","addr":"送到哪里，如 公司前台 / 家","time":"下单时间"}]，5-8 单，可以有一两单是点给{U}的' },
     { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
@@ -224,13 +224,20 @@ function personBrief(p) {
     if (!p || p.owner) return `「${ch.name}」本人`;
     return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
-function worldTgt(p) { return p && (p.owner || p.isUser) ? userName() : (curChar() || {}).name || 'TA'; }
-function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)); }
+// 1.6.4 TA的世界：手机主人 = 这个人物自己（{O}），{U} = TA最在意的那个人（手机主人页 → 使用者；联系人页 → 手机主人）
+function worldOwn(p) { return pName(p); }
+function worldTgt(p) { const ch = curChar() || {}; const t = isOwnerP(p) ? userName() : (ch.name || 'TA'); return t === worldOwn(p) ? (isOwnerP(p) ? 'TA在意的人' : userName()) : t; }
+function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)).replace(/\{O\}/g, worldOwn(p)); }
+// 视角一致性规则（一键生成 / 单项生成 / 刷新 / 情绪日历 / 今日运势共用）
+function worldPov(p) {
+    const o = worldOwn(p), u = worldTgt(p);
+    return `【视角（必须遵守）】这是「${o}」自己的手机，所有内容都是「${o}」本人的：${o}的日记、${o}的备忘录、${o}的搜索、${o}的账单、${o}的足迹……由${o}亲手记下 / 产生，用${o}自己的第一人称口吻（“我”=${o}），符合${o}的性格和说话方式。「${u}」不是作者：提到${u}时写名字或${o}平时对${u}的称呼（第三人称），不要用“你”称呼${u}，不要写成${u}写的或${u}视角的内容；关于${u}的条目是${o}记下的关于${u}的事。别人发给${o}的信件 / 来电，收件人是${o}；草稿箱里是${o}准备发给对方的原话，可以直接对收信人说“你”。所有条目视角统一，不要一会儿是${o}、一会儿是${u}的口吻。`;
+}
 function worldClean(j) { return (Array.isArray(j) ? j : ((j && (j.items || j.list)) || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; }); }
-function worldIntro(p) { const pc = personCtx(p); return `内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
+function worldIntro(p) { const pc = personCtx(p); return `${worldPov(p)}\n内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。${worldIntro(p)}
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}（「${worldOwn(p)}」自己的手机）里的「${def.name}」。${worldIntro(p)}
 JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
     const arr = worldClean(j);
     if (!arr.length) throw new Error('没有生成出内容');
@@ -241,7 +248,7 @@ JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
 // 1.6.2 一键生成：几张卡片合成一次请求（少调用 API），返回成功的卡片
 async function genWorldBatch(p, ks) {
     const defs = ks.map(k => WORLD_CARDS.find(x => x.k === k)).filter(Boolean);
-    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}手机里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
+    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}（「${worldOwn(p)}」自己的手机）里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
 各项格式：
 ${defs.map(d => `"${d.k}"（${d.name}）：${worldFmt(p, d)}`).join('\n')}
 JSON 对象：{${defs.map(d => `"${d.k}":[…]`).join(',')}}`, Math.min(7000, defs.reduce((a, d) => a + (d.max || 2000), 0)), modelOf(p));

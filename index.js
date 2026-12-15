@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.4', d: '2026-12-16', items: ['剧情线页在手机上完全没样式（文字贴左边、「主线当前」挤在一起、✎ ✕ 乱飘）：样式没加 #pp-root 前缀被全局重置清掉了；现在重做成和设置页一样：卡片列表、名字 + 「当前」小标、下面一行是描述（没填显示「未填写」）、编辑 / 删除图标按钮（主线不能删）、底部整宽的「新建剧情线」按钮，夜间模式也正常', '新建剧情线现在是完全空白的新线：名字和描述都可以不填（自动叫「支线1」「支线2」…）；没有聊天记录、记忆、事件、时间线、备注、TA的世界、运势，亲密度为 0；主线的数据原样保留。以前新线一打开聊天就会自动生成一大段聊天记录，看起来像接着主线；建完也只是退回资料页。现在建好 / 点一条线会直接进入这条线的聊天，空白线不再自动生成', '空白剧情线的聊天里（和右上角 ≡ 菜单）有「根据酒馆生成聊天记录」：按酒馆当前聊天剧情为这条线生成聊天记录；也可以直接发消息从头开始', '人物资料页：「剧情线」条原来浮在「TA的世界 / TA的设定」上方、靠左没对齐；现在放进「TA的设定 → 基础设定」里（人物设定下面一行，显示当前线名，点开就是剧情线页），聊天右上角 ≡ 里的入口照旧', '编辑人物 →「从酒馆同步」只拉到一百来字（「我自己的号」里角色本人被当成普通联系人，只挑了描述里含名字的几句）：现在角色本人同步整张角色卡——描述全文 + 性格 + 场景（带标签），不截断、不按关键词筛；生成时用的角色卡描述 / 性格 / 场景也去掉了字数上限', 'TA的世界视角：所有卡片（一键生成 / 单项 / 刷新 / 情绪日历 / 今日运势）都明确是「这个人物自己的手机」，用TA本人的第一人称口吻写；备忘录、日记、搜索等是TA记下的，提到你时用名字或TA对你的称呼，不再混成你写的；「你」那条联系人的TA的世界对象也修正了。旧的内容需要点右上角刷新才会按新规则重写'] },
     { v: '1.6.3', d: '2026-12-16', items: ['切换角色或账号时，正在生成的内容（TA的世界、联系人、朋友圈、线下剧情同步等）会被写进新角色的手机：现在生成途中切换了，结果直接丢弃，不会串到别的角色', '剧情线：「你」的 TA的世界一键生成 / 情绪 / 运势 / 记忆 / 事件还在生成时也能切换剧情线，生成结果会落到切过去的那条线：现在会提示「等生成完再切换」', '刚打开一个页面不到 0.6 秒就在新页面里点下一项（如「更多」→「常见问题」）时没反应：防重复点击误把它当成重复，现在新页面里的点击照常打开', '关掉手机再打开 / 切换账号时，没点返回的页面不会收尾：语言风格里刚打的字丢失、陪伴模式的计时器在后台一直跑；现在会先保存、停掉计时器', '夜间模式：今日运势卡片在夜间是浅色底配白字（标题和运势一句话看不见）；搜索结果页标题深蓝色看不清；TA的世界详情 / 设置 / 列表里的分隔线、物流时间线在夜间是刺眼的白线；成就页未解锁说明文字太暗'] },
     { v: '1.6.2', d: '2026-12-16', items: ['TA的世界每一项都能点开：所有卡片（浏览记录、消费记录、位置、备忘录、信箱、情绪、日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单、快递、闹钟/日程、草稿箱）列表里的每一条都能点开独立详情页（网页、账单、足迹、备忘录正文、信件、日记全文、搜索结果页、商品页、订单详情、通话详情、播放页、物流时间线等）；情绪日历的日期和最近记录也能点开', '新增 3 张卡片：快递（物流列表，点开看状态时间线，有的是 TA 偷偷买给你的礼物）、闹钟/日程（闹钟列表 + 课表 / 加班 / 约会等日程）、草稿箱（TA 打了没发、发了又撤回的话，点开看全文和时间）', '「记事本」改名「备忘录」（同一张卡片，旧数据保留），内容偏向 TA 记下的关于你的事：喜好、生日、要给你买的东西；日记改为从今天往前每天一篇，写 TA 对你没说出口的真实想法；搜索记录点开是仿真的搜索结果页；消费记录就是账单（带分类、支付方式、备注）', '一键生成合批：每 3 张卡片合成一次请求（情绪日历单独一次），16 项只需约 6 次调用，比原来更少；合批里没生成出来的卡片自动单独补一次。内容仍按人物、按剧情线分开缓存，打开才生成，右上角可重新生成'] },
     { v: '1.6.1', d: '2026-12-16', items: ['剧情线：聊天右上角 ≡ →「剧情线」，或人物资料页顶部「剧情线」条，可为同一个人新建多条完全分开的剧情线（名字 + 关系设定 / 身份，如 养父线·养父、恋爱线·恋人），可改名、删除（确认一次）、点一下切换；每条线各有自己的聊天记录、关系设定、亲密度、备注、记忆库 / 事件 / 时间线 / 相册、TA的世界和今日运势，你本人那条聊天还分开机主的空间和朋友圈；表情包、气泡、聊天背景等设置共用。原来的数据自动成为默认的「主线」，不丢任何数据', '生成时只用当前线的关系设定和这条线的聊天记录（线下酒馆剧情背景照旧带上）；聊天列表和聊天标题在名字后显示当前线（如「哥哥 · 养父线」，只有一条线时不显示）；通知、主动消息、线下同步都进当前线'] },
@@ -398,7 +399,7 @@ function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(
 function curChar() {
     if (isUserAcct()) {
         const ch = charCard(); const u = realUser();
-        return { key: 'me#' + (u.key || u.name) + '#' + (ch ? ch.key : '_'), name: u.name, avatar: u.avatar, desc: u.desc || '（用户本人）', personality: '', scenario: ch ? clip(ch.scenario, 400) : '', world: ch ? ch.world : '', isMe: true };
+        return { key: 'me#' + (u.key || u.name) + '#' + (ch ? ch.key : '_'), name: u.name, avatar: u.avatar, desc: u.desc || '（用户本人）', personality: '', scenario: ch ? ch.scenario : '', world: ch ? ch.world : '', isMe: true };
     }
     return charCard();
 }
@@ -411,14 +412,14 @@ function charCard() {
     const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
     return {
         key: ch.avatar || name, name, avatar,
-        desc: clip(sub(ch.description || d.description, name), 2400),
-        personality: clip(sub(ch.personality || d.personality, name), 500),
-        scenario: clip(sub(ch.scenario || d.scenario, name), 500),
+        desc: String(sub(ch.description || d.description, name) || '').trim(),   // 1.6.4 角色卡人设不截断
+        personality: String(sub(ch.personality || d.personality, name) || '').trim(),
+        scenario: String(sub(ch.scenario || d.scenario, name) || '').trim(),
         world: clip(book.join('\n'), 1600),
     };
 }
 function curUser() {
-    if (isUserAcct()) { const ch = charCard() || { name: 'TA', avatar: '', desc: '' }; return { name: ch.name, avatar: ch.avatar, desc: clip([ch.desc, ch.personality && ('性格：' + ch.personality)].filter(Boolean).join('\n'), 2400) }; }
+    if (isUserAcct()) { const ch = charCard() || { name: 'TA', avatar: '', desc: '' }; return { name: ch.name, avatar: ch.avatar, desc: [ch.desc, ch.personality && ('性格：' + ch.personality), ch.scenario && ('场景：' + ch.scenario)].filter(Boolean).join('\n') }; }
     return realUser();
 }
 function realUser() {
@@ -1255,12 +1256,12 @@ const WORLD_CARDS = [
     { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","summary":"这个页面上写了什么，40-80字","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
     { k: 'spend', name: '消费记录', sub: 'TA的账单流水', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","category":"分类，如 餐饮 / 交通 / 购物 / 转账 / 收入","method":"支付方式，如 零钱 / 银行卡","note":"账单备注或一句话，说明这笔钱的来龙去脉","time":"时间"}]，8-12 条，金额带正负号' },
     { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内","stay":"停留时长，如 2小时","detail":"TA去那里做了什么，一两句"}]，6-10 条' },
-    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，像手机备忘录随手记的样子，可以分行、带清单","time":"时间"}]，5-7 条，至少一半是TA记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话' },
+    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，{O}自己随手记的，像手机备忘录的样子，可以分行、带清单","time":"时间"}]，5-7 条，全部是{O}本人写给自己看的（我={O}）；其余是{O}自己的生活 / 工作琐事，至少一半是{O}记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话——写成{O}的笔记（如「{U}不吃香菜」「下周三{U}生日，礼物还没买」），不是{U}写的，也不要用“你”称呼{U}' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
     // 1.4.2 新增
-    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，120-260字"}]，从今天往前连续 5-7 天、每天一篇；写TA当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
-    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，{O}的第一人称（我={O}），120-260字"}]，从今天往前连续 5-7 天、每天一篇；是{O}写的日记，写{O}当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"{O}在搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
     { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
     { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","addr":"送到哪里，如 公司前台 / 家","time":"下单时间"}]，5-8 单，可以有一两单是点给{U}的' },
     { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
@@ -1276,13 +1277,20 @@ function personBrief(p) {
     if (!p || p.owner) return `「${ch.name}」本人`;
     return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
-function worldTgt(p) { return p && (p.owner || p.isUser) ? userName() : (curChar() || {}).name || 'TA'; }
-function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)); }
+// 1.6.4 TA的世界：手机主人 = 这个人物自己（{O}），{U} = TA最在意的那个人（手机主人页 → 使用者；联系人页 → 手机主人）
+function worldOwn(p) { return pName(p); }
+function worldTgt(p) { const ch = curChar() || {}; const t = isOwnerP(p) ? userName() : (ch.name || 'TA'); return t === worldOwn(p) ? (isOwnerP(p) ? 'TA在意的人' : userName()) : t; }
+function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)).replace(/\{O\}/g, worldOwn(p)); }
+// 视角一致性规则（一键生成 / 单项生成 / 刷新 / 情绪日历 / 今日运势共用）
+function worldPov(p) {
+    const o = worldOwn(p), u = worldTgt(p);
+    return `【视角（必须遵守）】这是「${o}」自己的手机，所有内容都是「${o}」本人的：${o}的日记、${o}的备忘录、${o}的搜索、${o}的账单、${o}的足迹……由${o}亲手记下 / 产生，用${o}自己的第一人称口吻（“我”=${o}），符合${o}的性格和说话方式。「${u}」不是作者：提到${u}时写名字或${o}平时对${u}的称呼（第三人称），不要用“你”称呼${u}，不要写成${u}写的或${u}视角的内容；关于${u}的条目是${o}记下的关于${u}的事。别人发给${o}的信件 / 来电，收件人是${o}；草稿箱里是${o}准备发给对方的原话，可以直接对收信人说“你”。所有条目视角统一，不要一会儿是${o}、一会儿是${u}的口吻。`;
+}
 function worldClean(j) { return (Array.isArray(j) ? j : ((j && (j.items || j.list)) || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; }); }
-function worldIntro(p) { const pc = personCtx(p); return `内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
+function worldIntro(p) { const pc = personCtx(p); return `${worldPov(p)}\n内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。${worldIntro(p)}
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}（「${worldOwn(p)}」自己的手机）里的「${def.name}」。${worldIntro(p)}
 JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
     const arr = worldClean(j);
     if (!arr.length) throw new Error('没有生成出内容');
@@ -1293,7 +1301,7 @@ JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
 // 1.6.2 一键生成：几张卡片合成一次请求（少调用 API），返回成功的卡片
 async function genWorldBatch(p, ks) {
     const defs = ks.map(k => WORLD_CARDS.find(x => x.k === k)).filter(Boolean);
-    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}手机里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
+    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}（「${worldOwn(p)}」自己的手机）里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
 各项格式：
 ${defs.map(d => `"${d.k}"（${d.name}）：${worldFmt(p, d)}`).join('\n')}
 JSON 对象：{${defs.map(d => `"${d.k}":[…]`).join(',')}}`, Math.min(7000, defs.reduce((a, d) => a + (d.max || 2000), 0)), modelOf(p));
@@ -2184,7 +2192,7 @@ function openChat(c) {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
             const read = readOn(c);
-            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
+            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
             // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
@@ -2223,10 +2231,19 @@ function openChat(c) {
         if (c.group) setTimeout(() => { if (pg.isConnected) showNotice(c, true); }, 450);
         const load = () => {
             if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = []; if (g) { const tm = phoneStamp(c); c.log.push({ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm }); } saveData(); draw(); return; }
+            if (lineBlankNow(c)) { c.log = c.log || []; draw(); return; }   // 1.6.4 新剧情线：空白，不自动生成
             if (needLangPick(c)) { langPickFirst(c, body, intro()).then(() => { if (pg.isConnected) lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat'); }); return; }
             lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
         };
         load();
+        // 1.6.4 空白剧情线：根据酒馆当前剧情生成这条线的聊天记录
+        pg._lineGen = () => {
+            if (!stMsgs().length) return toast('酒馆当前聊天是空的，没有剧情可以参考');
+            if (!lineBlankNow(c)) return toast('这条线已经有聊天记录了，可以用「继续生成聊天记录」');
+            body.innerHTML = intro() + skeleton('chat');
+            once('chat:' + c.id, () => genChat(c)).then(() => { toast('已根据酒馆剧情生成聊天记录'); }).catch(e => toast(e.message)).finally(() => { if (pg.isConnected) { draw(); scroller.scrollTop = scroller.scrollHeight; } refreshTab(); });
+        };
+        body.addEventListener('click', e => { if (e.target.closest('.pp-line-gen')) pg._lineGen(); });
         body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
@@ -2259,7 +2276,7 @@ function openChat(c) {
         ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
+            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, ...(lineBlankNow(c) ? [{ label: '根据酒馆生成聊天记录', fn: () => pg._lineGen() }] : []), { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
             { label: '继续生成聊天记录', fn: () => regen(true) },
@@ -3547,7 +3564,7 @@ async function natAuto(p) {
         const ch = charCard() || {};
         const j = await llmJSON('你是角色设定分析助手，只根据给出的资料判断，不要编造。', `【语言判断】判断人物「${p.name}」平时聊天用什么语言。资料明确写了是外国人 / 外国国籍 / 母语是外语才算外语，否则算中文。
 人物资料：${clip(src, 2000)}
-角色卡：${clip([ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n'), 2500)}
+角色卡：${[ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n')}
 JSON：{"native":"中文 / 韩语 / 日语 / 英语（美式）/ 英语（英式）/ 法语 / 德语 / 西班牙语 / 俄语 / 其他语言名"}`, 200);
         const s = j && j.native; const k = natKey(s);
         if (k && k !== 'zh') pe.native = { k, src: 'user' };
@@ -3661,7 +3678,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>${(() => { const lc = lineChatFor(p); if (!lc || lc.group) return ''; const l = curLine(lc); return `<button type="button" class="pp-line-bar"><span>剧情线</span><b>${esc(l ? l.name : '主线')}${l && l.rel ? ' · ' + esc(clip(l.rel, 12)) : ''}</b><i>›</i></button>`; })()}
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
@@ -3678,7 +3695,6 @@ function openPerson(id) {
         draw();
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
-        { const lb = pg.querySelector('.pp-line-bar'); if (lb) lb.addEventListener('click', () => openLines(p, lineReopen('person', id))); }
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
@@ -3838,7 +3854,7 @@ function drawSettingTab(p, body) {
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     const sw = (k, n, sub, on) => `<div class="pp-st-r pp-st-sw"><span>${n}<small>${sub}</small></span><em></em><label class="pp-switch"><input type="checkbox" data-fl="${k}" ${on ? 'checked' : ''}><i></i></label></div>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || (isOwnerP(p) && natIsUser(p)) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
+<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${(() => { if (p.group) return ''; const lc = lineChatFor(p); if (!lc || lc.group) return ''; const l = curLine(lc); return row('line', '剧情线', esc(l ? l.name : '主线')); })()}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || (isOwnerP(p) && natIsUser(p)) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -3860,6 +3876,7 @@ function settingItem(p, k, pg) {
     const show = (title, txt) => push(pg2 => { pg2.classList.add('pp-gray'); pg2.innerHTML = `${header(title)}<div class="pp-scroll"><div class="pp-card pp-st-text">${esc(txt || '暂无内容')}</div></div>`; bindBack(pg2); });
     if (k === 'remark') return editRemark(p, () => { const n = pg && pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(dn(p)) + genderBadge(p.gender); const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
     if (k === 'persona') return openEditPerson(p, redraw);
+    if (k === 'line') return openLines(p, lineReopen('person', p.id));   // 1.6.4 剧情线并入基础设定
     if (k === 'talk') return openChatMode(p);
     if (k === 'lang') return openNatPick(p, () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); });
     const reTab = () => { const b = pg && pg.querySelector('.pp-pd-body'); if (b && b.querySelector('.pp-st')) drawSettingTab(p, b); };
@@ -4186,7 +4203,7 @@ function openWorld(p, k) {
 function moodOf(p) { const w = D.world[p.id] || {}; const m = w.moodcal; const n = new Date(); const ym = n.getFullYear() + '-' + (n.getMonth() + 1); return m && m.ym === ym ? m : null; }
 async function genMood(p) {
     const n = new Date(); const y = n.getFullYear(), mo = n.getMonth() + 1, dd = n.getDate();
-    const j = await llmJSON(baseSystem(p), `【情绪日历】生成${personBrief(p)}在 ${y}年${mo}月1日 到 ${mo}月${dd}日 每天的情绪记录（记在手机情绪App里的）。
+    const j = await llmJSON(baseSystem(p), `【情绪日历】生成${personBrief(p)}在 ${y}年${mo}月1日 到 ${mo}月${dd}日 每天的情绪记录（「${worldOwn(p)}」自己记在手机情绪App里的）。\n${worldPov(p)}
 ${fitRule()}
 情绪的起伏要符合TA的性格、处境、和身边人的关系以及最近剧情；可以有 1-3 天没记录（直接跳过）。
 每天：day 日期数字；emoji 一个表情符号；mood 两个字的情绪词；color 代表这种情绪的浅色十六进制颜色；text TA当天在情绪App里写下的一句话（第一人称，20-50字，具体到当天发生的事，口吻符合TA）。
@@ -4451,12 +4468,24 @@ function openModelSwitch(p) {
 
 /* ---------------- 编辑人物 ---------------- */
 // v1.3.3 人物设定直接取酒馆里的原文：主人=角色卡，联系人=世界书条目；1.3.5 不再限制字数（不截断）
-function ownerDefaultSetting() {
-    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
+// 1.6.4 角色卡完整人设：描述全文 + 性格 + 场景（有就带，带标签），不截断、不按关键词筛
+function cardPersonaFull() {
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
-    const desc = sub(ch.description || d.description, nm), per = sub(ch.personality || d.personality, nm), sc = sub(ch.scenario || d.scenario, nm);
-    return [desc, per && ('性格：' + per), sc && sc.length <= 300 && ('场景：' + sc)].filter(Boolean).join('\n').trim();
+    const desc = String(sub(ch.description || d.description, nm) || '').trim(), per = String(sub(ch.personality || d.personality, nm) || '').trim(), sc = String(sub(ch.scenario || d.scenario, nm) || '').trim();
+    return [desc, per && ('性格：' + per), sc && ('场景：' + sc)].filter(Boolean).join('\n').trim();
+}
+// 这个联系人就是酒馆角色卡本人（「我自己的号」里的角色，或和角色卡同名的联系人）
+function isCardCharP(p) {
+    if (!p || p.group || isOwnerP(p)) return false;
+    const ch = rawChar(); if (!ch) return false;
+    if (p.stChar && p.stChar === (ch.avatar || ch.name)) return true;
+    if (isUserAcct() && p.isUser) return true;
+    return !!ch.name && String(p.name || '').trim() === String(ch.name).trim();
+}
+function ownerDefaultSetting() {
+    if (isUserAcct()) { const u = realUser(); return u.descFull || (curChar() || {}).desc || ''; }
+    return cardPersonaFull();
 }
 function stBooks() {
     const c = ctx(); const ch = rawChar() || {}; const ex = (ch.data && ch.data.extensions) || {}; const out = [...(S().wi.books || [])];
@@ -4471,6 +4500,7 @@ function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').incl
 function stNpcSetting(p) {
     const nm = String(p.name || '').trim(); if (!nm) return '';
     const ch = rawChar() || {}; const cn = ch.name || 'TA'; const out = [];
+    if (isCardCharP(p)) { const full = cardPersonaFull(); if (full) return full; }   // 1.6.4 角色本人：整张卡，不再只挑含名字的句子
     if (p.isUser && !isUserAcct()) { const u = realUser().descFull; if (u) out.push(u); }   // 联系人里的用户本人：酒馆人设（完整）
     const cb = ch.data && ch.data.character_book && Array.isArray(ch.data.character_book.entries) ? ch.data.character_book.entries : [];
     cb.forEach(e => { if (e && e.enabled !== false && e.content && nameHit(nm, e.comment || e.name, e.keys || e.key)) out.push(sub(e.content, cn)); });
@@ -7387,7 +7417,7 @@ function ftTemplate(p) {
 }
 function ftOf(p) { const f = (D.fortune || {})[p.id]; return f && f.d === P6_DAY() ? f : ftTemplate(p); }
 async function genFortune(p) {
-    const j = await llmJSON(baseSystem(p), `为${personBrief(p)}写今天（${P6_DAY()}）的「今日运势」小卡片：要完全贴合TA的人设、身份、性格和最近的处境（比如TA最近在忙的事、和身边人的关系），解读可以带一点TA自己会有的口吻。
+    const j = await llmJSON(baseSystem(p), `为${personBrief(p)}写今天（${P6_DAY()}）的「今日运势」小卡片：要完全贴合TA的人设、身份、性格和最近的处境（比如TA最近在忙的事、和身边人的关系），解读可以带一点TA自己会有的口吻。这张卡片在「${worldOwn(p)}」自己的手机上，是${worldOwn(p)}今天的运势（不是别人的），提到「${worldTgt(p)}」时用第三人称。
 JSON：{"all":1到5的整数(综合),"love":1到5,"work":1到5,"money":1到5,"color":"幸运色","num":"幸运数字","item":"幸运物(贴合人设)","say":"运势解读，40字以内","do":"宜（几个字）","dont":"忌（几个字）"}`, 600, modelOf(p));
     const n = v => clamp(Math.round(+v || 3), 1, 5);
     const f = { d: P6_DAY(), ai: 1, all: n(j.all), love: n(j.love), work: n(j.work), money: n(j.money), color: clip(j.color || '', 8), num: clip(String(j.num || ''), 4), item: clip(j.item || '', 12), say: clip(stripNarr(j.say || ''), 60), do: clip(j.do || '', 10), dont: clip(j.dont || '', 10) };
@@ -7529,7 +7559,7 @@ function spamTemplate() {
 }
 async function genSpam() {
     const ch = curChar() || { name: 'TA', desc: '' };
-    const j = await llmJSON(`你在为「${ch.name}」的手机生成被手机管家拦截的骚扰电话和垃圾短信，要真实、生活化、符合TA的身份、所在城市和最近处境。\n【${ch.name}】${clip(ch.desc || '', 400)}`, `生成拦截记录。JSON：{"calls":[{"num":"号码","tag":"标记(如 房产中介/疑似诈骗/广告推销/骚扰电话/快递外卖，也可以是和TA身份有关的)","n":被拦截次数,"time":"如 今天 10:24 / 昨天 / 3天前"}](5-7条),"sms":[{"num":"号码","text":"短信内容","time":"时间"}](3-5条)}`, 900);
+    const j = await llmJSON(`你在为「${ch.name}」的手机生成被手机管家拦截的骚扰电话和垃圾短信，要真实、生活化、符合TA的身份、所在城市和最近处境。\n【${ch.name}】${ch.desc || ''}`, `生成拦截记录。JSON：{"calls":[{"num":"号码","tag":"标记(如 房产中介/疑似诈骗/广告推销/骚扰电话/快递外卖，也可以是和TA身份有关的)","n":被拦截次数,"time":"如 今天 10:24 / 昨天 / 3天前"}](5-7条),"sms":[{"num":"号码","text":"短信内容","time":"时间"}](3-5条)}`, 900);
     const calls = (j.calls || []).slice(0, 8).map(x => ({ num: clip(String(x.num || ''), 16), tag: clip(String(x.tag || '骚扰电话'), 8), n: Math.max(1, +x.n || 1), time: clip(String(x.time || ''), 12) })).filter(x => x.num);
     const sms = (j.sms || []).slice(0, 6).map(x => ({ num: clip(String(x.num || ''), 16), text: clip(String(x.text || ''), 120), time: clip(String(x.time || ''), 12) })).filter(x => x.text);
     if (!calls.length && !sms.length) throw new Error('没有生成出内容');
@@ -7717,45 +7747,56 @@ function lineNoteSys(c) {
         return t ? lineNote(t) : '';
     } catch (e) { return ''; }
 }
+// 1.6.4 新建的线是完全空白的（没有聊天记录、记忆、事件、时间线、备注、亲密度、TA的世界、运势），打开聊天时不自动生成
+function lineBlankNow(c) { const l = curLine(c); return !!(l && l.blank && !(c.log || []).some(x => x && x.t === 'msg')); }
+function lineAutoName(ls) { let n = ls.filter(x => x.id !== 'main').length + 1; while (ls.some(x => x.name === '支线' + n)) n++; return '支线' + n; }
+// 切换 / 新建后直接进这条线的聊天
+function lineGoChat(c) { setTimeout(() => { try { dropStack(); switchTab('chat'); openChat(c); } catch (e) { console.warn('[捡手机] 剧情线', e); } }, 260); }
 function openLines(p, after) {
     const c = lineChatFor(p);
     if (!c || c.group) return toast('这里没有可以分剧情线的聊天');
     push(pg => {
         pg.classList.add('pp-white');
-        pg.innerHTML = `${header('剧情线')}<div class="pp-scroll pp-lines"><div class="pp-lines-tip">「${esc(dn(c))}」的每条剧情线各有自己的聊天记录、关系设定、亲密度、备注、记忆和TA的世界${c.isUser ? '、空间、朋友圈' : ''}，互不影响；表情包、气泡、聊天背景等设置共用。点一条即可切换。</div><div class="pp-lines-l"></div><button type="button" class="pp-ypill pp-lines-new">＋ 新建剧情线</button></div>`;
+        pg.innerHTML = `${header('剧情线')}<div class="pp-scroll pp-lines"><p class="pp-lines-tip">每条线的聊天记录、记忆、亲密度、备注和TA的世界各自独立；新建的线从空白开始。点一条即可切换并进入聊天。</p><div class="pp-lines-card"></div><button type="button" class="pp-ybtn pp-lines-new">＋ 新建剧情线</button></div>`;
         bindBack(pg);
-        const box = pg.querySelector('.pp-lines-l');
+        const box = pg.querySelector('.pp-lines-card');
         const draw = () => {
             const ls = linesOf(c) || [{ id: 'main', name: '主线', rel: '' }]; const cur = curLine(c) || ls[0];
-            box.innerHTML = ls.map(l => `<div class="pp-line-i ${l.id === cur.id ? 'pp-on' : ''}" data-id="${l.id}" role="button"><div class="pp-line-m"><b>${esc(l.name)}${l.id === cur.id ? '<em>当前</em>' : ''}</b><small>${esc(l.rel ? '关系 / 身份：' + l.rel : '未填写关系设定（按人设和原来的关系）')}</small></div><button type="button" class="pp-ib pp-line-ed" aria-label="编辑">✎</button>${ls.length > 1 ? '<button type="button" class="pp-ib pp-line-del" aria-label="删除">✕</button>' : ''}</div>`).join('');
+            box.innerHTML = ls.map(l => `<div class="pp-line-i ${l.id === cur.id ? 'pp-on' : ''}" data-id="${l.id}" role="button"><div class="pp-line-m"><div class="pp-line-n"><b>${esc(l.name)}</b>${l.id === cur.id ? '<em class="pp-line-badge">当前</em>' : ''}</div><small>${esc(l.rel ? l.rel : '未填写')}</small></div><button type="button" class="pp-ib pp-line-ed" aria-label="编辑">${I.edit}</button>${l.id !== 'main' ? `<button type="button" class="pp-ib pp-line-del" aria-label="删除">${I.trash}</button>` : ''}</div>`).join('');
         };
-        const done = sw => { draw(); try { refreshTab(); } catch (e) { /* ignore */ } if (sw && after) after(); };
         draw();
         box.addEventListener('click', async e => {
             const row = e.target.closest('.pp-line-i'); if (!row) return;
             const id = row.dataset.id; const ls = lineInit(c); const l = ls.find(x => x.id === id); if (!l) return;
             if (e.target.closest('.pp-line-ed')) {
-                const r = await dialog({ title: '编辑剧情线', fields: [{ k: 'name', label: '名字', val: l.name, ph: '如：养父线' }, { k: 'rel', label: '关系设定 / 身份', val: l.rel || '', ph: '如：养父', type: 'textarea' }], ok: '保存' });
-                if (!r) return; l.name = clip(r.name, 12) || l.name; l.rel = clip(r.rel || '', 300); saveData(); done(curLine(c).id === id); return;
+                const r = await dialog({ title: '编辑剧情线', fields: [{ k: 'name', label: '名字', val: l.name, ph: '如：养父线' }, { k: 'rel', label: '描述 / 关系设定（可不填）', val: l.rel || '', ph: '如：养父', type: 'textarea' }], ok: '保存' });
+                if (!r) return; l.name = clip(r.name, 12) || l.name; l.rel = clip(r.rel || '', 300); saveData(); draw(); try { refreshTab(); } catch (er) { /* ignore */ } return;
             }
             if (e.target.closest('.pp-line-del')) {
+                if (id === 'main') return toast('主线不能删除');
                 const ok = await dialog({ title: '删除剧情线', text: `确定删除「${l.name}」吗？这条线的聊天记录和相关内容会一起删除，无法恢复。`, ok: '删除' });
                 if (!ok) return;
                 const wasCur = curLine(c).id === id;
-                if (wasCur) { const nx = ls.find(x => x.id !== id); if (!lineSwitch(c, nx.id)) return; }
-                c.lines = c.lines.filter(x => x.id !== id); saveData(); toast('已删除'); done(wasCur); return;
+                if (wasCur && !lineSwitch(c, 'main')) return;
+                c.lines = c.lines.filter(x => x.id !== id); saveData(); toast('已删除'); draw(); try { refreshTab(); } catch (er) { /* ignore */ } return;
             }
-            if (lineSwitch(c, id)) { toast('已切换到「' + l.name + '」'); done(true); }
+            const cur = curLine(c);
+            if (cur && cur.id === id) return lineGoChat(c);
+            if (lineSwitch(c, id)) { toast('已切换到「' + l.name + '」'); try { refreshTab(); } catch (er) { /* ignore */ } lineGoChat(c); }
         });
         pg.querySelector('.pp-lines-new').addEventListener('click', async () => {
-            const r = await dialog({ title: '新建剧情线', fields: [{ k: 'name', label: '名字', ph: '如：恋爱线' }, { k: 'rel', label: '关系设定 / 身份', ph: '如：恋人', type: 'textarea' }], ok: '创建并切换' });
+            const r = await dialog({ title: '新建剧情线', text: '新的线是完全空白的，从头开始。名字和描述都可以不填。', fields: [{ k: 'name', label: '名字', ph: '不填自动命名，如：支线1' }, { k: 'rel', label: '描述 / 关系设定', ph: '如：恋人', type: 'textarea' }], ok: '创建并进入' });
             if (!r) return;
-            const name = clip(r.name, 12); if (!name) return toast('请填写剧情线名字');
-            const ls = lineInit(c); if (ls.some(x => x.name === name)) return toast('已经有同名的剧情线');
-            const l = { id: uid(), name, rel: clip(r.rel || '', 300), snap: null }; ls.push(l);
-            if (lineBusy(c)) { saveData(); toast('已创建；正在生成内容，等生成完再切换'); draw(); return; }
-            const cur = curLine(c); cur.snap = lineSnap(c); c.line = l.id;   // 新线：空白开始
-            saveData(); toast('已创建并切换到「' + name + '」'); done(true);
+            const ls = lineInit(c);
+            let name = clip(r.name || '', 12).replace(/…$/, ''); if (!name) name = lineAutoName(ls);
+            if (ls.some(x => x.name === name)) return toast('已经有同名的剧情线');
+            if (lineBusy(c)) return toast('正在生成内容，等生成完再新建');
+            try { flushData(); } catch (e) { /* ignore */ }
+            const l = { id: uid(), name, rel: clip(r.rel || '', 300), snap: null, blank: true }; ls.push(l);
+            const cur = curLine(c); cur.snap = lineSnap(c); c.line = l.id;   // 主线数据原样收进它的 snap，一点不动
+            c.log = []; c.last = ''; c.time = '';                               // 新线：完全空白
+            saveData(); toast('已创建「' + name + '」'); try { refreshTab(); } catch (e) { /* ignore */ }
+            lineGoChat(c);
         });
     }, 'pp-white');
 }

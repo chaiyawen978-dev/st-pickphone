@@ -1866,16 +1866,29 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-sp-tag { align-self: flex-start; font-size: 11px; color: #e95d55; background: #fdecea; border-radius: 8px; padding: 0 7px; }
 #pp-root .pp-sp-i p { margin: 2px 0 0; font-size: 13px; color: #666; line-height: 1.5; }
 
-/* ===== 1.6.1 剧情线 ===== */
-.pp-line-tag { font-style: normal; font-weight: 400; font-size: .82em; opacity: .62; margin-left: 2px; white-space: nowrap; }
-.pp-line-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 6px 16px 10px; padding: 9px 12px; border: 0; border-radius: 12px; background: rgba(127,127,127,.1); color: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.pp-line-bar span { opacity: .6; } .pp-line-bar b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pp-line-bar i { font-style: normal; opacity: .5; }
-.pp-lines { padding: 12px 16px 24px; } .pp-lines-tip { font-size: 12px; opacity: .65; line-height: 1.6; margin-bottom: 12px; }
-.pp-line-i { display: flex; align-items: center; gap: 6px; padding: 12px; margin-bottom: 8px; border-radius: 12px; background: rgba(127,127,127,.08); cursor: pointer; border: 1.5px solid transparent; }
-.pp-line-i.pp-on { border-color: #ffc93c; }
-.pp-line-m { flex: 1; min-width: 0; } .pp-line-m b { display: block; font-size: 15px; } .pp-line-m b em { font-style: normal; font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #ffc93c; color: #333; font-weight: 500; }
-.pp-line-m small { display: block; font-size: 12px; opacity: .6; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-lines-new { display: block; margin: 14px auto 0; }
+/* ===== 1.6.1 剧情线（1.6.4 重做：加 #pp-root 前缀，不然被全局重置清掉） ===== */
+#pp-root .pp-line-tag { font-style: normal; font-weight: 400; font-size: .82em; color: #999; margin-left: 2px; white-space: nowrap; }
+#pp-root .pp-lines { padding: 6px 18px 30px; }
+#pp-root .pp-lines-tip { font-size: 12.5px; color: #999; line-height: 1.6; margin: 6px 2px 14px; }
+#pp-root .pp-lines-card { background: #f8f8f8; border-radius: 18px; padding: 2px 8px 2px 16px; }
+#pp-root .pp-line-i { display: flex; align-items: center; gap: 4px; min-height: 62px; padding: 10px 0; border-bottom: 1px solid #ececec; cursor: pointer; }
+#pp-root .pp-line-i:last-child { border-bottom: 0; }
+#pp-root .pp-line-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#pp-root .pp-line-n { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#pp-root .pp-line-n b { font-size: 15.5px; font-weight: 600; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pp-root .pp-line-badge { flex: none; font-style: normal; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; background: #fde55b; color: #222; font-weight: 600; }
+#pp-root .pp-line-m small { font-size: 12.5px; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pp-root .pp-line-i .pp-ib { flex: none; width: 34px; height: 34px; color: #888; }
+#pp-root .pp-line-i .pp-ib svg { width: 18px; height: 18px; }
+#pp-root .pp-line-i .pp-line-del { color: #e95d55; }
+#pp-root .pp-lines-new { display: flex; width: 100%; height: 48px; margin: 22px 0 0; font-size: 16px; }
+#pp-root.pp-dark .pp-lines .pp-lines-card { background-color: #343437 !important; }
+#pp-root.pp-dark .pp-lines .pp-line-i { border-bottom-color: #46464a !important; }
+#pp-root.pp-dark .pp-lines .pp-line-i .pp-line-del { color: #ff7a72 !important; }
+#pp-root .pp-line-empty { margin: 18px auto 8px; max-width: 280px; padding: 16px 16px 14px; border-radius: 16px; background: rgba(127,127,127,.12); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#pp-root .pp-line-empty b { font-size: 14.5px; }
+#pp-root .pp-line-empty span { font-size: 12.5px; opacity: .7; line-height: 1.6; }
+#pp-root .pp-line-empty .pp-ypill { margin-top: 6px; font-size: 14px; }
 
 /* ---------------- 1.6.2 TA的世界：可点开的项 + 详情页 + 快递 / 闹钟日程 / 草稿箱 ---------------- */
 #pp-root .pp-wtap { cursor: pointer; transition: background .15s; }
@@ -2285,6 +2298,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-sp-i { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-sp-i b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-sp-i p { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-lines-card { background-color: #2a2a2c !important; background-image: none; }
+#pp-root.pp-dark .pp-line-i { border-bottom-color: #333 !important; }
+#pp-root.pp-dark .pp-line-n b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wtag.pp-wrc { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-wex-it { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wdr-h b { color: #a8a8a8 !important; }

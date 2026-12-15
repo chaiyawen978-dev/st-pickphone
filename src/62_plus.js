@@ -189,7 +189,7 @@ function ftTemplate(p) {
 }
 function ftOf(p) { const f = (D.fortune || {})[p.id]; return f && f.d === P6_DAY() ? f : ftTemplate(p); }
 async function genFortune(p) {
-    const j = await llmJSON(baseSystem(p), `为${personBrief(p)}写今天（${P6_DAY()}）的「今日运势」小卡片：要完全贴合TA的人设、身份、性格和最近的处境（比如TA最近在忙的事、和身边人的关系），解读可以带一点TA自己会有的口吻。
+    const j = await llmJSON(baseSystem(p), `为${personBrief(p)}写今天（${P6_DAY()}）的「今日运势」小卡片：要完全贴合TA的人设、身份、性格和最近的处境（比如TA最近在忙的事、和身边人的关系），解读可以带一点TA自己会有的口吻。这张卡片在「${worldOwn(p)}」自己的手机上，是${worldOwn(p)}今天的运势（不是别人的），提到「${worldTgt(p)}」时用第三人称。
 JSON：{"all":1到5的整数(综合),"love":1到5,"work":1到5,"money":1到5,"color":"幸运色","num":"幸运数字","item":"幸运物(贴合人设)","say":"运势解读，40字以内","do":"宜（几个字）","dont":"忌（几个字）"}`, 600, modelOf(p));
     const n = v => clamp(Math.round(+v || 3), 1, 5);
     const f = { d: P6_DAY(), ai: 1, all: n(j.all), love: n(j.love), work: n(j.work), money: n(j.money), color: clip(j.color || '', 8), num: clip(String(j.num || ''), 4), item: clip(j.item || '', 12), say: clip(stripNarr(j.say || ''), 60), do: clip(j.do || '', 10), dont: clip(j.dont || '', 10) };
@@ -331,7 +331,7 @@ function spamTemplate() {
 }
 async function genSpam() {
     const ch = curChar() || { name: 'TA', desc: '' };
-    const j = await llmJSON(`你在为「${ch.name}」的手机生成被手机管家拦截的骚扰电话和垃圾短信，要真实、生活化、符合TA的身份、所在城市和最近处境。\n【${ch.name}】${clip(ch.desc || '', 400)}`, `生成拦截记录。JSON：{"calls":[{"num":"号码","tag":"标记(如 房产中介/疑似诈骗/广告推销/骚扰电话/快递外卖，也可以是和TA身份有关的)","n":被拦截次数,"time":"如 今天 10:24 / 昨天 / 3天前"}](5-7条),"sms":[{"num":"号码","text":"短信内容","time":"时间"}](3-5条)}`, 900);
+    const j = await llmJSON(`你在为「${ch.name}」的手机生成被手机管家拦截的骚扰电话和垃圾短信，要真实、生活化、符合TA的身份、所在城市和最近处境。\n【${ch.name}】${ch.desc || ''}`, `生成拦截记录。JSON：{"calls":[{"num":"号码","tag":"标记(如 房产中介/疑似诈骗/广告推销/骚扰电话/快递外卖，也可以是和TA身份有关的)","n":被拦截次数,"time":"如 今天 10:24 / 昨天 / 3天前"}](5-7条),"sms":[{"num":"号码","text":"短信内容","time":"时间"}](3-5条)}`, 900);
     const calls = (j.calls || []).slice(0, 8).map(x => ({ num: clip(String(x.num || ''), 16), tag: clip(String(x.tag || '骚扰电话'), 8), n: Math.max(1, +x.n || 1), time: clip(String(x.time || ''), 12) })).filter(x => x.num);
     const sms = (j.sms || []).slice(0, 6).map(x => ({ num: clip(String(x.num || ''), 16), text: clip(String(x.text || ''), 120), time: clip(String(x.time || ''), 12) })).filter(x => x.text);
     if (!calls.length && !sms.length) throw new Error('没有生成出内容');
