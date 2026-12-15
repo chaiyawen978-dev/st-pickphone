@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.7';
+const VERSION = '1.5.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.8', d: '2026-12-16', items: ['修复手机里生成的内容和酒馆（线下）最新剧情对不上：续写生成、重新生成最后一段、重新生成聊天记录、回复、群聊、主动消息、通话、TA的世界 / 朋友圈 / 论坛 等所有生成，每次都现读酒馆当前聊天的最新剧情（最新几条永远保留，只裁最旧的），并放在提示词最后，明确要求手机内容从线下最新的时间、地点、关系和刚发生的事接着写；旧的手机聊天记录和线下冲突时以线下最新剧情为准'] },
     { v: '1.5.7', d: '2026-12-16', items: ['线上线下剧情同步（设置 → 聊天 →「线上线下剧情同步」，默认开启）：酒馆（线下）有了新剧情，打开手机（或手机开着时新剧情到来）会自动推送：剧情里涉及的人物在手机里接着发来 1-3 条消息，和线下剧情一致（外语角色照样原文 + 中文翻译、表情包按规则显示）。一批新剧情只生成一次（一次 API 调用），没有新剧情不调用；顶部显示小提示「线下剧情同步中…」，不会整页重绘。第一次打开某个酒馆聊天时从当时开始算新剧情'] },
     { v: '1.5.6', d: '2026-12-16', items: ['点击页面偶尔连续闪几秒：手机忙时原生点击晚到，触摸补发和真点击各执行一次（页面推两遍、落到新页面上又点开一层）。现在补发后迟到的同位置点击会被吞掉，同一页面 600ms 内只推一次'] },
     { v: '1.5.5', d: '2026-12-16', items: ['表情包：文字中间夹的「[表情包]xx」「[表情:xx]」「（表情包xx）」拆开，文字单独一条，表情变成真表情包；旧消息里的也会自动修好', '删掉角色发的纯数字气泡（如「20」「15」），旧消息里的也清掉', '撤掉 1.5.4 每个聊天单独的「通知栏」开关；改为在聊天右上角 ≡ 菜单里「通知栏：已开启 / 已关闭」一键开关（私聊、群聊都有）；设置 → 聊天 →「通知栏」照旧'] },
@@ -641,6 +642,22 @@ function storyBlock() {
         `【线上 / 线下（最高优先级）】\n手机里是纯线上聊天。上面的酒馆剧情是两个人线下发生过的事，只当作背景知识：线上聊天时人物可以像真人一样自然地提起、回味、追问线下发生过的事，但绝不能照抄或复述酒馆里的台词、旁白、动作描写和状态栏（时间：/地点：/衣着：之类），不要把线下对话搬进手机，也不要替“我”说酒馆里“我”说过的话。\n【线下当前关系/状态以此为准，线上聊天须与之一致】最新几条酒馆剧情里两个人现在是什么关系（例如前任、分手后、冷战、暧昧未挑明、上下级、刚认识）、彼此的态度、称呼和距离感，就是现在线上聊天的关系；手机里之前的聊天记录、人设里的旧关系如果和它不一致，一律以最新线下剧情为准，口吻、称呼、亲疏要立刻和线下对上，不能比线下更亲密或更生疏，也不能凭空当作没发生过线下的事。${cn}和对方现在大概在哪、心情如何也不能矛盾。${tline}${dayGuard(rt || t)}`,
     ].filter(Boolean).join('\n\n');
 }
+// 1.5.8 最新线下剧情（每次调用时现读酒馆当前聊天）放在用户提示词最末尾：只从最旧的往前裁，最新几条永远保留
+const TAIL_MARK = '【最新线下剧情（酒馆当前进度｜最重要）】';
+function storyTail() {
+    if (!followOn()) return '';
+    const all = stMsgs(); if (!all.length) return '';
+    const ch = rawChar(); const cn = ch ? ch.name : 'TA';
+    const out = []; let used = 0;
+    for (let i = all.length - 1; i >= 0 && out.length < 6; i--) {
+        let t = stClean(all[i].mes).replace(/\n/g, ' '); const n = out.length < 2 ? 1500 : 700;
+        if (t.length > n) t = '……' + t.slice(-n);
+        const l = `${all[i].is_user ? (all[i].name || userName()) : (all[i].name || cn)}：${t}`;
+        if (out.length && used + l.length > 4000) break;
+        out.unshift(l); used += l.length;
+    }
+    return `${TAIL_MARK}\n${out.join('\n')}\n【以最新线下剧情为准】上面是酒馆（线下）此刻最新的剧情进度（最后一条最新）。这次生成的手机内容必须从这个最新状态接着写：时间、地点、两人的关系和态度、刚刚发生的事都要和它对上；前面给出的手机聊天记录、更早的剧情或人设里的旧状态如果和它冲突，一律以这里的最新线下剧情为准。仍然只写线上内容，不要照抄酒馆台词、旁白或状态栏；输出格式按上面的要求不变。`;
+}
 // 白天 / 夜里的硬性提醒
 function dayGuard(t) {
     if (!t) return '';
@@ -731,6 +748,7 @@ async function llm(system, user, maxTokens = 3000, ov) { return withTimeout(llmI
 // ov：某个人物单独选的模型 { mode: 'st' | 'custom', model }
 async function llmInner(system, user, maxTokens = 3000, ov) {
     system = withPreset(system);
+    try { if (system.includes('【线下发生的事（酒馆剧情') && !String(user).includes(TAIL_MARK)) { const tl = storyTail(); if (tl) user = String(user) + '\n\n' + tl; } } catch (e) { /* ignore */ }   // 1.5.8 所有走 baseSystem 的生成都带上最新线下剧情
     if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user, ov || null));
     const s0 = S();
     const s = ov && ov.mode ? { ...s0, api: { ...s0.api, mode: ov.mode, model: ov.model || s0.api.model } } : s0;
