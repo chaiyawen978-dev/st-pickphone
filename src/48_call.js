@@ -84,6 +84,16 @@ function ringStop(st) {
     st.ac = null;
 }
 
+/* ---------- 1.4.6 外国角色通话：原文在上、中文翻译在下（模型写反了就调回来） ---------- */
+function hanRate(t) { t = String(t || '').replace(/[\s\d\p{P}\p{S}]/gu, ''); if (!t) return 0; return (t.match(/\p{Script=Han}/gu) || []).length / t.length; }
+function callBiFix(l, c) {
+    if (!l || l.me || !l.text) return l;
+    let n = null; try { n = natOf(c); } catch (e) { n = null; }
+    if (!l.tr) { const sp = typeof splitNat === 'function' ? splitNat(l.text) : null; if (sp) { l.text = stripNarr(sp[0]); l.tr = stripNarr(sp[1]); } }
+    if (l.tr && (!n || !/中|日|Japanese|Chinese/i.test(n.lang || '')) && hanRate(l.text) > 0.5 && hanRate(l.tr) < 0.2) { const t = l.text; l.text = l.tr; l.tr = t; }
+    return l;
+}
+
 /* ---------- 生成：通话模式 ---------- */
 async function genCallLines(c, st) {
     const ch = curChar() || { name: 'TA' };
@@ -91,7 +101,7 @@ async function genCallLines(c, st) {
     const recent = logToText(memLog(c).slice(-16), ch.name, c.name, true);
     const conv = st.lines.map(l => (l.me ? '我' : c.name) + '：' + l.text).join('\n');
     const n = natOf(c);
-    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」。\n` : langFallback() + '\n';
+    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」，${n.lang}原文在前、中文翻译在后，顺序不能反，每句都要带翻译。\n` : langFallback() + '\n';
     const t = await llm(baseSystem(c), `【语音通话】${chatTarget(c)}
 此刻两个人正在打语音电话（${st.dir === 'in' ? `是「${c.name}」主动打过来的` : '是“我”打过去的'}），不是打字聊天。
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结】\n${sumT}\n` : ''}【打电话之前最近的文字聊天】
@@ -102,7 +112,7 @@ ${conv || `（刚接通，还没人说话，「${c.name}」先开口）`}
 ${lang}输出格式：每行一句，写成「${c.name}：说的话」，不要任何别的文字。`, 500, modelOf(c));
     let out = parseLog(t, [ch.name], { nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k === 'text' && x.text);
     if (!out.length) out = String(t || '').split(/\r?\n/).map(s => ({ text: stripNarr(s.replace(/^[^：:]{1,16}[：:]/, '')) })).filter(x => x.text);
-    return out.slice(0, 3).map(x => ({ me: false, text: String(x.text).replace(CALL_TAG, '').trim(), tr: x.tr || '' })).filter(x => x.text);
+    return out.slice(0, 3).map(x => callBiFix({ me: false, text: String(x.text).replace(CALL_TAG, '').trim(), tr: x.tr || '' }, c)).filter(x => x.text);
 }
 
 /* ---------- 通话界面 ---------- */
@@ -137,7 +147,7 @@ function openCall(c, dir) {
     };
     const addLine = l => {
         st.lines.push(l);
-        const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
+        callBiFix(l, c); const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
         tr.appendChild(d); tr.scrollTop = tr.scrollHeight;
     };
     // TA说话：一句一句以文字出现（字幕）；TA说话期间你打的字会排队，说完再回
@@ -222,7 +232,7 @@ function openCallDetail(c, x) {
     push(pg => {
         pg.classList.add('pp-gray');
         pg.innerHTML = `${header('通话记录')}<div class="pp-scroll"><div class="pp-card pp-cd"><div class="pp-cd-hd">${avatarHTML(c, 'pp-av54')}<div><b>${esc(dn(c))}</b><span>${x.me ? '我打给TA' : 'TA打给我'} · ${esc(callLabel(x))}${x.tm ? ' · ' + esc(x.tm) : ''}</span></div></div>
-${(x.lines || []).length ? `<div class="pp-cd-ls">${x.lines.map(l => `<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`).join('')}</div>` : '<p class="pp-cd-empty">这通电话没有说话内容</p>'}</div></div>`;
+${(x.lines || []).length ? `<div class="pp-cd-ls">${x.lines.map(l => callBiFix(l, c) && `<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`).join('')}</div>` : '<p class="pp-cd-empty">这通电话没有说话内容</p>'}</div></div>`;
         bindBack(pg);
     });
 }

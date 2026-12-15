@@ -262,11 +262,11 @@ ${memCardHTML()}
             // 1.4.5 默认只列出正在用的世界书（已勾选 + 酒馆里当前角色/聊天/全局绑定的），其它的搜索或点「显示全部」才出来
             const names = q ? all.filter(n => n.toLowerCase().includes(q)) : (wiAll ? all : use);
             const more = !q && all.length > names.length ? `<button type="button" class="pp-wi-more">${wiAll ? '只看正在用的' : '显示全部世界书（' + all.length + '）'}</button>` : (!q && wiAll && all.length > use.length ? '<button type="button" class="pp-wi-more">只看正在用的</button>' : '');
-            const hitN = b => wiLast.hits.filter(h => h.book === b).length;
-            const tip = wiLast.at ? `<p class="pp-wi-empty">上次生成触发了 ${wiLast.hits.length} 条：${esc(clip(wiLast.hits.map(h => h.name).join('、'), 80)) || '无'}</p>` : '<p class="pp-wi-empty">只发送常驻条目和关键词在最近剧情里出现的条目</p>';
+            const onN = b => (wiCache[b] || []).filter(e => wiOn(b, e)).length;
+            const tip = '<p class="pp-wi-empty">手动开关：只发送勾选的世界书里开着的条目（用哪个开哪个）</p>';
             if (all.length && !names.length) { wl.innerHTML = (q ? '<p class="pp-wi-empty">没有匹配的世界书</p>' : '<p class="pp-wi-empty">当前没有正在用的世界书</p>') + more; bindMore(); return; }
             if (!names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有找到世界书（请先在酒馆里创建或导入）</p>'; return; }
-            wl.innerHTML = tip + names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; const hn = hitN(n); return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${hn ? '触发 ' + hn + ' 条' : off ? '已关 ' + off + ' 条' : '条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('') + more;
+            wl.innerHTML = tip + names.map(n => { const on = s.wi.books.includes(n); const tot = (wiCache[n] || []).length; const hn = onN(n); return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${tot ? '已开 ' + hn + '/' + tot + ' 条' : '条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('') + more;
             bindMore();
             wl.querySelectorAll('.pp-wi-row').forEach(r => {
                 const b = r.dataset.b;
@@ -274,7 +274,7 @@ ${memCardHTML()}
                 const eb = r.querySelector('.pp-wi-ent'); if (eb) eb.addEventListener('click', () => openWIEntries(b, drawWI));
             });
         };
-        drawWI(); bq.addEventListener('input', drawWI); wiPreload().catch(() => { /* ignore */ });
+        drawWI(); bq.addEventListener('input', drawWI); wiPreload().then(drawWI).catch(() => { /* ignore */ });
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-snd-t').addEventListener('change', e => { s.sound = e.target.checked; saveSettings(); if (s.sound) ppSnd('recv'); });
@@ -410,18 +410,15 @@ function openWIEntries(book, onDone) {
         const list = await wiEntries(book, true);
         const card = pg.querySelector('.pp-set-card');
         const eq = pg.querySelector('.pp-wi-eq');
-        let onlyHit = wiLast.hits.some(h => h.book === book);
+        let onlyOn = false;
         const draw = () => {
-            const off = s.wi.off[book] || [];
             if (!list.length) { card.innerHTML = '<p class="pp-wi-empty">这本世界书没有条目</p>'; return; }
             const q = (eq.value || '').trim().toLowerCase();
-            const hit = {}; wiLast.hits.filter(h => h.book === book).forEach(h => { hit[h.uid] = h.why; });
-            let shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list.filter(e => !onlyHit || hit[e.uid] || e.constant);
-            shown = [...shown].sort((a, b) => (hit[b.uid] ? 1 : 0) - (hit[a.uid] ? 1 : 0));
-            const tag = e => hit[e.uid] ? `（已触发：${esc(clip(hit[e.uid], 10))}）` : e.constant ? '（常驻）' : e.keys.length ? '' : '（无关键词，不会触发）';
-            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><button type="button" class="pp-pill" data-a="hit">${onlyHit ? '显示全部条目' : '只看用到的'}</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">' + (q ? '没有匹配的条目' : '上次生成没有用到这本的条目') + '</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${tag(e)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${e.keys.length ? '关键词：' + esc(clip(e.keys.join('、'), 30)) + ' · ' : ''}${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
-            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = new Set(s.wi.off[book] || []); if (i.checked) o.delete(i.dataset.u); else o.add(i.dataset.u); s.wi.off[book] = [...o]; saveSettings(); draw(); }));
-            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { if (b.dataset.a === 'hit') { onlyHit = !onlyHit; draw(); return; } s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
+            const shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list.filter(e => !onlyOn || wiOn(book, e));
+            const n = list.filter(e => wiOn(book, e)).length;
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全开</button><button type="button" class="pp-pill" data-a="none">全关</button><button type="button" class="pp-pill" data-a="st">跟酒馆一致</button><button type="button" class="pp-pill" data-a="on">${onlyOn ? '显示全部' : '只看开着的'}</button><span>已开 ${n}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">' + (q ? '没有匹配的条目' : '没有开着的条目') + '</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${wiOn(book, e) ? 'checked' : ''}><i></i><span><b>${esc(e.name)}${e.constant ? '（常驻）' : ''}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
+            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { wiSet(book, i.dataset.u, i.checked); saveSettings(); draw(); }));
+            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'on') { onlyOn = !onlyOn; draw(); return; } if (a === 'st') s.wi.ov[book] = {}; else list.forEach(e => wiSet(book, e.uid, a === 'all')); saveSettings(); draw(); }));
         };
         draw(); eq.addEventListener('input', draw);
     });

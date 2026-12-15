@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.5';
+const VERSION = '1.4.6';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.4.6', d: '2026-12-15', items: ['世界书改回手动：用哪个开哪个。每本世界书和每个条目都能自己开关，只发送你开着的条目，不再按最近剧情关键词自动触发；条目默认跟酒馆一致（酒馆里禁用的默认关），设置里显示每本已开几条', '预设、世界书都不再截断字数；省额度只靠自己关掉不需要的预设条目 / 世界书条目', '论坛：手机里的所有角色（角色卡 + 所有联系人）都能被选成发帖人，也会经常发帖、回帖，不再全是 NPC；NPC 照样可以发帖回帖', '打电话：外国角色每句都是原文在上、中文翻译在下（之前会写反成中文在上）'] },
     { v: '1.4.4', d: '2026-12-15', items: ['论坛「让AI生成」可以选发帖人：AI挑选 / 角色 / 联系人 / NPC（可自己填名字）/ 我本人，不再总是用户发帖；批量生成也能选发帖人。新增 7 种论坛类型：日常、安利、晒图、投票、吐槽大会、同人、寻物', '送礼物：点礼物直接送给对方，不再每次弹确认框', '聊天输入框：回车 / 键盘换行键只换行，不会自动发送；只有点「发送」按钮才发出去，对方也只在你点发送后才回复', '通知栏：只有从屏幕最上沿（状态栏）往下拉、而且明显是竖直下拉才会拉出来，横划和滑动内容不再误触', '酒馆同步改成纯线上：不再把酒馆台词 / 状态栏搬进手机聊天（去掉了「把酒馆聊天带进手机」），酒馆剧情只作为背景知识，角色在线上聊天里可以自然提起线下发生的事；手机内容也不会写进酒馆。设置里「线下剧情作背景」默认开，关掉就完全不读酒馆', '外国角色说自己的语言：聊天、打电话、论坛发帖回帖都按角色卡 / 母语设置来，不再默认说中文；开了双语翻译时下面带中文翻译', '通知栏默认每条消息单独一条通知；设置 → 聊天 →「通知栏同一人的消息合并显示」可改成合并', '表情包：角色想发表情会真的发一个表情包，文字里不再出现「[委屈]」「[表情:委屈]」这类括号表情'] },
     { v: '1.4.3', d: '2026-12-15', items: ['亲密度页的头像：以前两边都显示角色的头像，现在一边是TA、一边是你（用户）自己的头像；登「我自己的号」时也一样。共同相册顶部同理', '朋友圈互动更真实：不再是每个人立刻齐刷刷点赞评论——一次生成全部互动，按各自的时间在接下来几秒到几小时里陆续出现（越亲近回得越快）；不是人人都互动，评论长短不一、各有各的口吻，不再千篇一律地夸；评论区有人回复别人的评论。点别人的评论可以回复TA，TA过一会儿会回你（只在你回复时生成一次）。有人赞了 / 评论了 / 回复了你，通知栏会提醒', '通知栏真的能「拉」下来：手指从屏幕最上沿往下拉，面板跟着手指走，背后慢慢变暗；松手时拉过一定距离或往下一甩就展开，不够就弹回去。展开后在面板上往上滑，面板跟着手指收回；快速一甩也能收起。轻点顶部小横条仍可直接展开', '酒馆剧情自动同步进手机：酒馆每收到 / 发出一条消息（以及重新生成、左右切换回复、编辑、删除）都会自动带进手机，不用再点按钮、不额外调用 API；手机里生成内容时会带上这些剧情（包括比最近 15 条更早的部分），手机里的人知道剧情走到哪了。手机开着时会提示「已同步酒馆最新剧情」', '重新生成不再删聊天记录：酒馆里重新生成 / 切换回复，只替换手机里记下的那一条剧情，手机聊天一条都不动；手机里「重新生成聊天记录」只换掉最后一段自动生成的记录，之前的记录都保留，最后一段里有你发过的消息时不会覆盖，而是问你要不要接着往后生成；「重新生成联系人和群聊」会保留聊过的人和群（连同聊天记录）；重新生成朋友圈会保留你自己发的动态', '更省额度：主动打招呼一次只来一个人（以前最多 3 个）；主动打招呼 + 主动发朋友圈合起来每天最多 6 次、两次之间至少隔 20 分钟，手机没打开时不会自己生成；同一个人主动发圈的间隔从 12 小时改为 24 小时，所有人之间从 2 小时改为 6 小时；朋友圈的所有互动只调用一次 API', '背景图：设了聊天背景（图片、纯色、渐变、动态壁纸）以后，夜间模式也照样显示，只在上面加一层暗色；没设背景时夜间是纯深色。夜间模式修复：编辑人物等页面的输入框白底浅字看不清、「已读」看不见、底部标签栏文字太暗、朋友圈名字太暗、选中的选项看不出来、浅色彩色底上的字变白看不清'] },
     { v: '1.4.2', d: '2026-12-15', items: ['TA的世界新增 7 张卡片：日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单，和原来的卡片一样按这个人物的人设生成、按人物分开保存，右上角可以重新生成。「浏览记录」现在专门记看过的网页 / 帖子 / 视频（带所在网站或App），搜过的词放在新的「搜索记录」里，不再重复', 'TA的世界「一键生成」：TA 的世界 页顶部的按钮一次生成这个人物的全部 13 项（新旧卡片都算）。有进度条，每张卡片显示 生成中 / 已生成 / 生成失败；某几项失败不影响其他项，失败的点开卡片可以单独重新生成', '论坛体批量生成：论坛体右上角 + →「批量生成」，可多选 帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助，篇数选 3 / 5 / 8 / 10，一次生成；列表上方可按类型筛选', '论坛里 NPC 也会发帖、回帖：除了主角和联系人，世界书 / 剧情里的配角、路人、记者、粉丝等也会出场，回帖里认得出的角色名字旁有小标签；帖子底部「再来几楼」让 NPC 和网友继续回复（自己发的帖子也可以）', '消息提示音音色：设置 → 聊天 →「提示音音色」可选 叮咚 / 清脆 / 水滴 / 木琴 / 风铃 / 气泡 / 和弦 / 电子 / 星光 / 无，点一下试听；TA的设定 → 其他设置 →「消息提示音」可以给这个人单独设（默认跟随全局）。特别关心没单独设时仍用专属的「星光」', '消息弹窗样式：设置 → 聊天 →「消息弹窗样式」可选 iOS横幅 / 安卓通知 / 微信式 / QQ式 / 灵动岛 / 卡片气泡 / 极简 / 毛玻璃，每种都有预览，点一下屏幕顶部会真的弹一次；TA的设定 → 其他设置 →「弹窗样式」可以给这个人单独设。免打扰仍然不弹、特别关心仍带 ★'] },
@@ -243,6 +244,10 @@ function S() {
     if (typeof s.wi.on !== 'boolean') s.wi.on = false;
     if (!Array.isArray(s.wi.books)) s.wi.books = [];
     if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
+    if (!s.wi.ov || typeof s.wi.ov !== 'object') s.wi.ov = {};
+    // 1.4.6 旧版「关掉的条目」迁移成手动开关
+    for (const b of Object.keys(s.wi.off)) { const o = s.wi.ov[b] = s.wi.ov[b] || {}; (s.wi.off[b] || []).forEach(u => { if (typeof o[u] !== 'boolean') o[u] = false; }); }
+    s.wi.off = {};
     if (!s.api.pOv || typeof s.api.pOv !== 'object') s.api.pOv = {};
     if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
     if (!Number.isFinite(s.miniW)) s.miniW = 250;
@@ -320,39 +325,22 @@ async function wiEntries(book, force) {
     wiCache[book] = arr; return arr;
 }
 async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
-// 1.4.5 世界书像酒馆一样按关键词触发：只注入「常驻(蓝灯)」+ 关键词出现在最近剧情/上下文里的条目，不再整本塞进去
-let wiLast = { at: 0, hits: [] };   // 最近一次生成实际用到的条目（设置页显示用）
-function wiKeyHit(k, txt, cs) {
-    k = String(k || '').trim(); if (!k) return false;
-    const m = k.match(/^\/(.+)\/([gimsuy]*)$/);
-    if (m) { try { return new RegExp(m[1], m[2].replace('g', '')).test(txt); } catch (e) { return false; } }
-    return cs ? txt.includes(k) : txt.toLowerCase().includes(k.toLowerCase());
-}
-function wiScanText(extra, depth) {
-    const all = stMsgs().slice(-(depth || 4)).map(m => stPlain(m.mes)).join('\n');
-    return all + '\n' + (extra || '');
-}
-function wiTriggered(cn, extra) {
+// 1.4.6 世界书改为手动：用哪个开哪个。只发送「勾选的世界书」里「开着的条目」，不再按关键词扫描剧情；条目默认跟酒馆一致（酒馆里禁用的默认关）
+let wiLast = { at: 0, hits: [] };   // 最近一次生成实际发送的条目（设置页显示用）
+function wiOn(book, e) { const o = (S().wi.ov || {})[book] || {}; return typeof o[e.uid] === 'boolean' ? o[e.uid] : !e.disable; }
+function wiSet(book, uid, v) { const w = S().wi; w.ov = w.ov || {}; const o = w.ov[book] = w.ov[book] || {}; o[uid] = !!v; }
+function wiTriggered() {
     const w = S().wi; if (!w.on) return [];
-    const base = wiScanText(extra, 4); const hits = [];
-    for (const b of w.books) {
-        const off = w.off[b] || [];
-        (wiCache[b] || []).forEach(e => {
-            if (off.includes(e.uid) || e.disable) return;
-            let why = '';
-            if (e.constant) why = '常驻';
-            else { const txt = e.depth && e.depth !== 4 ? wiScanText(extra, e.depth) : base; const k = e.keys.find(x => wiKeyHit(x, txt, e.cs)); if (k) why = k; }
-            if (why) hits.push({ book: b, uid: e.uid, name: e.name, why, order: e.order, content: e.content });
-        });
-    }
+    const hits = [];
+    for (const b of w.books) (wiCache[b] || []).forEach(e => { if (wiOn(b, e)) hits.push({ book: b, uid: e.uid, name: e.name, why: '已开', order: e.order, content: e.content }); });
     hits.sort((a, b) => a.order - b.order);
     return hits;
 }
-function wiText(cn, extra) {
-    const hits = wiTriggered(cn, [cn, extra].filter(Boolean).join('\n'));
+function wiText(cn) {
+    const hits = wiTriggered();
     wiLast = { at: Date.now(), hits: hits.map(h => ({ book: h.book, uid: h.uid, name: h.name, why: h.why })) };
     if (!hits.length) return '';
-    return clip(hits.map(h => sub(h.content, cn)).join('\n'), 3000);
+    return hits.map(h => sub(h.content, cn)).join('\n');
 }
 let personaMod = null;
 try { import(stUrl('scripts/personas.js')).then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
@@ -688,7 +676,7 @@ function presetText() {
             let t = it.content; try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
             out.push(t.trim());
         }
-        return out.join('\n\n').slice(0, 6000);
+        return out.join('\n\n');   // 1.4.6 不截断，省额度只靠自己关条目
     } catch (e) { return ''; }
 }
 function withPreset(system) {
@@ -806,7 +794,7 @@ function baseSystem(c) {
         ch.isMe ? `你在为“手机聊天记录”生成内容。设定：这是「${ch.name}」自己的手机，手机里有一款聊天 App（talkmaker）。「${u.name}」是${ch.name}联系人里很重要的人。你要写出这部手机里真实存在的内容，全部是线上的文字记录。` : `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
-        (() => { const t = wiText(ch.name, [c && c.name, ch.scenario].filter(Boolean).join('\n')); return t ? `【世界书（本次触发的条目）】\n${t}` : ''; })(),
+        (() => { const t = wiText(ch.name, [c && c.name, ch.scenario].filter(Boolean).join('\n')); return t ? `【世界书（用户开启的条目）】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
@@ -1260,9 +1248,24 @@ function forumNames() {
     const names = [...(D.contacts || []), ...(D.extra || [])].filter(c => c && c.name && !c.isUser).map(c => c.name);
     return { ch, names };
 }
+// 1.4.6 主要角色：酒馆角色卡上的角色（群聊的所有成员）+ 联系人里同名的角色；登自己号时不含用户本人
+function forumMains() {
+    const out = []; const add = n => { n = String(n || '').trim(); if (n && !out.includes(n)) out.push(n); };
+    let me = '';
+    try {
+        const ch = curChar() || {}; if (ch.isMe) me = ch.name; else add(ch.name);
+        const card = charCard(); if (card) add(card.name);
+        const c = ctx(); const chars = Array.isArray(c.characters) ? c.characters : [];
+        if (c.groupId && c.groups) { const g = c.groups.find(x => x.id === c.groupId); ((g && g.members) || []).forEach(av => { const o = chars.find(x => x.avatar === av); if (o) add(o.name); }); }
+        const stNames = new Set(chars.map(x => x && x.name).filter(Boolean));
+        [...(D.contacts || []), ...(D.extra || [])].forEach(p => { if (p && p.name && (p.isUser && ch.isMe || stNames.has(p.name))) add(p.name); });
+    } catch (e) { /* ignore */ }
+    return out.filter(n => n !== me);
+}
+function forumCast() { const m = forumMains(); const { names } = forumNames(); return [...new Set([...m, ...names])]; }
 function forumWhoRule() {
-    const { ch, names } = forumNames();
-    return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
+    const { ch } = forumNames(); const cast = forumCast();
+    return `【谁来发帖 / 回帖】手机里的角色（${cast.length ? cast.join('、') : ch.name}）都要经常出场：发帖人经常是这些角色本人（可以用小号/匿名但要看得出是TA），每篇的回帖里也要有几位角色本人出来回复或楼中楼互动，不要整篇都是NPC。此外这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友也可以发帖回帖；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
 }
 function forumReply(r) { const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; if (r && r.tr && biOn()) o.tr = stripNarr(String(r.tr)); return o; }
 // 1.4.4 外国人物发帖 / 回帖用母语，另给 tr 中文翻译
@@ -1277,7 +1280,8 @@ async function genForum(opt) {
     const who = auto ? '' : opt.author;
     const kind = opt && opt.kind && FORUM_KINDS.some(k => k[0] === opt.kind) ? opt.kind : '帖子';
     const kd = (FORUM_KINDS.find(k => k[0] === kind) || [])[1] || '';
-    const whoDesc = auto ? `发帖人由你从「${ch.name}」本人、TA的联系人和这个世界里的 NPC 中挑一个合适的（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
+    const mains = forumCast(); const mainS = mains.length ? mains.join('、') : ch.name;
+    const whoDesc = auto ? `发帖人由你挑：优先（大约一半以上的概率）是手机里的某个角色（${mainS}）本人，每次随机换不同的角色，其次是这个世界里的 NPC（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : mains.includes(who) ? '（角色本人）' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
     const j = await llmJSON(baseSystem(), `生成一篇论坛「${kind}」${kd ? '（' + kd + '）' : ''}（像匿名论坛/贴吧的帖子），${whoDesc}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
@@ -1297,7 +1301,7 @@ async function genForumBatch(kinds, poster) {
 各类型的写法：
 ${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
 内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
-${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】每篇的发帖人从角色本人、联系人和世界里的 NPC 里挑，不要写成“我”/用户本人。\n'}${forumWhoRule()}
+${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】至少一半的帖子由手机里的角色（' + (forumCast().join('、') || (curChar() || {}).name || 'TA') + '）本人发，不同帖子换不同角色（可用小号/匿名口吻），其余由世界里的 NPC 发，不要写成“我”/用户本人。\n'}${forumWhoRule()}
 ${forumLangRule(poster ? [poster] : [])}${fitRule()}
 JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"正文中文翻译，只有外国人发帖才写","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
     const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
@@ -4763,6 +4767,16 @@ function ringStop(st) {
     st.ac = null;
 }
 
+/* ---------- 1.4.6 外国角色通话：原文在上、中文翻译在下（模型写反了就调回来） ---------- */
+function hanRate(t) { t = String(t || '').replace(/[\s\d\p{P}\p{S}]/gu, ''); if (!t) return 0; return (t.match(/\p{Script=Han}/gu) || []).length / t.length; }
+function callBiFix(l, c) {
+    if (!l || l.me || !l.text) return l;
+    let n = null; try { n = natOf(c); } catch (e) { n = null; }
+    if (!l.tr) { const sp = typeof splitNat === 'function' ? splitNat(l.text) : null; if (sp) { l.text = stripNarr(sp[0]); l.tr = stripNarr(sp[1]); } }
+    if (l.tr && (!n || !/中|日|Japanese|Chinese/i.test(n.lang || '')) && hanRate(l.text) > 0.5 && hanRate(l.tr) < 0.2) { const t = l.text; l.text = l.tr; l.tr = t; }
+    return l;
+}
+
 /* ---------- 生成：通话模式 ---------- */
 async function genCallLines(c, st) {
     const ch = curChar() || { name: 'TA' };
@@ -4770,7 +4784,7 @@ async function genCallLines(c, st) {
     const recent = logToText(memLog(c).slice(-16), ch.name, c.name, true);
     const conv = st.lines.map(l => (l.me ? '我' : c.name) + '：' + l.text).join('\n');
     const n = natOf(c);
-    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」。\n` : langFallback() + '\n';
+    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」，${n.lang}原文在前、中文翻译在后，顺序不能反，每句都要带翻译。\n` : langFallback() + '\n';
     const t = await llm(baseSystem(c), `【语音通话】${chatTarget(c)}
 此刻两个人正在打语音电话（${st.dir === 'in' ? `是「${c.name}」主动打过来的` : '是“我”打过去的'}），不是打字聊天。
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结】\n${sumT}\n` : ''}【打电话之前最近的文字聊天】
@@ -4781,7 +4795,7 @@ ${conv || `（刚接通，还没人说话，「${c.name}」先开口）`}
 ${lang}输出格式：每行一句，写成「${c.name}：说的话」，不要任何别的文字。`, 500, modelOf(c));
     let out = parseLog(t, [ch.name], { nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me && x.k === 'text' && x.text);
     if (!out.length) out = String(t || '').split(/\r?\n/).map(s => ({ text: stripNarr(s.replace(/^[^：:]{1,16}[：:]/, '')) })).filter(x => x.text);
-    return out.slice(0, 3).map(x => ({ me: false, text: String(x.text).replace(CALL_TAG, '').trim(), tr: x.tr || '' })).filter(x => x.text);
+    return out.slice(0, 3).map(x => callBiFix({ me: false, text: String(x.text).replace(CALL_TAG, '').trim(), tr: x.tr || '' }, c)).filter(x => x.text);
 }
 
 /* ---------- 通话界面 ---------- */
@@ -4816,7 +4830,7 @@ function openCall(c, dir) {
     };
     const addLine = l => {
         st.lines.push(l);
-        const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
+        callBiFix(l, c); const d = el(`<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`);
         tr.appendChild(d); tr.scrollTop = tr.scrollHeight;
     };
     // TA说话：一句一句以文字出现（字幕）；TA说话期间你打的字会排队，说完再回
@@ -4901,7 +4915,7 @@ function openCallDetail(c, x) {
     push(pg => {
         pg.classList.add('pp-gray');
         pg.innerHTML = `${header('通话记录')}<div class="pp-scroll"><div class="pp-card pp-cd"><div class="pp-cd-hd">${avatarHTML(c, 'pp-av54')}<div><b>${esc(dn(c))}</b><span>${x.me ? '我打给TA' : 'TA打给我'} · ${esc(callLabel(x))}${x.tm ? ' · ' + esc(x.tm) : ''}</span></div></div>
-${(x.lines || []).length ? `<div class="pp-cd-ls">${x.lines.map(l => `<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`).join('')}</div>` : '<p class="pp-cd-empty">这通电话没有说话内容</p>'}</div></div>`;
+${(x.lines || []).length ? `<div class="pp-cd-ls">${x.lines.map(l => callBiFix(l, c) && `<div class="pp-call-l ${l.me ? 'pp-me' : ''}"><b>${esc(l.me ? '我' : dn(c))}</b><span>${esc(l.text)}</span>${l.tr && biOn() ? `<small>${esc(l.tr)}</small>` : ''}</div>`).join('')}</div>` : '<p class="pp-cd-empty">这通电话没有说话内容</p>'}</div></div>`;
         bindBack(pg);
     });
 }
@@ -5066,12 +5080,19 @@ let forumKind = '';
 function forumPosterSheet(cb) {
     const ch = curChar() || {}; const u = curUser() || {};
     const seen = new Set(); const items = [{ label: 'AI挑选（角色 / 联系人 / NPC）', fn: () => cb({ name: '', label: 'AI挑选' }) }];
-    allPeople().filter(p => p && p.name && !p.isUser).forEach(p => {
-        if (seen.has(p.name)) return; seen.add(p.name);
+    // 1.4.6 先列所有角色（角色卡 + 手机里的所有联系人），再列「我」和自定义 NPC
+    forumMains().forEach(n => { if (seen.has(n)) return; seen.add(n); items.push({ label: n + '（角色）', fn: () => cb({ name: n, isUser: false, label: n }) }); });
+    let meItem = null;
+    allPeople().filter(p => p && p.name).forEach(p => {
+        if (seen.has(p.name)) return;
         const me = p.owner && ch.isMe;
-        items.push({ label: p.name + (p.owner ? (me ? '（我）' : '（角色）') : ''), fn: () => cb({ name: p.name, isUser: me, label: p.name }) });
+        if (me) { seen.add(p.name); meItem = { label: p.name + '（我）', fn: () => cb({ name: p.name, isUser: true, label: p.name }) }; return; }
+        if (p.isUser) return;
+        seen.add(p.name);
+        items.push({ label: p.name + (p.owner ? '（角色）' : ''), fn: () => cb({ name: p.name, isUser: false, label: p.name }) });
     });
-    if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
+    if (meItem) items.push(meItem);
+    else if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
     items.push({ label: '其他NPC（自己填名字）', fn: async () => { const r = await dialog({ title: '谁来发帖', fields: [{ k: 'v', ph: 'NPC 名字，如：楼下咖啡店老板' }], ok: '确定' }); if (r && r.v && r.v.trim()) cb({ name: clip(r.v.trim(), 16).replace(/…$/, ''), label: r.v.trim() }); } });
     actionSheet(items);
 }
@@ -6517,11 +6538,11 @@ ${memCardHTML()}
             // 1.4.5 默认只列出正在用的世界书（已勾选 + 酒馆里当前角色/聊天/全局绑定的），其它的搜索或点「显示全部」才出来
             const names = q ? all.filter(n => n.toLowerCase().includes(q)) : (wiAll ? all : use);
             const more = !q && all.length > names.length ? `<button type="button" class="pp-wi-more">${wiAll ? '只看正在用的' : '显示全部世界书（' + all.length + '）'}</button>` : (!q && wiAll && all.length > use.length ? '<button type="button" class="pp-wi-more">只看正在用的</button>' : '');
-            const hitN = b => wiLast.hits.filter(h => h.book === b).length;
-            const tip = wiLast.at ? `<p class="pp-wi-empty">上次生成触发了 ${wiLast.hits.length} 条：${esc(clip(wiLast.hits.map(h => h.name).join('、'), 80)) || '无'}</p>` : '<p class="pp-wi-empty">只发送常驻条目和关键词在最近剧情里出现的条目</p>';
+            const onN = b => (wiCache[b] || []).filter(e => wiOn(b, e)).length;
+            const tip = '<p class="pp-wi-empty">手动开关：只发送勾选的世界书里开着的条目（用哪个开哪个）</p>';
             if (all.length && !names.length) { wl.innerHTML = (q ? '<p class="pp-wi-empty">没有匹配的世界书</p>' : '<p class="pp-wi-empty">当前没有正在用的世界书</p>') + more; bindMore(); return; }
             if (!names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有找到世界书（请先在酒馆里创建或导入）</p>'; return; }
-            wl.innerHTML = tip + names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; const hn = hitN(n); return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${hn ? '触发 ' + hn + ' 条' : off ? '已关 ' + off + ' 条' : '条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('') + more;
+            wl.innerHTML = tip + names.map(n => { const on = s.wi.books.includes(n); const tot = (wiCache[n] || []).length; const hn = onN(n); return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${tot ? '已开 ' + hn + '/' + tot + ' 条' : '条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('') + more;
             bindMore();
             wl.querySelectorAll('.pp-wi-row').forEach(r => {
                 const b = r.dataset.b;
@@ -6529,7 +6550,7 @@ ${memCardHTML()}
                 const eb = r.querySelector('.pp-wi-ent'); if (eb) eb.addEventListener('click', () => openWIEntries(b, drawWI));
             });
         };
-        drawWI(); bq.addEventListener('input', drawWI); wiPreload().catch(() => { /* ignore */ });
+        drawWI(); bq.addEventListener('input', drawWI); wiPreload().then(drawWI).catch(() => { /* ignore */ });
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-snd-t').addEventListener('change', e => { s.sound = e.target.checked; saveSettings(); if (s.sound) ppSnd('recv'); });
@@ -6665,18 +6686,15 @@ function openWIEntries(book, onDone) {
         const list = await wiEntries(book, true);
         const card = pg.querySelector('.pp-set-card');
         const eq = pg.querySelector('.pp-wi-eq');
-        let onlyHit = wiLast.hits.some(h => h.book === book);
+        let onlyOn = false;
         const draw = () => {
-            const off = s.wi.off[book] || [];
             if (!list.length) { card.innerHTML = '<p class="pp-wi-empty">这本世界书没有条目</p>'; return; }
             const q = (eq.value || '').trim().toLowerCase();
-            const hit = {}; wiLast.hits.filter(h => h.book === book).forEach(h => { hit[h.uid] = h.why; });
-            let shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list.filter(e => !onlyHit || hit[e.uid] || e.constant);
-            shown = [...shown].sort((a, b) => (hit[b.uid] ? 1 : 0) - (hit[a.uid] ? 1 : 0));
-            const tag = e => hit[e.uid] ? `（已触发：${esc(clip(hit[e.uid], 10))}）` : e.constant ? '（常驻）' : e.keys.length ? '' : '（无关键词，不会触发）';
-            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><button type="button" class="pp-pill" data-a="hit">${onlyHit ? '显示全部条目' : '只看用到的'}</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">' + (q ? '没有匹配的条目' : '上次生成没有用到这本的条目') + '</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${tag(e)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${e.keys.length ? '关键词：' + esc(clip(e.keys.join('、'), 30)) + ' · ' : ''}${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
-            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = new Set(s.wi.off[book] || []); if (i.checked) o.delete(i.dataset.u); else o.add(i.dataset.u); s.wi.off[book] = [...o]; saveSettings(); draw(); }));
-            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { if (b.dataset.a === 'hit') { onlyHit = !onlyHit; draw(); return; } s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
+            const shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list.filter(e => !onlyOn || wiOn(book, e));
+            const n = list.filter(e => wiOn(book, e)).length;
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全开</button><button type="button" class="pp-pill" data-a="none">全关</button><button type="button" class="pp-pill" data-a="st">跟酒馆一致</button><button type="button" class="pp-pill" data-a="on">${onlyOn ? '显示全部' : '只看开着的'}</button><span>已开 ${n}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">' + (q ? '没有匹配的条目' : '没有开着的条目') + '</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${wiOn(book, e) ? 'checked' : ''}><i></i><span><b>${esc(e.name)}${e.constant ? '（常驻）' : ''}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
+            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { wiSet(book, i.dataset.u, i.checked); saveSettings(); draw(); }));
+            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'on') { onlyOn = !onlyOn; draw(); return; } if (a === 'st') s.wi.ov[book] = {}; else list.forEach(e => wiSet(book, e.uid, a === 'all')); saveSettings(); draw(); }));
         };
         draw(); eq.addEventListener('input', draw);
     });

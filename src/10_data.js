@@ -287,9 +287,24 @@ function forumNames() {
     const names = [...(D.contacts || []), ...(D.extra || [])].filter(c => c && c.name && !c.isUser).map(c => c.name);
     return { ch, names };
 }
+// 1.4.6 主要角色：酒馆角色卡上的角色（群聊的所有成员）+ 联系人里同名的角色；登自己号时不含用户本人
+function forumMains() {
+    const out = []; const add = n => { n = String(n || '').trim(); if (n && !out.includes(n)) out.push(n); };
+    let me = '';
+    try {
+        const ch = curChar() || {}; if (ch.isMe) me = ch.name; else add(ch.name);
+        const card = charCard(); if (card) add(card.name);
+        const c = ctx(); const chars = Array.isArray(c.characters) ? c.characters : [];
+        if (c.groupId && c.groups) { const g = c.groups.find(x => x.id === c.groupId); ((g && g.members) || []).forEach(av => { const o = chars.find(x => x.avatar === av); if (o) add(o.name); }); }
+        const stNames = new Set(chars.map(x => x && x.name).filter(Boolean));
+        [...(D.contacts || []), ...(D.extra || [])].forEach(p => { if (p && p.name && (p.isUser && ch.isMe || stNames.has(p.name))) add(p.name); });
+    } catch (e) { /* ignore */ }
+    return out.filter(n => n !== me);
+}
+function forumCast() { const m = forumMains(); const { names } = forumNames(); return [...new Set([...m, ...names])]; }
 function forumWhoRule() {
-    const { ch, names } = forumNames();
-    return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
+    const { ch } = forumNames(); const cast = forumCast();
+    return `【谁来发帖 / 回帖】手机里的角色（${cast.length ? cast.join('、') : ch.name}）都要经常出场：发帖人经常是这些角色本人（可以用小号/匿名但要看得出是TA），每篇的回帖里也要有几位角色本人出来回复或楼中楼互动，不要整篇都是NPC。此外这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友也可以发帖回帖；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
 }
 function forumReply(r) { const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; if (r && r.tr && biOn()) o.tr = stripNarr(String(r.tr)); return o; }
 // 1.4.4 外国人物发帖 / 回帖用母语，另给 tr 中文翻译
@@ -304,7 +319,8 @@ async function genForum(opt) {
     const who = auto ? '' : opt.author;
     const kind = opt && opt.kind && FORUM_KINDS.some(k => k[0] === opt.kind) ? opt.kind : '帖子';
     const kd = (FORUM_KINDS.find(k => k[0] === kind) || [])[1] || '';
-    const whoDesc = auto ? `发帖人由你从「${ch.name}」本人、TA的联系人和这个世界里的 NPC 中挑一个合适的（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
+    const mains = forumCast(); const mainS = mains.length ? mains.join('、') : ch.name;
+    const whoDesc = auto ? `发帖人由你挑：优先（大约一半以上的概率）是手机里的某个角色（${mainS}）本人，每次随机换不同的角色，其次是这个世界里的 NPC（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : mains.includes(who) ? '（角色本人）' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
     const j = await llmJSON(baseSystem(), `生成一篇论坛「${kind}」${kd ? '（' + kd + '）' : ''}（像匿名论坛/贴吧的帖子），${whoDesc}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
@@ -324,7 +340,7 @@ async function genForumBatch(kinds, poster) {
 各类型的写法：
 ${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
 内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
-${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】每篇的发帖人从角色本人、联系人和世界里的 NPC 里挑，不要写成“我”/用户本人。\n'}${forumWhoRule()}
+${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】至少一半的帖子由手机里的角色（' + (forumCast().join('、') || (curChar() || {}).name || 'TA') + '）本人发，不同帖子换不同角色（可用小号/匿名口吻），其余由世界里的 NPC 发，不要写成“我”/用户本人。\n'}${forumWhoRule()}
 ${forumLangRule(poster ? [poster] : [])}${fitRule()}
 JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"正文中文翻译，只有外国人发帖才写","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
     const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];

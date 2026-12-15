@@ -103,12 +103,19 @@ let forumKind = '';
 function forumPosterSheet(cb) {
     const ch = curChar() || {}; const u = curUser() || {};
     const seen = new Set(); const items = [{ label: 'AI挑选（角色 / 联系人 / NPC）', fn: () => cb({ name: '', label: 'AI挑选' }) }];
-    allPeople().filter(p => p && p.name && !p.isUser).forEach(p => {
-        if (seen.has(p.name)) return; seen.add(p.name);
+    // 1.4.6 先列所有角色（角色卡 + 手机里的所有联系人），再列「我」和自定义 NPC
+    forumMains().forEach(n => { if (seen.has(n)) return; seen.add(n); items.push({ label: n + '（角色）', fn: () => cb({ name: n, isUser: false, label: n }) }); });
+    let meItem = null;
+    allPeople().filter(p => p && p.name).forEach(p => {
+        if (seen.has(p.name)) return;
         const me = p.owner && ch.isMe;
-        items.push({ label: p.name + (p.owner ? (me ? '（我）' : '（角色）') : ''), fn: () => cb({ name: p.name, isUser: me, label: p.name }) });
+        if (me) { seen.add(p.name); meItem = { label: p.name + '（我）', fn: () => cb({ name: p.name, isUser: true, label: p.name }) }; return; }
+        if (p.isUser) return;
+        seen.add(p.name);
+        items.push({ label: p.name + (p.owner ? '（角色）' : ''), fn: () => cb({ name: p.name, isUser: false, label: p.name }) });
     });
-    if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
+    if (meItem) items.push(meItem);
+    else if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
     items.push({ label: '其他NPC（自己填名字）', fn: async () => { const r = await dialog({ title: '谁来发帖', fields: [{ k: 'v', ph: 'NPC 名字，如：楼下咖啡店老板' }], ok: '确定' }); if (r && r.v && r.v.trim()) cb({ name: clip(r.v.trim(), 16).replace(/…$/, ''), label: r.v.trim() }); } });
     actionSheet(items);
 }
