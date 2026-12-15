@@ -21,9 +21,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.5', d: '2026-12-16', items: ['表情包：文字中间夹的「[表情包]xx」「[表情:xx]」「（表情包xx）」拆开，文字单独一条，表情变成真表情包；旧消息里的也会自动修好', '删掉角色发的纯数字气泡（如「20」「15」），旧消息里的也清掉', '撤掉 1.5.4 每个聊天单独的「通知栏」开关；改为在聊天右上角 ≡ 菜单里「通知栏：已开启 / 已关闭」一键开关（私聊、群聊都有）；设置 → 聊天 →「通知栏」照旧'] },
     { v: '1.5.4', d: '2026-12-15', items: ['每个聊天自己的「通知栏」开关：私聊在 TA的设定 →「关系」→「通知栏」，群聊在 群聊设置 →「通知栏」，开启 / 隐藏（默认开启）。开启时TA的消息一条一条出现在下拉通知栏里（开了「合并显示」就合并）；隐藏后这个聊天的消息不进通知栏，在这个聊天里也拉不出通知栏。设置 → 聊天 →「通知栏」保留为总开关，总开关隐藏时哪里都打不开'] },
     { v: '1.5.3', d: '2026-12-15', items: ['第一次进入某个角色的聊天（还没生成聊天记录、也没设过语言）时，先弹出语言选择：中文 / English / 日本語 / 한국어 / Français / Deutsch / Español / Русский / 其他自填 / AI按角色卡判断，选好后才生成聊天记录；每个角色单独保存，之后可在「TA的设定 → 角色母语」里改', '修复聊天里外语消息又没有中文翻译的问题：外语角色每条消息原文在上、中文翻译在下；模型漏翻的行会自动一次性补译并保存'] },
     { v: '1.5.2', d: '2026-12-15', items: ['世界书：修复条目被错误显示成「酒馆里已禁用」、默认全关的问题。现在所有条目（包括常驻）默认全部开启，不会再自动关闭任何条目，想关哪条自己关；旧版被错误关掉的条目会自动恢复为开启', '预设：酒馆里开着的条目默认开启（思维链/状态栏类也不再自动关，输出里的思考过程和状态栏仍会删掉）', '线下剧情背景：每次都读酒馆当前聊天的最新内容（当前选中的那条回复），带最近约 20 条剧情；明确要求「线下当前关系/状态以此为准，线上聊天须与之一致」，线下还是前任/冷战时手机里不会再表现成别的关系'] },
@@ -805,7 +806,7 @@ const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其
 说话人：消息文字
 特殊消息写在冒号后面，格式：
 [图片]图片里拍的是什么
-[表情包]表情包的描述（想发表情就单独一行这样写，会真的发出一个表情包；不要在文字里写（委屈）[委屈][表情:委屈] 这类括号表情或动作）
+[表情包]表情包的描述（想发表情必须单独占一行、冒号后面直接以[表情包]开头，会真的发出一个表情包；严禁把[表情包]写在文字中间或末尾，严禁在文字里写（委屈）[委屈][表情:委屈] 这类括号表情或动作；不要发只有数字的消息）
 [红包]红包上的祝福语
 [转账]金额|转账备注
 [位置]地点名称
@@ -823,6 +824,39 @@ function stripNarr(t) {
 const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall', '拍一拍': 'pat', '拍拍': 'pat', '领红包': 'hbget', '领取红包': 'hbget', '收款': 'tfok', '确认收款': 'tfok', '收下': 'tfok', '退还': 'tfback', '退回': 'tfback' };
 const TAGK = ['pat', 'hbget', 'tfok', 'tfback'];   // 1.3.8 互动标签：只在聊天回复里处理
 const EMO_RE = /[\[［【]\s*(?:(?:表情包?|贴纸)\s*[:：]\s*)?([\u4e00-\u9fa5]{1,5})\s*[\]］】]/g;   // 1.4.4 文字里夹的括号表情
+// 1.5.5 文字中间夹的表情标记：[表情包]xx / [表情:xx] / （表情包xx）
+const STK_MID = /[\[【［]\s*(?:表情包?|贴纸|sticker)\s*(?:[:：]\s*[^\]】］]{0,20})?[\]】］]|[（(]\s*(?:表情包?|贴纸)\s*[:：]?[^）)]{0,20}[）)]/i;
+const NUM_ONLY = /^[\s\d.,，。:：#、]+$/;   // 1.5.5 纯数字气泡（表情序号残留等）一律不要
+function stkDesc(t) { return String(t || '').replace(/^[\[【［（(]\s*(?:表情包?|贴纸|sticker)\s*[:：]?\s*/i, '').replace(/[\]】］）)]/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 20) || '表情包'; }
+// 把一条文字拆成 [文字, 表情] 片段；没有表情标记返回 null
+function splitStk(body) {
+    const m = String(body || '').match(STK_MID); if (!m) return null;
+    const before = body.slice(0, m.index).trim().replace(/^[\s…。，,.!！?？~～、]+$/, '');
+    let tail = body.slice(m.index + m[0].length).trim();
+    const inner = m[0].replace(/^[\[【［（(]\s*(?:表情包?|贴纸|sticker)\s*[:：]?\s*/i, '').replace(/[\]】］）)]\s*$/, '').trim();
+    let desc = inner, after = '';
+    if (/^[\[【［]/.test(m[0]) && !inner) { const r = splitStk(tail); if (r) { desc = tail.slice(0, tail.search(STK_MID)).trim(); after = tail.slice(tail.search(STK_MID)); } else desc = tail; }
+    else after = tail;
+    return { before, desc: stkDesc(desc), after };
+}
+// 1.5.5 旧消息清理：文字里的表情标记拆成真表情包，删掉角色的纯数字气泡
+function fixLog(log) {
+    if (!Array.isArray(log)) return log;
+    const out = []; let ch = false;
+    for (const x of log) {
+        if (!x || x.t !== 'msg' || (x.k && x.k !== 'text') || typeof x.text !== 'string') { out.push(x); continue; }
+        if (!x.me && NUM_ONLY.test(x.text)) { ch = true; continue; }
+        let t = x.text, r = splitStk(t); if (!r) { out.push(x); continue; }
+        ch = true; let first = true;
+        while (r) {
+            if (r.before && !NUM_ONLY.test(r.before)) { out.push(first ? { ...x, text: r.before } : { ...x, id: x.id ? x.id + 's' + out.length : undefined, text: r.before, quote: undefined, tr: undefined }); first = false; }
+            out.push({ t: 'msg', from: x.from, me: x.me, k: 'sticker', text: r.desc, tm: x.tm, id: x.id ? x.id + 'k' + out.length : undefined, u: x.u });
+            t = r.after; r = splitStk(t);
+            if (!r && t && !NUM_ONLY.test(t)) out.push({ ...x, id: x.id ? x.id + 't' + out.length : undefined, text: t, quote: undefined, tr: undefined });
+        }
+    }
+    return ch ? out : log;
+}
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
@@ -830,7 +864,8 @@ function parseLog(text, meNames, opt) {
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
     const lines = (nat ? natNorm(text) : String(text || '')).replace(/```\w*/g, '').split(/\r?\n/);
-    for (let raw of lines) {
+    for (let li = 0; li < lines.length; li++) {
+        const raw = lines[li];
         let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
         if (!line) continue;
         let m = line.match(/^#\s*时间\s*[:：]?\s*(.+)$/) || line.match(/^[—\-=]{2,}\s*(.+?)\s*[—\-=]{2,}$/);
@@ -850,6 +885,8 @@ function parseLog(text, meNames, opt) {
         body = body.replace(/[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/gi, (m0, q) => { if (!item.qRaw && q.trim()) item.qRaw = q.replace(/^["“「『]|["”」』]$/g, '').trim(); return ''; }).trim();
         if (!body) continue;
         const isNat = !!(nat && nat(who, item.me));
+        // 1.5.5 文字中间的 [表情包]xx / [表情:xx] / （表情包xx）：文字单独一条，表情变成真表情包
+        { const r = splitStk(body); if (r && (r.before || !/^[\[【［]/.test(body))) { const add = []; if (r.before) add.push(`${who}：${r.before}`); add.push(`${who}：[表情包]${r.desc}`); if (r.after) add.push(`${who}：${r.after}`); lines.splice(li + 1, 0, ...add); continue; } }
         // 1.4.4 [表情:委屈] / [表情包：委屈] → 真的表情包
         const em = body.match(/^[\[【［]\s*(?:表情包?|贴纸|sticker)\s*[:：]\s*([^\]】］]{0,20})[\]】］]\s*$/i);
         if (em) { item.k = 'sticker'; item.text = stripNarr(em[1]) || '表情包'; out.push(item); continue; }
@@ -873,6 +910,7 @@ function parseLog(text, meNames, opt) {
         body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) { if (emo) out.push({ t: 'msg', from: who, me: item.me, k: 'sticker', text: emo }); continue; }
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
+        if (NUM_ONLY.test(body) && !item.me) continue;   // 1.5.5 纯数字气泡不要
         item.k = 'text'; item.text = body;
         const pv = out[out.length - 1];
         if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; if (emo) pv._emo = pv._emo || emo; continue; }   // 翻译另起了一行

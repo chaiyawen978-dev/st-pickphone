@@ -27,12 +27,6 @@ function viewingChat(id) {
 // o: { cid, kind: 'msg' | 'call' | 'bday', title, text, care, mute, avp }
 function ppNotify(o) {
     if (!D) return null;
-    // 1.5.4 这个聊天关了通知栏：不进通知栏（横幅照常）
-    if (o.cid && (o.kind === 'msg' || o.kind === 'call') && chatShadeOff(o.cid)) {
-        const n0 = { id: uid(), cid: o.cid, kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
-        if (!n0.mute && !viewingChat(n0.cid) && o.banner !== false) headsUp(n0, o.sound !== false);
-        return n0;
-    }
     let n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
     const L = notifsOf();
     // 1.4.4 设置里开了「合并显示」：同一个人连着发的并到最上面那条里
@@ -96,13 +90,20 @@ const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态�
 const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
 // 1.5.1 设置 → 聊天 →「通知栏」隐藏时：完全不能打开（无下拉、无点击、无顶部小横条）
-// 1.5.4 每个聊天自己的「通知栏」开关（TA的设定 / 群聊设置）：D.noshade = { 聊天id: 时间 }，默认开启
-function chatShadeOff(c) { const id = c && typeof c === 'object' ? c.id : c; return !!(id && D && (D.noshade || {})[id]); }
-function curChatId() { for (let i = stack.length - 1; i >= 0; i--) { if (stack[i].el._chatId) return stack[i].el._chatId; } return ''; }
-function shadeGlobalOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
-// 全局隐藏 = 总开关，到处都打不开；当前在某个关了通知栏的聊天里，也打不开
-function shadeOff() { if (shadeGlobalOff()) return true; try { return chatShadeOff(curChatId()); } catch (e) { return false; } }
-function shadeApply() { if (!root) return; root.classList.toggle('pp-noshade', shadeOff()); if (shadeOff()) { const sh = root.querySelector('.pp-shade'); if (sh) sh.remove(); shDrag = null; } }
+// 1.5.5 手机上酒馆设置是延迟保存的，关掉网页可能没存上 → 再打开通知栏又能拉：同时立刻写一份到 localStorage，两处任一为关就算关
+const SHADE_LS = 'pp:shadeOff';
+function shadeOff() { let a = false, b = false; try { a = S().shadeOff === true; } catch (e) { /* ignore */ } try { b = localStorage.getItem(SHADE_LS) === '1'; } catch (e) { /* ignore */ } if (b && !a) { try { S().shadeOff = true; } catch (e) { /* ignore */ } } return a || b; }
+function setShadeOff(off) {
+    try { S().shadeOff = !!off; saveSettings(); } catch (e) { /* ignore */ }
+    try { if (off) localStorage.setItem(SHADE_LS, '1'); else localStorage.removeItem(SHADE_LS); } catch (e) { /* ignore */ }
+    shadeApply();
+}
+function shadeApply() {
+    if (!root) return; const off = shadeOff();
+    root.classList.toggle('pp-noshade', off);
+    const pull = root.querySelector('.pp-shade-pull'); if (pull) pull.style.display = off ? 'none' : '';
+    if (off) { root.querySelectorAll('.pp-shade').forEach(sh => sh.remove()); shDrag = null; }
+}
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
 // 按 0-1 的进度摆放面板和背后的暗层（拖动时不要动画）
@@ -192,8 +193,8 @@ function mountShade() {
     scr.addEventListener('touchcancel', tEnd, { passive: true });
     // 鼠标（电脑上）：按住下拉把手往下拖
     let my = null;
-    pull.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || mini() || shadeEl()) return; my = e.clientY; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-    pull.addEventListener('pointermove', e => { if (my == null) return; if (!shDrag) { if (e.clientY - my > 4) shadeBegin(my, 'open'); else return; } shadeMove(e.clientY); });
+    pull.addEventListener('pointerdown', e => { if (shadeOff() || e.pointerType === 'touch' || Date.now() - lastTouch < 800 || mini() || shadeEl()) return; my = e.clientY; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+    pull.addEventListener('pointermove', e => { if (my == null || shadeOff()) return; if (!shDrag) { if (e.clientY - my > 4) shadeBegin(my, 'open'); else return; } shadeMove(e.clientY); });
     const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     pull.addEventListener('pointerup', pEnd); pull.addEventListener('pointercancel', pEnd);
     // 轻点把手：直接展开

@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.5', d: '2026-12-16', items: ['表情包：文字中间夹的「[表情包]xx」「[表情:xx]」「（表情包xx）」拆开，文字单独一条，表情变成真表情包；旧消息里的也会自动修好', '删掉角色发的纯数字气泡（如「20」「15」），旧消息里的也清掉', '撤掉 1.5.4 每个聊天单独的「通知栏」开关；改为在聊天右上角 ≡ 菜单里「通知栏：已开启 / 已关闭」一键开关（私聊、群聊都有）；设置 → 聊天 →「通知栏」照旧'] },
     { v: '1.5.4', d: '2026-12-15', items: ['每个聊天自己的「通知栏」开关：私聊在 TA的设定 →「关系」→「通知栏」，群聊在 群聊设置 →「通知栏」，开启 / 隐藏（默认开启）。开启时TA的消息一条一条出现在下拉通知栏里（开了「合并显示」就合并）；隐藏后这个聊天的消息不进通知栏，在这个聊天里也拉不出通知栏。设置 → 聊天 →「通知栏」保留为总开关，总开关隐藏时哪里都打不开'] },
     { v: '1.5.3', d: '2026-12-15', items: ['第一次进入某个角色的聊天（还没生成聊天记录、也没设过语言）时，先弹出语言选择：中文 / English / 日本語 / 한국어 / Français / Deutsch / Español / Русский / 其他自填 / AI按角色卡判断，选好后才生成聊天记录；每个角色单独保存，之后可在「TA的设定 → 角色母语」里改', '修复聊天里外语消息又没有中文翻译的问题：外语角色每条消息原文在上、中文翻译在下；模型漏翻的行会自动一次性补译并保存'] },
     { v: '1.5.2', d: '2026-12-15', items: ['世界书：修复条目被错误显示成「酒馆里已禁用」、默认全关的问题。现在所有条目（包括常驻）默认全部开启，不会再自动关闭任何条目，想关哪条自己关；旧版被错误关掉的条目会自动恢复为开启', '预设：酒馆里开着的条目默认开启（思维链/状态栏类也不再自动关，输出里的思考过程和状态栏仍会删掉）', '线下剧情背景：每次都读酒馆当前聊天的最新内容（当前选中的那条回复），带最近约 20 条剧情；明确要求「线下当前关系/状态以此为准，线上聊天须与之一致」，线下还是前任/冷战时手机里不会再表现成别的关系'] },
@@ -825,7 +826,7 @@ const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其
 说话人：消息文字
 特殊消息写在冒号后面，格式：
 [图片]图片里拍的是什么
-[表情包]表情包的描述（想发表情就单独一行这样写，会真的发出一个表情包；不要在文字里写（委屈）[委屈][表情:委屈] 这类括号表情或动作）
+[表情包]表情包的描述（想发表情必须单独占一行、冒号后面直接以[表情包]开头，会真的发出一个表情包；严禁把[表情包]写在文字中间或末尾，严禁在文字里写（委屈）[委屈][表情:委屈] 这类括号表情或动作；不要发只有数字的消息）
 [红包]红包上的祝福语
 [转账]金额|转账备注
 [位置]地点名称
@@ -843,6 +844,39 @@ function stripNarr(t) {
 const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall', '拍一拍': 'pat', '拍拍': 'pat', '领红包': 'hbget', '领取红包': 'hbget', '收款': 'tfok', '确认收款': 'tfok', '收下': 'tfok', '退还': 'tfback', '退回': 'tfback' };
 const TAGK = ['pat', 'hbget', 'tfok', 'tfback'];   // 1.3.8 互动标签：只在聊天回复里处理
 const EMO_RE = /[\[［【]\s*(?:(?:表情包?|贴纸)\s*[:：]\s*)?([\u4e00-\u9fa5]{1,5})\s*[\]］】]/g;   // 1.4.4 文字里夹的括号表情
+// 1.5.5 文字中间夹的表情标记：[表情包]xx / [表情:xx] / （表情包xx）
+const STK_MID = /[\[【［]\s*(?:表情包?|贴纸|sticker)\s*(?:[:：]\s*[^\]】］]{0,20})?[\]】］]|[（(]\s*(?:表情包?|贴纸)\s*[:：]?[^）)]{0,20}[）)]/i;
+const NUM_ONLY = /^[\s\d.,，。:：#、]+$/;   // 1.5.5 纯数字气泡（表情序号残留等）一律不要
+function stkDesc(t) { return String(t || '').replace(/^[\[【［（(]\s*(?:表情包?|贴纸|sticker)\s*[:：]?\s*/i, '').replace(/[\]】］）)]/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 20) || '表情包'; }
+// 把一条文字拆成 [文字, 表情] 片段；没有表情标记返回 null
+function splitStk(body) {
+    const m = String(body || '').match(STK_MID); if (!m) return null;
+    const before = body.slice(0, m.index).trim().replace(/^[\s…。，,.!！?？~～、]+$/, '');
+    let tail = body.slice(m.index + m[0].length).trim();
+    const inner = m[0].replace(/^[\[【［（(]\s*(?:表情包?|贴纸|sticker)\s*[:：]?\s*/i, '').replace(/[\]】］）)]\s*$/, '').trim();
+    let desc = inner, after = '';
+    if (/^[\[【［]/.test(m[0]) && !inner) { const r = splitStk(tail); if (r) { desc = tail.slice(0, tail.search(STK_MID)).trim(); after = tail.slice(tail.search(STK_MID)); } else desc = tail; }
+    else after = tail;
+    return { before, desc: stkDesc(desc), after };
+}
+// 1.5.5 旧消息清理：文字里的表情标记拆成真表情包，删掉角色的纯数字气泡
+function fixLog(log) {
+    if (!Array.isArray(log)) return log;
+    const out = []; let ch = false;
+    for (const x of log) {
+        if (!x || x.t !== 'msg' || (x.k && x.k !== 'text') || typeof x.text !== 'string') { out.push(x); continue; }
+        if (!x.me && NUM_ONLY.test(x.text)) { ch = true; continue; }
+        let t = x.text, r = splitStk(t); if (!r) { out.push(x); continue; }
+        ch = true; let first = true;
+        while (r) {
+            if (r.before && !NUM_ONLY.test(r.before)) { out.push(first ? { ...x, text: r.before } : { ...x, id: x.id ? x.id + 's' + out.length : undefined, text: r.before, quote: undefined, tr: undefined }); first = false; }
+            out.push({ t: 'msg', from: x.from, me: x.me, k: 'sticker', text: r.desc, tm: x.tm, id: x.id ? x.id + 'k' + out.length : undefined, u: x.u });
+            t = r.after; r = splitStk(t);
+            if (!r && t && !NUM_ONLY.test(t)) out.push({ ...x, id: x.id ? x.id + 't' + out.length : undefined, text: t, quote: undefined, tr: undefined });
+        }
+    }
+    return ch ? out : log;
+}
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
@@ -850,7 +884,8 @@ function parseLog(text, meNames, opt) {
     const out = [];
     const me = new Set(['我', ...(meNames || [])].filter(Boolean));
     const lines = (nat ? natNorm(text) : String(text || '')).replace(/```\w*/g, '').split(/\r?\n/);
-    for (let raw of lines) {
+    for (let li = 0; li < lines.length; li++) {
+        const raw = lines[li];
         let line = raw.trim().replace(/^[-*•\d.、]+\s*(?=\S)/, m => /^\d+[.、]/.test(m) || /^[-*•]/.test(m) ? '' : m);
         if (!line) continue;
         let m = line.match(/^#\s*时间\s*[:：]?\s*(.+)$/) || line.match(/^[—\-=]{2,}\s*(.+?)\s*[—\-=]{2,}$/);
@@ -870,6 +905,8 @@ function parseLog(text, meNames, opt) {
         body = body.replace(/[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/gi, (m0, q) => { if (!item.qRaw && q.trim()) item.qRaw = q.replace(/^["“「『]|["”」』]$/g, '').trim(); return ''; }).trim();
         if (!body) continue;
         const isNat = !!(nat && nat(who, item.me));
+        // 1.5.5 文字中间的 [表情包]xx / [表情:xx] / （表情包xx）：文字单独一条，表情变成真表情包
+        { const r = splitStk(body); if (r && (r.before || !/^[\[【［]/.test(body))) { const add = []; if (r.before) add.push(`${who}：${r.before}`); add.push(`${who}：[表情包]${r.desc}`); if (r.after) add.push(`${who}：${r.after}`); lines.splice(li + 1, 0, ...add); continue; } }
         // 1.4.4 [表情:委屈] / [表情包：委屈] → 真的表情包
         const em = body.match(/^[\[【［]\s*(?:表情包?|贴纸|sticker)\s*[:：]\s*([^\]】］]{0,20})[\]】］]\s*$/i);
         if (em) { item.k = 'sticker'; item.text = stripNarr(em[1]) || '表情包'; out.push(item); continue; }
@@ -893,6 +930,7 @@ function parseLog(text, meNames, opt) {
         body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
         if (!body) { if (emo) out.push({ t: 'msg', from: who, me: item.me, k: 'sticker', text: emo }); continue; }
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
+        if (NUM_ONLY.test(body) && !item.me) continue;   // 1.5.5 纯数字气泡不要
         item.k = 'text'; item.text = body;
         const pv = out[out.length - 1];
         if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; if (emo) pv._emo = pv._emo || emo; continue; }   // 翻译另起了一行
@@ -1002,6 +1040,7 @@ async function loadData() {
     if (!d || typeof d !== 'object') d = blankData(ch);
     const b = blankData(ch);
     for (const k in b) if (d[k] === undefined) d[k] = b[k];
+    try { for (const c of [...(d.contacts || []), ...(d.groups || []), ...(d.extra || [])]) if (c && Array.isArray(c.log)) c.log = fixLog(c.log); } catch (e) { /* ignore */ }   // 1.5.5 旧消息清理
     D = d; DKEY = key;
     return D;
 }
@@ -1836,14 +1875,12 @@ function push(build, cls = '') {
     const entry = { el: pg, onPop: null };
     stack.push(entry);
     build(pg, entry);
-    try { shadeApply(); } catch (er) { /* ignore */ }
     requestAnimationFrame(() => pg.classList.add('pp-in'));
     return entry;
 }
 function pop() {
     const e = stack.pop(); if (!e) return;
     if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ }
-    try { shadeApply(); } catch (er) { /* ignore */ }
     e.el.classList.remove('pp-in');
     setTimeout(() => e.el.remove(), 260);
 }
@@ -2158,6 +2195,7 @@ function openChat(c) {
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
             ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
+            { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: regenMenu },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
@@ -3728,12 +3766,11 @@ function drawSettingTab(p, body) {
     body.innerHTML = `<div class="pp-st">
 <h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || (isOwnerP(p) && natIsUser(p)) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
-<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('shade', '通知栏', '开启：TA的消息会出现在下拉通知栏；隐藏：不进通知栏，在这个聊天里也拉不出通知栏', !chatShadeOff(p))}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
+<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
     body.querySelectorAll('input[data-fl]').forEach(i => i.addEventListener('change', async () => {
         const k = i.dataset.fl, on = i.checked;
         if (k === 'block' && on) { const ok = await dialog({ title: '加入黑名单', text: `加入黑名单后，你将不再收到「${dn(p)}」的消息和来电。`, ok: '加入' }); if (!ok) { i.checked = false; return; } }
-        if (k === 'shade') { setFlag('noshade', p, !on); try { shadeApply(); } catch (er) { /* ignore */ } return toast(on ? '已开启通知栏：TA的消息会出现在通知栏' : '已隐藏通知栏：TA的消息不进通知栏，这个聊天里也拉不出来'); }
         setFlag(k, p, on);
         if (k === 'care' && on) tlAdd(p.id, 'care', '设为特别关心', '', 'care');
         toast({ care: on ? '已设为特别关心' : '已取消特别关心', dnd: on ? '已开启消息免打扰' : '已关闭消息免打扰', block: on ? '已加入黑名单' : '已移出黑名单' }[k]);
@@ -3946,7 +3983,7 @@ function replyRules(c) {
     if (!c || c.group) return '';
     const cs = csOf(c); const nm = pName(c); const r = [];
     r.push(cs.mode === 'story' ? `聊天模式：剧情模式——「${nm}」的消息里可以带简短的（）动作或表情，如（笑）（揉了揉眉心），一条消息最多一处、十个字以内，写在消息文字里；仍然全部是线上消息，不写旁白和叙述句。` : `聊天模式：简洁模式——只写纯台词，像真人在手机上打字，不要任何（）动作、表情或神态说明。`);
-    r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包（[表情包]描述）。` : `「${nm}」不发表情包。`);
+    r.push(cs.emoji ? `「${nm}」偶尔可以回一个表情包：单独一行写「${nm}：[表情包]描述」，不要把[表情包]写在文字中间或末尾。` : `「${nm}」不发表情包。`);
     const stt = storyTime();
     if (cs.timeAware && stt) r.push(`现在是酒馆剧情里的「${stt.text}」，回复要符合这个时间（以剧情时间为准，不看真实时间）。`);
     else if (cs.timeAware) r.push(`现在的真实时间是 ${nowStr()}，回复要符合这个时间（深夜、清晨、饭点、工作日或周末）。`);
@@ -4645,7 +4682,7 @@ function openGroupSettings(g, onChange) {
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list"><button type="button" class="pp-set-link pp-gs-all-m">群成员<span class="pp-set-v">共${keys.length}人 · 查看全部</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-gs-ms">${keys.slice(0, SHOW).map(k => gMemberRowHTML(g, k)).join('')}</div>${mine === 'owner' ? `<button type="button" class="pp-gs-m pp-gs-inv"><i class="pp-gs-plus">${I.plus}</i><span class="pp-gs-n"><b>邀请成员</b></span></button>` : ''}</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
-<div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>通知栏<small class="pp-set-sub">开启：群消息会出现在下拉通知栏；隐藏：不进通知栏，在群里也拉不出通知栏</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-shade" ${chatShadeOff(g) ? '' : 'checked'}><i></i></label></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
             pg.querySelector('.pp-gs-all').addEventListener('change', e => { if (!gCan(g, GME, null, 'muteAll')) { e.target.checked = !!g.muteAll; return toast('只有群主和管理员可以全员禁言'); } gMuteAll(g, e.target.checked); after(); });
@@ -4655,7 +4692,6 @@ function openGroupSettings(g, onChange) {
             const inv = pg.querySelector('.pp-gs-inv'); if (inv) inv.addEventListener('click', () => gOpenInvite(g, after));
             const ban = pg.querySelector('.pp-gs-ban'); if (ban) ban.addEventListener('click', () => openGroupBan(g, after));
             pg.querySelector('.pp-gs-dnd').addEventListener('change', e => { setFlag('dnd', g, e.target.checked); toast(e.target.checked ? '已开启消息免打扰' : '已关闭消息免打扰'); refreshTab(); });
-            pg.querySelector('.pp-gs-shade').addEventListener('change', e => { setFlag('noshade', g, !e.target.checked); try { shadeApply(); } catch (er) { /* ignore */ } toast(e.target.checked ? '已开启通知栏：群消息会出现在通知栏' : '已隐藏通知栏：群消息不进通知栏，群里也拉不出来'); });
             pg.querySelector('.pp-gs-notice').addEventListener('click', () => editNotice(g, after));
         };
         const after = () => { if (pg.isConnected) draw(); refreshTab(); if (onChange) onChange(); };
@@ -5549,12 +5585,6 @@ function viewingChat(id) {
 // o: { cid, kind: 'msg' | 'call' | 'bday', title, text, care, mute, avp }
 function ppNotify(o) {
     if (!D) return null;
-    // 1.5.4 这个聊天关了通知栏：不进通知栏（横幅照常）
-    if (o.cid && (o.kind === 'msg' || o.kind === 'call') && chatShadeOff(o.cid)) {
-        const n0 = { id: uid(), cid: o.cid, kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
-        if (!n0.mute && !viewingChat(n0.cid) && o.banner !== false) headsUp(n0, o.sound !== false);
-        return n0;
-    }
     let n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
     const L = notifsOf();
     // 1.4.4 设置里开了「合并显示」：同一个人连着发的并到最上面那条里
@@ -5618,13 +5648,20 @@ const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态�
 const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
 // 1.5.1 设置 → 聊天 →「通知栏」隐藏时：完全不能打开（无下拉、无点击、无顶部小横条）
-// 1.5.4 每个聊天自己的「通知栏」开关（TA的设定 / 群聊设置）：D.noshade = { 聊天id: 时间 }，默认开启
-function chatShadeOff(c) { const id = c && typeof c === 'object' ? c.id : c; return !!(id && D && (D.noshade || {})[id]); }
-function curChatId() { for (let i = stack.length - 1; i >= 0; i--) { if (stack[i].el._chatId) return stack[i].el._chatId; } return ''; }
-function shadeGlobalOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
-// 全局隐藏 = 总开关，到处都打不开；当前在某个关了通知栏的聊天里，也打不开
-function shadeOff() { if (shadeGlobalOff()) return true; try { return chatShadeOff(curChatId()); } catch (e) { return false; } }
-function shadeApply() { if (!root) return; root.classList.toggle('pp-noshade', shadeOff()); if (shadeOff()) { const sh = root.querySelector('.pp-shade'); if (sh) sh.remove(); shDrag = null; } }
+// 1.5.5 手机上酒馆设置是延迟保存的，关掉网页可能没存上 → 再打开通知栏又能拉：同时立刻写一份到 localStorage，两处任一为关就算关
+const SHADE_LS = 'pp:shadeOff';
+function shadeOff() { let a = false, b = false; try { a = S().shadeOff === true; } catch (e) { /* ignore */ } try { b = localStorage.getItem(SHADE_LS) === '1'; } catch (e) { /* ignore */ } if (b && !a) { try { S().shadeOff = true; } catch (e) { /* ignore */ } } return a || b; }
+function setShadeOff(off) {
+    try { S().shadeOff = !!off; saveSettings(); } catch (e) { /* ignore */ }
+    try { if (off) localStorage.setItem(SHADE_LS, '1'); else localStorage.removeItem(SHADE_LS); } catch (e) { /* ignore */ }
+    shadeApply();
+}
+function shadeApply() {
+    if (!root) return; const off = shadeOff();
+    root.classList.toggle('pp-noshade', off);
+    const pull = root.querySelector('.pp-shade-pull'); if (pull) pull.style.display = off ? 'none' : '';
+    if (off) { root.querySelectorAll('.pp-shade').forEach(sh => sh.remove()); shDrag = null; }
+}
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
 // 按 0-1 的进度摆放面板和背后的暗层（拖动时不要动画）
@@ -5714,8 +5751,8 @@ function mountShade() {
     scr.addEventListener('touchcancel', tEnd, { passive: true });
     // 鼠标（电脑上）：按住下拉把手往下拖
     let my = null;
-    pull.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || mini() || shadeEl()) return; my = e.clientY; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-    pull.addEventListener('pointermove', e => { if (my == null) return; if (!shDrag) { if (e.clientY - my > 4) shadeBegin(my, 'open'); else return; } shadeMove(e.clientY); });
+    pull.addEventListener('pointerdown', e => { if (shadeOff() || e.pointerType === 'touch' || Date.now() - lastTouch < 800 || mini() || shadeEl()) return; my = e.clientY; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+    pull.addEventListener('pointermove', e => { if (my == null || shadeOff()) return; if (!shDrag) { if (e.clientY - my > 4) shadeBegin(my, 'open'); else return; } shadeMove(e.clientY); });
     const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     pull.addEventListener('pointerup', pEnd); pull.addEventListener('pointercancel', pEnd);
     // 轻点把手：直接展开
@@ -6635,7 +6672,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏（总开关）</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${s.shadeOff === true ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -6734,7 +6771,7 @@ ${memCardHTML()}
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');
         });
         pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
-        pg.querySelector('.pp-shade-t').addEventListener('change', e => { s.shadeOff = !e.target.checked; saveSettings(); try { shadeApply(); } catch (er) { /* ignore */ } toast(s.shadeOff ? '通知栏已隐藏，无法下拉打开' : '通知栏已开启'); });
+        pg.querySelector('.pp-shade-t').addEventListener('change', e => { setShadeOff(!e.target.checked); toast(shadeOff() ? '通知栏已隐藏，无法下拉打开' : '通知栏已开启'); });
         pg.querySelector('.pp-ngrp-t').addEventListener('change', e => { s.notifGroup = e.target.checked; saveSettings(); toast(s.notifGroup ? '同一个人连发的消息会合并成一条通知' : '每条消息单独一条通知'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });

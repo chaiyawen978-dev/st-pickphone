@@ -323,14 +323,12 @@ function push(build, cls = '') {
     const entry = { el: pg, onPop: null };
     stack.push(entry);
     build(pg, entry);
-    try { shadeApply(); } catch (er) { /* ignore */ }
     requestAnimationFrame(() => pg.classList.add('pp-in'));
     return entry;
 }
 function pop() {
     const e = stack.pop(); if (!e) return;
     if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ }
-    try { shadeApply(); } catch (er) { /* ignore */ }
     e.el.classList.remove('pp-in');
     setTimeout(() => e.el.remove(), 260);
 }

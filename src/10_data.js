@@ -20,6 +20,7 @@ async function loadData() {
     if (!d || typeof d !== 'object') d = blankData(ch);
     const b = blankData(ch);
     for (const k in b) if (d[k] === undefined) d[k] = b[k];
+    try { for (const c of [...(d.contacts || []), ...(d.groups || []), ...(d.extra || [])]) if (c && Array.isArray(c.log)) c.log = fixLog(c.log); } catch (e) { /* ignore */ }   // 1.5.5 旧消息清理
     D = d; DKEY = key;
     return D;
 }
