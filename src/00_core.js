@@ -21,7 +21,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.4';
+const VERSION = '1.4.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.4.4', d: '2026-12-15', items: ['论坛「让AI生成」可以选发帖人：AI挑选 / 角色 / 联系人 / NPC（可自己填名字）/ 我本人，不再总是用户发帖；批量生成也能选发帖人。新增 7 种论坛类型：日常、安利、晒图、投票、吐槽大会、同人、寻物', '送礼物：点礼物直接送给对方，不再每次弹确认框', '聊天输入框：回车 / 键盘换行键只换行，不会自动发送；只有点「发送」按钮才发出去，对方也只在你点发送后才回复', '通知栏：只有从屏幕最上沿（状态栏）往下拉、而且明显是竖直下拉才会拉出来，横划和滑动内容不再误触', '酒馆同步改成纯线上：不再把酒馆台词 / 状态栏搬进手机聊天（去掉了「把酒馆聊天带进手机」），酒馆剧情只作为背景知识，角色在线上聊天里可以自然提起线下发生的事；手机内容也不会写进酒馆。设置里「线下剧情作背景」默认开，关掉就完全不读酒馆', '外国角色说自己的语言：聊天、打电话、论坛发帖回帖都按角色卡 / 母语设置来，不再默认说中文；开了双语翻译时下面带中文翻译', '通知栏默认每条消息单独一条通知；设置 → 聊天 →「通知栏同一人的消息合并显示」可改成合并', '表情包：角色想发表情会真的发一个表情包，文字里不再出现「[委屈]」「[表情:委屈]」这类括号表情'] },
@@ -223,6 +223,7 @@ function S() {
     if (typeof s.wi.on !== 'boolean') s.wi.on = false;
     if (!Array.isArray(s.wi.books)) s.wi.books = [];
     if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
+    if (!s.api.pOv || typeof s.api.pOv !== 'object') s.api.pOv = {};
     if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
     if (!Number.isFinite(s.miniW)) s.miniW = 250;
     if (!Number.isFinite(s.miniH)) s.miniH = 470;
@@ -295,15 +296,43 @@ async function wiEntries(book, force) {
     const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
     if (!f) return [];
     let d = null; try { d = await f(book); } catch (e) { d = null; }
-    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String) : [], content: e.content, disable: !!e.disable })) : [];
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String).filter(k => k.trim()) : [], content: e.content, disable: !!e.disable, constant: !!e.constant, order: +e.order || 100, depth: +e.scanDepth > 0 ? +e.scanDepth : 0, cs: !!e.caseSensitive })) : [];
     wiCache[book] = arr; return arr;
 }
 async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
-function wiText(cn) {
-    const w = S().wi; if (!w.on) return '';
-    const out = [];
-    for (const b of w.books) { const off = w.off[b] || []; (wiCache[b] || []).forEach(e => { if (!off.includes(e.uid) && !e.disable) out.push(sub(e.content, cn)); }); }
-    return clip(out.join('\n'), 5000);
+// 1.4.5 世界书像酒馆一样按关键词触发：只注入「常驻(蓝灯)」+ 关键词出现在最近剧情/上下文里的条目，不再整本塞进去
+let wiLast = { at: 0, hits: [] };   // 最近一次生成实际用到的条目（设置页显示用）
+function wiKeyHit(k, txt, cs) {
+    k = String(k || '').trim(); if (!k) return false;
+    const m = k.match(/^\/(.+)\/([gimsuy]*)$/);
+    if (m) { try { return new RegExp(m[1], m[2].replace('g', '')).test(txt); } catch (e) { return false; } }
+    return cs ? txt.includes(k) : txt.toLowerCase().includes(k.toLowerCase());
+}
+function wiScanText(extra, depth) {
+    const all = stMsgs().slice(-(depth || 4)).map(m => stPlain(m.mes)).join('\n');
+    return all + '\n' + (extra || '');
+}
+function wiTriggered(cn, extra) {
+    const w = S().wi; if (!w.on) return [];
+    const base = wiScanText(extra, 4); const hits = [];
+    for (const b of w.books) {
+        const off = w.off[b] || [];
+        (wiCache[b] || []).forEach(e => {
+            if (off.includes(e.uid) || e.disable) return;
+            let why = '';
+            if (e.constant) why = '常驻';
+            else { const txt = e.depth && e.depth !== 4 ? wiScanText(extra, e.depth) : base; const k = e.keys.find(x => wiKeyHit(x, txt, e.cs)); if (k) why = k; }
+            if (why) hits.push({ book: b, uid: e.uid, name: e.name, why, order: e.order, content: e.content });
+        });
+    }
+    hits.sort((a, b) => a.order - b.order);
+    return hits;
+}
+function wiText(cn, extra) {
+    const hits = wiTriggered(cn, [cn, extra].filter(Boolean).join('\n'));
+    wiLast = { at: Date.now(), hits: hits.map(h => ({ book: h.book, uid: h.uid, name: h.name, why: h.why })) };
+    if (!hits.length) return '';
+    return clip(hits.map(h => sub(h.content, cn)).join('\n'), 3000);
 }
 let personaMod = null;
 try { import(stUrl('scripts/personas.js')).then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
@@ -611,22 +640,35 @@ function cleanAI(t) {
     return t.trim();
 }
 const PP_SKIP_RE = /思维链|思考|cot|chain.?of.?thought|think|reason|状态栏|状态|status|state|面板|小剧场|总结|summary|变量|var/i;
-function presetText() {
+// 1.4.5 预设：显示当前用的是哪个预设，条目可单独开关（只发开着的条目）
+function presetName() { try { const st = ctx().chatCompletionSettings || {}; return String(st.preset_settings_openai || st.preset_name || '') || '当前预设'; } catch (e) { return '当前预设'; } }
+function presetItems() {
     try {
         const c = ctx(); const st = c.chatCompletionSettings || {};
-        const prompts = Array.isArray(st.prompts) ? st.prompts : []; if (!prompts.length) return '';
+        const prompts = Array.isArray(st.prompts) ? st.prompts : []; if (!prompts.length) return [];
         const po = Array.isArray(st.prompt_order) ? st.prompt_order : [];
         const ord = (po.find(x => String(x.character_id) === '100001') || po[0] || {}).order || prompts.map(p => ({ identifier: p.identifier, enabled: p.enabled !== false }));
+        const ov = (S().api.pOv || {})[presetName()] || {};
         const out = [];
         for (const o of ord) {
-            if (!o.enabled) continue;
             const p = prompts.find(x => x.identifier === o.identifier);
             if (!p || p.marker || !p.content || !String(p.content).trim()) continue;
-            if (PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '')) continue;
-            let t = String(p.content); try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
+            const skip = PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '');
+            const def = !!o.enabled && !skip;
+            out.push({ id: p.identifier, name: p.name || p.identifier, content: String(p.content), stOn: !!o.enabled, skip, on: typeof ov[p.identifier] === 'boolean' ? ov[p.identifier] : def });
+        }
+        return out;
+    } catch (e) { return []; }
+}
+function presetText() {
+    try {
+        const c = ctx(); const out = [];
+        for (const it of presetItems()) {
+            if (!it.on) continue;
+            let t = it.content; try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
             out.push(t.trim());
         }
-        return out.join('\n\n').slice(0, 12000);
+        return out.join('\n\n').slice(0, 6000);
     } catch (e) { return ''; }
 }
 function withPreset(system) {
@@ -744,7 +786,7 @@ function baseSystem(c) {
         ch.isMe ? `你在为“手机聊天记录”生成内容。设定：这是「${ch.name}」自己的手机，手机里有一款聊天 App（talkmaker）。「${u.name}」是${ch.name}联系人里很重要的人。你要写出这部手机里真实存在的内容，全部是线上的文字记录。` : `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
-        (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
+        (() => { const t = wiText(ch.name, [c && c.name, ch.scenario].filter(Boolean).join('\n')); return t ? `【世界书（本次触发的条目）】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,

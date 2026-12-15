@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.4';
+const VERSION = '1.4.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.4.4', d: '2026-12-15', items: ['论坛「让AI生成」可以选发帖人：AI挑选 / 角色 / 联系人 / NPC（可自己填名字）/ 我本人，不再总是用户发帖；批量生成也能选发帖人。新增 7 种论坛类型：日常、安利、晒图、投票、吐槽大会、同人、寻物', '送礼物：点礼物直接送给对方，不再每次弹确认框', '聊天输入框：回车 / 键盘换行键只换行，不会自动发送；只有点「发送」按钮才发出去，对方也只在你点发送后才回复', '通知栏：只有从屏幕最上沿（状态栏）往下拉、而且明显是竖直下拉才会拉出来，横划和滑动内容不再误触', '酒馆同步改成纯线上：不再把酒馆台词 / 状态栏搬进手机聊天（去掉了「把酒馆聊天带进手机」），酒馆剧情只作为背景知识，角色在线上聊天里可以自然提起线下发生的事；手机内容也不会写进酒馆。设置里「线下剧情作背景」默认开，关掉就完全不读酒馆', '外国角色说自己的语言：聊天、打电话、论坛发帖回帖都按角色卡 / 母语设置来，不再默认说中文；开了双语翻译时下面带中文翻译', '通知栏默认每条消息单独一条通知；设置 → 聊天 →「通知栏同一人的消息合并显示」可改成合并', '表情包：角色想发表情会真的发一个表情包，文字里不再出现「[委屈]」「[表情:委屈]」这类括号表情'] },
@@ -243,6 +243,7 @@ function S() {
     if (typeof s.wi.on !== 'boolean') s.wi.on = false;
     if (!Array.isArray(s.wi.books)) s.wi.books = [];
     if (!s.wi.off || typeof s.wi.off !== 'object') s.wi.off = {};
+    if (!s.api.pOv || typeof s.api.pOv !== 'object') s.api.pOv = {};
     if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
     if (!Number.isFinite(s.miniW)) s.miniW = 250;
     if (!Number.isFinite(s.miniH)) s.miniH = 470;
@@ -315,15 +316,43 @@ async function wiEntries(book, force) {
     const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
     if (!f) return [];
     let d = null; try { d = await f(book); } catch (e) { d = null; }
-    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String) : [], content: e.content, disable: !!e.disable })) : [];
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String).filter(k => k.trim()) : [], content: e.content, disable: !!e.disable, constant: !!e.constant, order: +e.order || 100, depth: +e.scanDepth > 0 ? +e.scanDepth : 0, cs: !!e.caseSensitive })) : [];
     wiCache[book] = arr; return arr;
 }
 async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
-function wiText(cn) {
-    const w = S().wi; if (!w.on) return '';
-    const out = [];
-    for (const b of w.books) { const off = w.off[b] || []; (wiCache[b] || []).forEach(e => { if (!off.includes(e.uid) && !e.disable) out.push(sub(e.content, cn)); }); }
-    return clip(out.join('\n'), 5000);
+// 1.4.5 世界书像酒馆一样按关键词触发：只注入「常驻(蓝灯)」+ 关键词出现在最近剧情/上下文里的条目，不再整本塞进去
+let wiLast = { at: 0, hits: [] };   // 最近一次生成实际用到的条目（设置页显示用）
+function wiKeyHit(k, txt, cs) {
+    k = String(k || '').trim(); if (!k) return false;
+    const m = k.match(/^\/(.+)\/([gimsuy]*)$/);
+    if (m) { try { return new RegExp(m[1], m[2].replace('g', '')).test(txt); } catch (e) { return false; } }
+    return cs ? txt.includes(k) : txt.toLowerCase().includes(k.toLowerCase());
+}
+function wiScanText(extra, depth) {
+    const all = stMsgs().slice(-(depth || 4)).map(m => stPlain(m.mes)).join('\n');
+    return all + '\n' + (extra || '');
+}
+function wiTriggered(cn, extra) {
+    const w = S().wi; if (!w.on) return [];
+    const base = wiScanText(extra, 4); const hits = [];
+    for (const b of w.books) {
+        const off = w.off[b] || [];
+        (wiCache[b] || []).forEach(e => {
+            if (off.includes(e.uid) || e.disable) return;
+            let why = '';
+            if (e.constant) why = '常驻';
+            else { const txt = e.depth && e.depth !== 4 ? wiScanText(extra, e.depth) : base; const k = e.keys.find(x => wiKeyHit(x, txt, e.cs)); if (k) why = k; }
+            if (why) hits.push({ book: b, uid: e.uid, name: e.name, why, order: e.order, content: e.content });
+        });
+    }
+    hits.sort((a, b) => a.order - b.order);
+    return hits;
+}
+function wiText(cn, extra) {
+    const hits = wiTriggered(cn, [cn, extra].filter(Boolean).join('\n'));
+    wiLast = { at: Date.now(), hits: hits.map(h => ({ book: h.book, uid: h.uid, name: h.name, why: h.why })) };
+    if (!hits.length) return '';
+    return clip(hits.map(h => sub(h.content, cn)).join('\n'), 3000);
 }
 let personaMod = null;
 try { import(stUrl('scripts/personas.js')).then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
@@ -631,22 +660,35 @@ function cleanAI(t) {
     return t.trim();
 }
 const PP_SKIP_RE = /思维链|思考|cot|chain.?of.?thought|think|reason|状态栏|状态|status|state|面板|小剧场|总结|summary|变量|var/i;
-function presetText() {
+// 1.4.5 预设：显示当前用的是哪个预设，条目可单独开关（只发开着的条目）
+function presetName() { try { const st = ctx().chatCompletionSettings || {}; return String(st.preset_settings_openai || st.preset_name || '') || '当前预设'; } catch (e) { return '当前预设'; } }
+function presetItems() {
     try {
         const c = ctx(); const st = c.chatCompletionSettings || {};
-        const prompts = Array.isArray(st.prompts) ? st.prompts : []; if (!prompts.length) return '';
+        const prompts = Array.isArray(st.prompts) ? st.prompts : []; if (!prompts.length) return [];
         const po = Array.isArray(st.prompt_order) ? st.prompt_order : [];
         const ord = (po.find(x => String(x.character_id) === '100001') || po[0] || {}).order || prompts.map(p => ({ identifier: p.identifier, enabled: p.enabled !== false }));
+        const ov = (S().api.pOv || {})[presetName()] || {};
         const out = [];
         for (const o of ord) {
-            if (!o.enabled) continue;
             const p = prompts.find(x => x.identifier === o.identifier);
             if (!p || p.marker || !p.content || !String(p.content).trim()) continue;
-            if (PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '')) continue;
-            let t = String(p.content); try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
+            const skip = PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '');
+            const def = !!o.enabled && !skip;
+            out.push({ id: p.identifier, name: p.name || p.identifier, content: String(p.content), stOn: !!o.enabled, skip, on: typeof ov[p.identifier] === 'boolean' ? ov[p.identifier] : def });
+        }
+        return out;
+    } catch (e) { return []; }
+}
+function presetText() {
+    try {
+        const c = ctx(); const out = [];
+        for (const it of presetItems()) {
+            if (!it.on) continue;
+            let t = it.content; try { if (typeof c.substituteParams === 'function') t = c.substituteParams(t); } catch (e) { /* */ }
             out.push(t.trim());
         }
-        return out.join('\n\n').slice(0, 12000);
+        return out.join('\n\n').slice(0, 6000);
     } catch (e) { return ''; }
 }
 function withPreset(system) {
@@ -764,7 +806,7 @@ function baseSystem(c) {
         ch.isMe ? `你在为“手机聊天记录”生成内容。设定：这是「${ch.name}」自己的手机，手机里有一款聊天 App（talkmaker）。「${u.name}」是${ch.name}联系人里很重要的人。你要写出这部手机里真实存在的内容，全部是线上的文字记录。` : `你在为“捡手机文学”生成内容。设定：${u.name}捡到了「${ch.name}」的手机，手机里有一款聊天 App（talkmaker），${u.name}正在翻看里面的内容。你要写出这部手机里真实存在的内容，全部是线上的文字记录。`,
         `【${ch.name}的人设】\n${ch.desc || '（无）'}${ch.personality ? '\n性格：' + ch.personality : ''}${ch.scenario ? '\n情境：' + ch.scenario : ''}`,
         ch.world ? `【世界设定】\n${ch.world}` : '',
-        (() => { const t = wiText(ch.name); return t ? `【世界书】\n${t}` : ''; })(),
+        (() => { const t = wiText(ch.name, [c && c.name, ch.scenario].filter(Boolean).join('\n')); return t ? `【世界书（本次触发的条目）】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
         stb,
@@ -6385,7 +6427,7 @@ function openSettings() {
 <div class="pp-set-h">登录账号</div>
 <div class="pp-set-card"><div class="pp-seg pp-acct-seg">${[['char', '角色的号'], ['user', '我自己的号'], ['other', '其他角色']].map(([v, n]) => `<button type="button" data-v="${v}" class="${s.account.mode === v ? 'pp-on' : ''}">${n}</button>`).join('')}</div><small class="pp-acct-tip">${s.account.mode === 'user' ? '现在是你自己的手机，联系人里有当前角色' : s.account.mode === 'other' ? '登任意一个角色的号' : '捡到当前聊天角色的手机'}</small><div class="pp-acct-list ${s.account.mode === 'other' ? '' : 'pp-hide'}"></div></div>
 <div class="pp-set-h">生成用的 API</div>
-<div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div><div class="pp-set-row"><span>使用酒馆预设</span><div class="pp-seg pp-preset-seg"><button type="button" data-v="0" class="${s.api.preset ? '' : 'pp-on'}">关</button><button type="button" data-v="1" class="${s.api.preset ? 'pp-on' : ''}">开</button></div></div><small class="pp-acct-tip">打开后带上当前预设的文风和规则；思维链、状态栏不会显示</small>
+<div class="pp-set-card"><div class="pp-seg pp-api-mode"><button type="button" data-v="st" class="${s.api.mode === 'st' ? 'pp-on' : ''}">酒馆当前 API</button><button type="button" data-v="custom" class="${s.api.mode === 'custom' ? 'pp-on' : ''}">自定义 API</button></div><div class="pp-set-row"><span>使用酒馆预设</span><div class="pp-seg pp-preset-seg"><button type="button" data-v="0" class="${s.api.preset ? '' : 'pp-on'}">关</button><button type="button" data-v="1" class="${s.api.preset ? 'pp-on' : ''}">开</button></div></div><button type="button" class="pp-set-row pp-preset-go ${s.api.preset ? '' : 'pp-hide'}"><span>当前预设</span><span class="pp-set-v pp-preset-v"></span><span class="pp-chev">${I.chevR}</span></button><small class="pp-acct-tip">打开后只带上预设里开着的条目（点上面可开关条目）；思维链、状态栏不会显示</small>
 <div class="pp-custom ${s.api.mode === 'custom' ? '' : 'pp-hide'}"><label>API 地址<input class="pp-set-in" data-a="url" placeholder="https://api.example.com/v1" value="${esc(s.api.url)}"></label><label>API Key<input class="pp-set-in" data-a="key" type="password" placeholder="sk-..." value="${esc(s.api.key)}"></label><div class="pp-mfield"><span class="pp-mlab">模型</span><div class="pp-model-row"><div class="pp-mbox"><input class="pp-set-in pp-model-in" data-a="model" placeholder="模型名" autocomplete="off" value="${esc(s.api.model)}"><button type="button" class="pp-mdd-t" aria-label="选择模型">${I.chevR}</button></div><button type="button" class="pp-pill pp-fetch">拉取模型</button></div><div class="pp-mdd pp-hide"><input type="search" class="pp-mdd-q pp-hide" placeholder="搜索模型" autocomplete="off"><div class="pp-mdd-list"></div></div></div><label>温度 <em class="pp-temp-v">${s.api.temp}</em><input type="range" class="pp-range" min="0" max="1.5" step="0.05" value="${s.api.temp}"></label><div class="pp-set-row"><span>输出方式</span><div class="pp-seg pp-stream-seg"><button type="button" data-v="0" class="${s.api.stream ? '' : 'pp-on'}">非流式</button><button type="button" data-v="1" class="${s.api.stream ? 'pp-on' : ''}">流式</button></div></div></div></div>
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
@@ -6444,7 +6486,10 @@ ${memCardHTML()}
             const k = sg.dataset.k; s[k] = k === 'strict' ? b.dataset.v : +b.dataset.v; saveSettings();
             sg.querySelectorAll('button').forEach(x => x.classList.toggle('pp-on', x === b));
         })));
-        pg.querySelectorAll('.pp-preset-seg button').forEach(b => b.addEventListener('click', () => { ap.preset = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-preset-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
+        const pgo = pg.querySelector('.pp-preset-go');
+        const drawPV = () => { const its = presetItems(); pg.querySelector('.pp-preset-v').textContent = presetName() + (its.length ? ` · 开 ${its.filter(x => x.on).length}/${its.length}` : ' · 无条目'); };
+        drawPV(); pgo.addEventListener('click', () => openPresetEntries(drawPV));
+        pg.querySelectorAll('.pp-preset-seg button').forEach(b => b.addEventListener('click', () => { ap.preset = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-preset-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); pgo.classList.toggle('pp-hide', !ap.preset); drawPV(); }));
         pg.querySelectorAll('.pp-stream-seg button').forEach(b => b.addEventListener('click', () => { ap.stream = b.dataset.v === '1'; saveSettings(); pg.querySelectorAll('.pp-stream-seg button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
         const al = pg.querySelector('.pp-acct-list');
         const drawAcct = () => {
@@ -6464,19 +6509,27 @@ ${memCardHTML()}
         }));
         const wl = pg.querySelector('.pp-wi-list');
         const bq = pg.querySelector('.pp-wi-bq');
+        let wiAll = false;
+        const bindMore = () => { const m = wl.querySelector('.pp-wi-more'); if (m) m.addEventListener('click', () => { wiAll = !wiAll; drawWI(); }); };
         const drawWI = () => {
             const q = (bq.value || '').trim().toLowerCase();
-            const all = wiNames(); const names = q ? all.filter(n => n.toLowerCase().includes(q)) : all;
-            if (all.length && !names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有匹配的世界书</p>'; return; }
+            const all = wiNames(); const use = stBooks().filter(n => all.includes(n) || s.wi.books.includes(n));
+            // 1.4.5 默认只列出正在用的世界书（已勾选 + 酒馆里当前角色/聊天/全局绑定的），其它的搜索或点「显示全部」才出来
+            const names = q ? all.filter(n => n.toLowerCase().includes(q)) : (wiAll ? all : use);
+            const more = !q && all.length > names.length ? `<button type="button" class="pp-wi-more">${wiAll ? '只看正在用的' : '显示全部世界书（' + all.length + '）'}</button>` : (!q && wiAll && all.length > use.length ? '<button type="button" class="pp-wi-more">只看正在用的</button>' : '');
+            const hitN = b => wiLast.hits.filter(h => h.book === b).length;
+            const tip = wiLast.at ? `<p class="pp-wi-empty">上次生成触发了 ${wiLast.hits.length} 条：${esc(clip(wiLast.hits.map(h => h.name).join('、'), 80)) || '无'}</p>` : '<p class="pp-wi-empty">只发送常驻条目和关键词在最近剧情里出现的条目</p>';
+            if (all.length && !names.length) { wl.innerHTML = (q ? '<p class="pp-wi-empty">没有匹配的世界书</p>' : '<p class="pp-wi-empty">当前没有正在用的世界书</p>') + more; bindMore(); return; }
             if (!names.length) { wl.innerHTML = '<p class="pp-wi-empty">没有找到世界书（请先在酒馆里创建或导入）</p>'; return; }
-            wl.innerHTML = names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${off ? '已关 ' + off + ' 条' : '全部条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('');
+            wl.innerHTML = tip + names.map(n => { const on = s.wi.books.includes(n); const off = (s.wi.off[n] || []).length; const hn = hitN(n); return `<div class="pp-wi-row" data-b="${esc(n)}"><label class="pp-wi-ck"><input type="checkbox" ${on ? 'checked' : ''}><i></i><span>${esc(n)}</span></label>${on ? `<button type="button" class="pp-wi-ent">${hn ? '触发 ' + hn + ' 条' : off ? '已关 ' + off + ' 条' : '条目'}<span class="pp-chev">${I.chevR}</span></button>` : ''}</div>`; }).join('') + more;
+            bindMore();
             wl.querySelectorAll('.pp-wi-row').forEach(r => {
                 const b = r.dataset.b;
                 r.querySelector('input').addEventListener('change', async e => { if (e.target.checked) { if (!s.wi.books.includes(b)) s.wi.books.push(b); await wiEntries(b); } else s.wi.books = s.wi.books.filter(x => x !== b); saveSettings(); drawWI(); });
                 const eb = r.querySelector('.pp-wi-ent'); if (eb) eb.addEventListener('click', () => openWIEntries(b, drawWI));
             });
         };
-        drawWI(); bq.addEventListener('input', drawWI);
+        drawWI(); bq.addEventListener('input', drawWI); wiPreload().catch(() => { /* ignore */ });
         pg.querySelector('.pp-wi-t').addEventListener('change', async e => { s.wi.on = e.target.checked; saveSettings(); pg.querySelector('.pp-wi-wrap').classList.toggle('pp-hide', !s.wi.on); if (s.wi.on) await wiPreload(); });
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-snd-t').addEventListener('change', e => { s.sound = e.target.checked; saveSettings(); if (s.sound) ppSnd('recv'); });
@@ -6581,6 +6634,26 @@ function openSummaries() {
     });
 }
 
+/* 1.4.5 预设条目开关 */
+function openPresetEntries(onDone) {
+    push(async (pg, entry) => {
+        pg.classList.add('pp-gray');
+        entry.onPop = onDone;
+        const s = S(); const pn = presetName();
+        pg.innerHTML = `${header('预设：' + pn)}<div class="pp-scroll pp-set"><div class="pp-set-card"></div><small class="pp-acct-tip">只发送开着的条目；思维链 / 状态栏类条目默认关闭</small></div>`;
+        bindBack(pg);
+        const card = pg.querySelector('.pp-set-card');
+        const draw = () => {
+            const its = presetItems();
+            if (!its.length) { card.innerHTML = '<p class="pp-wi-empty">当前预设没有可用条目（需要酒馆的 Chat Completion 预设）</p>'; return; }
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="def">恢复默认</button><span>已开 ${its.filter(x => x.on).length}/${its.length} · 约 ${its.filter(x => x.on).reduce((n, x) => n + x.content.length, 0)} 字</span></div>` + its.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.id)}" ${e.on ? 'checked' : ''}><i></i><span><b>${esc(e.name)}${e.stOn ? '' : '（酒馆里关着）'}${e.skip ? '（思维链/状态栏类）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
+            card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = s.api.pOv[pn] = s.api.pOv[pn] || {}; o[i.dataset.u] = i.checked; saveSettings(); draw(); }));
+            card.querySelector('[data-a=def]').addEventListener('click', () => { delete s.api.pOv[pn]; saveSettings(); draw(); });
+        };
+        draw();
+    });
+}
+
 /* 世界书条目选择 */
 function openWIEntries(book, onDone) {
     push(async (pg, entry) => {
@@ -6592,14 +6665,18 @@ function openWIEntries(book, onDone) {
         const list = await wiEntries(book, true);
         const card = pg.querySelector('.pp-set-card');
         const eq = pg.querySelector('.pp-wi-eq');
+        let onlyHit = wiLast.hits.some(h => h.book === book);
         const draw = () => {
             const off = s.wi.off[book] || [];
             if (!list.length) { card.innerHTML = '<p class="pp-wi-empty">这本世界书没有条目</p>'; return; }
             const q = (eq.value || '').trim().toLowerCase();
-            const shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list;
-            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">没有匹配的条目</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${esc(clip(e.content.replace(/\s+/g, ' '), 60))}</small></span></label>`).join('');
+            const hit = {}; wiLast.hits.filter(h => h.book === book).forEach(h => { hit[h.uid] = h.why; });
+            let shown = q ? list.filter(e => (e.name + ' ' + e.content).toLowerCase().includes(q)) : list.filter(e => !onlyHit || hit[e.uid] || e.constant);
+            shown = [...shown].sort((a, b) => (hit[b.uid] ? 1 : 0) - (hit[a.uid] ? 1 : 0));
+            const tag = e => hit[e.uid] ? `（已触发：${esc(clip(hit[e.uid], 10))}）` : e.constant ? '（常驻）' : e.keys.length ? '' : '（无关键词，不会触发）';
+            card.innerHTML = `<div class="pp-wi-tools"><button type="button" class="pp-pill" data-a="all">全选</button><button type="button" class="pp-pill" data-a="none">全不选</button><button type="button" class="pp-pill" data-a="hit">${onlyHit ? '显示全部条目' : '只看用到的'}</button><span>已选 ${list.length - off.length}/${list.length}</span></div>` + (shown.length ? '' : '<p class="pp-wi-empty">' + (q ? '没有匹配的条目' : '上次生成没有用到这本的条目') + '</p>') + shown.map(e => `<label class="pp-wi-ck pp-wi-e"><input type="checkbox" data-u="${esc(e.uid)}" ${off.includes(e.uid) ? '' : 'checked'}><i></i><span><b>${esc(e.name)}${tag(e)}${e.disable ? '（酒馆里已禁用）' : ''}</b><small>${e.keys.length ? '关键词：' + esc(clip(e.keys.join('、'), 30)) + ' · ' : ''}${esc(clip(e.content.replace(/\s+/g, ' '), 50))}</small></span></label>`).join('');
             card.querySelectorAll('input[data-u]').forEach(i => i.addEventListener('change', () => { const o = new Set(s.wi.off[book] || []); if (i.checked) o.delete(i.dataset.u); else o.add(i.dataset.u); s.wi.off[book] = [...o]; saveSettings(); draw(); }));
-            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
+            card.querySelectorAll('.pp-wi-tools button').forEach(b => b.addEventListener('click', () => { if (b.dataset.a === 'hit') { onlyHit = !onlyHit; draw(); return; } s.wi.off[book] = b.dataset.a === 'all' ? [] : list.map(e => e.uid); saveSettings(); draw(); }));
         };
         draw(); eq.addEventListener('input', draw);
     });
@@ -6665,7 +6742,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr };
+    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }) };
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;

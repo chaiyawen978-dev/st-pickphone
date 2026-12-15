@@ -57,7 +57,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr };
+    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }) };
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;
