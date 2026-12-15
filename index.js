@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.3';
+const VERSION = '1.4.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.4.4', d: '2026-12-15', items: ['论坛「让AI生成」可以选发帖人：AI挑选 / 角色 / 联系人 / NPC（可自己填名字）/ 我本人，不再总是用户发帖；批量生成也能选发帖人。新增 7 种论坛类型：日常、安利、晒图、投票、吐槽大会、同人、寻物', '送礼物：点礼物直接送给对方，不再每次弹确认框', '聊天输入框：回车 / 键盘换行键只换行，不会自动发送；只有点「发送」按钮才发出去，对方也只在你点发送后才回复', '通知栏：只有从屏幕最上沿（状态栏）往下拉、而且明显是竖直下拉才会拉出来，横划和滑动内容不再误触', '酒馆同步改成纯线上：不再把酒馆台词 / 状态栏搬进手机聊天（去掉了「把酒馆聊天带进手机」），酒馆剧情只作为背景知识，角色在线上聊天里可以自然提起线下发生的事；手机内容也不会写进酒馆。设置里「线下剧情作背景」默认开，关掉就完全不读酒馆', '外国角色说自己的语言：聊天、打电话、论坛发帖回帖都按角色卡 / 母语设置来，不再默认说中文；开了双语翻译时下面带中文翻译', '通知栏默认每条消息单独一条通知；设置 → 聊天 →「通知栏同一人的消息合并显示」可改成合并', '表情包：角色想发表情会真的发一个表情包，文字里不再出现「[委屈]」「[表情:委屈]」这类括号表情'] },
     { v: '1.4.3', d: '2026-12-15', items: ['亲密度页的头像：以前两边都显示角色的头像，现在一边是TA、一边是你（用户）自己的头像；登「我自己的号」时也一样。共同相册顶部同理', '朋友圈互动更真实：不再是每个人立刻齐刷刷点赞评论——一次生成全部互动，按各自的时间在接下来几秒到几小时里陆续出现（越亲近回得越快）；不是人人都互动，评论长短不一、各有各的口吻，不再千篇一律地夸；评论区有人回复别人的评论。点别人的评论可以回复TA，TA过一会儿会回你（只在你回复时生成一次）。有人赞了 / 评论了 / 回复了你，通知栏会提醒', '通知栏真的能「拉」下来：手指从屏幕最上沿往下拉，面板跟着手指走，背后慢慢变暗；松手时拉过一定距离或往下一甩就展开，不够就弹回去。展开后在面板上往上滑，面板跟着手指收回；快速一甩也能收起。轻点顶部小横条仍可直接展开', '酒馆剧情自动同步进手机：酒馆每收到 / 发出一条消息（以及重新生成、左右切换回复、编辑、删除）都会自动带进手机，不用再点按钮、不额外调用 API；手机里生成内容时会带上这些剧情（包括比最近 15 条更早的部分），手机里的人知道剧情走到哪了。手机开着时会提示「已同步酒馆最新剧情」', '重新生成不再删聊天记录：酒馆里重新生成 / 切换回复，只替换手机里记下的那一条剧情，手机聊天一条都不动；手机里「重新生成聊天记录」只换掉最后一段自动生成的记录，之前的记录都保留，最后一段里有你发过的消息时不会覆盖，而是问你要不要接着往后生成；「重新生成联系人和群聊」会保留聊过的人和群（连同聊天记录）；重新生成朋友圈会保留你自己发的动态', '更省额度：主动打招呼一次只来一个人（以前最多 3 个）；主动打招呼 + 主动发朋友圈合起来每天最多 6 次、两次之间至少隔 20 分钟，手机没打开时不会自己生成；同一个人主动发圈的间隔从 12 小时改为 24 小时，所有人之间从 2 小时改为 6 小时；朋友圈的所有互动只调用一次 API', '背景图：设了聊天背景（图片、纯色、渐变、动态壁纸）以后，夜间模式也照样显示，只在上面加一层暗色；没设背景时夜间是纯深色。夜间模式修复：编辑人物等页面的输入框白底浅字看不清、「已读」看不见、底部标签栏文字太暗、朋友圈名字太暗、选中的选项看不出来、浅色彩色底上的字变白看不清'] },
     { v: '1.4.2', d: '2026-12-15', items: ['TA的世界新增 7 张卡片：日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单，和原来的卡片一样按这个人物的人设生成、按人物分开保存，右上角可以重新生成。「浏览记录」现在专门记看过的网页 / 帖子 / 视频（带所在网站或App），搜过的词放在新的「搜索记录」里，不再重复', 'TA的世界「一键生成」：TA 的世界 页顶部的按钮一次生成这个人物的全部 13 项（新旧卡片都算）。有进度条，每张卡片显示 生成中 / 已生成 / 生成失败；某几项失败不影响其他项，失败的点开卡片可以单独重新生成', '论坛体批量生成：论坛体右上角 + →「批量生成」，可多选 帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助，篇数选 3 / 5 / 8 / 10，一次生成；列表上方可按类型筛选', '论坛里 NPC 也会发帖、回帖：除了主角和联系人，世界书 / 剧情里的配角、路人、记者、粉丝等也会出场，回帖里认得出的角色名字旁有小标签；帖子底部「再来几楼」让 NPC 和网友继续回复（自己发的帖子也可以）', '消息提示音音色：设置 → 聊天 →「提示音音色」可选 叮咚 / 清脆 / 水滴 / 木琴 / 风铃 / 气泡 / 和弦 / 电子 / 星光 / 无，点一下试听；TA的设定 → 其他设置 →「消息提示音」可以给这个人单独设（默认跟随全局）。特别关心没单独设时仍用专属的「星光」', '消息弹窗样式：设置 → 聊天 →「消息弹窗样式」可选 iOS横幅 / 安卓通知 / 微信式 / QQ式 / 灵动岛 / 卡片气泡 / 极简 / 毛玻璃，每种都有预览，点一下屏幕顶部会真的弹一次；TA的设定 → 其他设置 →「弹窗样式」可以给这个人单独设。免打扰仍然不弹、特别关心仍带 ★'] },
     { v: '1.4.1', d: '2026-12-15', items: ['你永远是群主：新建的群和以前的群都默认你是群主（以前由别人当群主的群，原群主改为管理员）', '群成员页：群聊右上角菜单 →「群成员」，或 群聊设置 →「群成员 · 查看全部」。可搜索成员 / 头衔，点一下或长按成员打开管理菜单', '拉人：群成员页右上角「邀请」或 群聊设置 →「邀请成员」，勾选联系人（或以前在群里的人）拉进群，群里出现「你邀请了X加入群聊」', '踢人：成员菜单 →「踢出群聊」，可选「踢出并拉黑」；群里出现「X被移出群聊」', '群黑名单：群聊设置 →「群黑名单」，可添加 / 移出；被拉黑的人会被移出群聊、不能再被邀请、不会在群里说话', '禁言：成员菜单 →「禁言」→ 10分钟 / 1小时 / 1天 / 自定义时长（如 30分钟、2小时、3天，最长 30 天）/ 解除禁言；全员禁言开关在群聊设置里；被禁言的人不会在群聊回复里说话，群里有系统消息', '设置 / 取消管理员：成员菜单里操作，群里有系统消息', 'QQ 式专属头衔：成员菜单 →「设置头衔」（最多 6 个字，留空取消，也能给自己设），群聊消息里名字旁边显示彩色头衔标签（和群主 / 管理员标签一起），群成员列表也显示；群成员聊天时可能拿头衔调侃或称呼'] },
@@ -597,9 +598,9 @@ function storyBlock() {
     const rt = timeMode() === 'story' ? null : realTime();
     const tline = rt ? `现在的真实时间是「${nowStr()}」，消息要符合这个时间（以现实时间为准，剧情文字里写到的钟点不算）。` : t ? `剧情里现在是「${t.text}」，消息要符合这个时间。` : '从剧情最新一条判断现在的时间（白天还是夜里），消息要符合这个时间。';
     return [
-        older ? `【更早的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${older}` : '',
-        `【当前主线剧情（酒馆最新进展，按时间顺序，最后一条就是此刻）】\n${latest}`,
-        `【跟随剧情（最高优先级）】\n手机里新写的消息必须和上面「当前主线剧情」最后一条此刻的状态完全一致：${rt ? '' : '现在是一天里的什么时候、'}${cn}和对方在哪里、刚刚发生了什么、彼此现在的心情和关系，都以剧情最新一条为准，绝不能矛盾。${tline}${dayGuard(rt || t)}剧情里刚发生的事，消息里要接得上。如果剧情和手机里更早的聊天记录冲突（比如手机里上次聊天还是深夜），以剧情为准，旧的手机聊天只当作已经过去的事。`,
+        older ? `【更早的线下剧情（只作背景知识，不要照抄）】\n${older}` : '',
+        `【线下发生的事（酒馆剧情，只作背景知识，按时间顺序）】\n${latest}`,
+        `【线上 / 线下（最高优先级）】\n手机里是纯线上聊天。上面的酒馆剧情是两个人线下发生过的事，只当作背景知识：线上聊天时人物可以像真人一样自然地提起、回味、追问线下发生过的事，但绝不能照抄或复述酒馆里的台词、旁白、动作描写和状态栏（时间：/地点：/衣着：之类），不要把线下对话搬进手机，也不要替“我”说酒馆里“我”说过的话。和线下剧情不能矛盾（${cn}和对方现在大概在哪、关系和心情）。${tline}${dayGuard(rt || t)}`,
     ].filter(Boolean).join('\n\n');
 }
 // 白天 / 夜里的硬性提醒
@@ -616,8 +617,8 @@ function storyNote(log) {
     const rt = timeMode() === 'story' ? null : realTime();
     const t = rt || storyTime();
     const tt = rt ? `（现在的真实时间：${nowStr()}，以现实时间为准，剧情里写的钟点不算）` : t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
-    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间，和上面「当前主线剧情」现在的时间、地点和刚发生的事对得上；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
-    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，必须符合上面「当前主线剧情」现在的时间、地点和刚发生的事，不要和剧情矛盾。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
+    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间；线下剧情只作背景，不要照抄酒馆台词或状态栏；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
+    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，不要和线下剧情矛盾，但只是线上聊天，不要照抄酒馆台词或状态栏。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
 }
 
 /* ---------------- AI ---------------- */
@@ -756,7 +757,7 @@ function baseSystem(c) {
     const ch = curChar() || { name: 'TA', desc: '', personality: '', scenario: '', world: '' };
     const u = curUser();
     const s = S();
-    const hist = followOn() ? '' : recentHistory(s.nHistory);
+    const hist = '';   // 1.4.4：关掉「线下剧情作背景」时完全不读酒馆内容
     const stb = followOn() ? storyBlock() : '';
     const strict = s.strict === 'strict' ? '\n如果写出了任何动作、心理或旁白，整段输出作废，请严格只写消息文字。' : s.strict === 'loose' ? '' : '\n请尽量只写消息文字。';
     return [
@@ -776,7 +777,7 @@ const LOG_FORMAT = `输出格式（每行一条，不要编号，不要任何其
 说话人：消息文字
 特殊消息写在冒号后面，格式：
 [图片]图片里拍的是什么
-[表情包]表情包的描述
+[表情包]表情包的描述（想发表情就单独一行这样写，会真的发出一个表情包；不要在文字里写（委屈）[委屈][表情:委屈] 这类括号表情或动作）
 [红包]红包上的祝福语
 [转账]金额|转账备注
 [位置]地点名称
@@ -793,6 +794,7 @@ function stripNarr(t) {
 }
 const SPECIAL = { '图片': 'img', '照片': 'img', '语音': 'voice', '表情包': 'sticker', '表情': 'sticker', '红包': 'hb', '转账': 'tf', '位置': 'loc', '撤回': 'recall', '拍一拍': 'pat', '拍拍': 'pat', '领红包': 'hbget', '领取红包': 'hbget', '收款': 'tfok', '确认收款': 'tfok', '收下': 'tfok', '退还': 'tfback', '退回': 'tfback' };
 const TAGK = ['pat', 'hbget', 'tfok', 'tfback'];   // 1.3.8 互动标签：只在聊天回复里处理
+const EMO_RE = /[\[［【]\s*(?:(?:表情包?|贴纸)\s*[:：]\s*)?([\u4e00-\u9fa5]{1,5})\s*[\]］】]/g;   // 1.4.4 文字里夹的括号表情
 function softStrip(t) { let s = String(t || ''); for (let i = 0; i < 2; i++) s = s.replace(/\*[^*\n]+\*|【[^】]*】|〔[^〕]*〕/g, ''); return s.replace(/\s{2,}/g, ' ').trim(); }
 function parseLog(text, meNames, opt) {
     const soft = !!(opt && opt.soft);
@@ -817,6 +819,9 @@ function parseLog(text, meNames, opt) {
         const qm = body.match(/^[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/i);
         if (qm) { body = body.slice(qm[0].length).trim(); const qs = qm[1].replace(/^["“「『]|["”」』]$/g, '').trim(); if (qs) item.qRaw = qs; if (!body) continue; }
         const isNat = !!(nat && nat(who, item.me));
+        // 1.4.4 [表情:委屈] / [表情包：委屈] → 真的表情包
+        const em = body.match(/^[\[【［]\s*(?:表情包?|贴纸|sticker)\s*[:：]\s*([^\]】］]{0,20})[\]】］]\s*$/i);
+        if (em) { item.k = 'sticker'; item.text = stripNarr(em[1]) || '表情包'; out.push(item); continue; }
         const sm = body.match(/^\[([^\]]{1,4})\]\s*(.*)$/);
         if (sm && SPECIAL[sm[1]]) {
             item.k = SPECIAL[sm[1]];
@@ -827,20 +832,27 @@ function parseLog(text, meNames, opt) {
             else item.text = rest;
             out.push(item); continue;
         }
+        // 1.4.4 文字里夹的 [委屈] [表情:哭] 这类括号表情：拿出来变成一个真的表情包，发在这条文字后面
+        let emo = '';
+        body = body.replace(EMO_RE, (m0, w) => { if (SPECIAL[w] || /引用|回复|通话|电话|视频|回应|礼物|收款|退还|退回|已读|图片|照片|语音|红包|转账|位置|撤回|拍|时间|系统/.test(w)) return m0; if (!emo) emo = w; return ''; }).trim();
+        if (!body) { if (emo) out.push({ t: 'msg', from: who, me: item.me, k: 'sticker', text: emo }); continue; }
         let tr = '';
         if (isNat) { const sp = splitNat(body); if (sp) { body = sp[0]; tr = stripNarr(sp[1]); } else body = body.replace(/\|{3}/g, ' ').trim(); }
         else if (nat) body = body.replace(/\s*\|{3}.*$/, '');   // 不是外国人却带了翻译：只留原文
         body = (soft && !me.has(who) ? softStrip : stripNarr)(body.replace(/^["“「](.*)["”」]$/, '$1'));
-        if (!body) continue;
+        if (!body) { if (emo) out.push({ t: 'msg', from: who, me: item.me, k: 'sticker', text: emo }); continue; }
         if (S().strict !== 'loose' && NARR_LINE.test(body)) continue;
         item.k = 'text'; item.text = body;
         const pv = out[out.length - 1];
-        if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; continue; }   // 翻译另起了一行
+        if (isNat && !tr && isZh(body) && pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !pv.tr && !isZh(pv.text)) { pv.tr = body; if (emo) pv._emo = pv._emo || emo; continue; }   // 翻译另起了一行
         if (tr) item.tr = tr;
+        if (emo) item._emo = emo;
         if (item.qRaw) { out.push(item); continue; }
-        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; continue; }
+        if (pv && pv.t === 'msg' && pv.k === 'text' && pv.from === who && !tr && !pv.tr && (/[，,、；;：:\-—…]$/.test(pv.text) || /^[，,、。！？!?；;…）)」”]/.test(body))) { pv.text += body; if (emo) pv._emo = pv._emo || emo; continue; }
         out.push(item);
     }
+    // 括号表情 → 文字后面跟一个真的表情包
+    for (let i = out.length - 1; i >= 0; i--) { const x = out[i]; if (x._emo) { out.splice(i + 1, 0, { t: 'msg', from: x.from, me: x.me, k: 'sticker', text: x._emo }); delete x._emo; } }
     return out;
 }
 function logToText(log, meName, otherName, plain) {
@@ -856,7 +868,7 @@ function logToText(log, meName, otherName, plain) {
         const st = x.k === 'hb' && x.open ? `（已被${x.open.by === '我' ? '我' : x.open.by}领取 ¥${x.open.amt}）` : x.k === 'tf' && x.st ? (x.st === 'ok' ? '（已收款）' : '（已退还）') : '';
         const body = (x.k === 'voice' ? `${x.sec}|${x.text || ''}` : x.k === 'tf' ? `${x.amount}|${x.text || ''}` : (x.text || '') + (x.tr ? (plain ? `（${x.tr}）` : '|||' + x.tr) : '')) + st + (x.fwd ? `（转发自「${x.fwd.from}」的消息）` : '');
         const q = x.quote && x.quote.text ? (plain ? `「引用 ${x.quote.from}：${clip(x.quote.text, 30)}」` : `[引用:${clip(x.quote.text, 30).replace(/[\[\]]/g, '')}]`) : '';
-        return `${who}：${q}${tag}${body}`;
+        return `${who}：${q}${tag}${String(body).replace(/\s*\n+\s*/g, ' ')}`;
     }).join('\n');
 }
 
@@ -1030,7 +1042,7 @@ async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
@@ -1057,7 +1069,7 @@ async function genReply(c, text) {
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const lastMe = [...(c.log || [])].reverse().find(x => x.t === 'msg');
     const uq = lastMe && lastMe.me && lastMe.quote && lastMe.quote.text ? lastMe.quote : null;
     const qRule = (uq ? `【引用】“我”最后这条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(lastMe)}」。回复必须具体针对被引用的这句话来回应，不要答非所问。\n` : '')
@@ -1193,6 +1205,13 @@ const FORUM_KINDS = [
     ['热搜', '热搜词条：title 是词条（可带 #），content 是词条导语，heat 写热度（如 128.6万），回复是热评'],
     ['表白墙', '匿名投稿的表白墙，author 写“表白墙投稿”，正文是投稿内容，楼里有人起哄、有人认领'],
     ['求助', '求助帖，楼主遇到难题求支招，楼里有人出主意、有人歪楼'],
+    ['日常', '日常碎碎念 / 生活记录帖，楼主分享今天的小事，楼里闲聊'],
+    ['安利', '安利帖，楼主真心推荐一样东西（店、作品、好物、地方），楼里有人种草有人拔草'],
+    ['晒图', '晒图帖，正文描述晒出的照片内容（用【图】开头描述画面），楼里夸、酸、追问'],
+    ['投票', '投票帖，正文写投票问题和 2-4 个选项（A. B. C.）及当前票数，回复是网友投了哪个和理由'],
+    ['吐槽大会', '多人接力吐槽同一个主题的帖子，楼里每层都在玩梗、互相接话，比普通吐槽更热闹'],
+    ['同人', '同人创作帖：楼主发一段关于这个世界里角色的同人小段子 / 设定脑洞，楼里催更、嗑、点评'],
+    ['寻物', '寻人寻物 / 失物招领帖，楼主描述丢了什么或捡到什么，楼里有人提供线索'],
 ];
 function forumNames() {
     const ch = curChar() || { name: 'TA' };
@@ -1203,47 +1222,55 @@ function forumWhoRule() {
     const { ch, names } = forumNames();
     return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
 }
-function forumReply(r) { return { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; }
+function forumReply(r) { const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; if (r && r.tr && biOn()) o.tr = stripNarr(String(r.tr)); return o; }
+// 1.4.4 外国人物发帖 / 回帖用母语，另给 tr 中文翻译
+function forumLangRule(extra) { const { ch, names } = forumNames(); const r = natJSONRule([ch.name, ...names, ...(extra || [])]); return (r ? r.replace('text（正文、评论）', 'content / text（正文、回帖）') + '（帖子正文的翻译写在 "ctr" 字段）' : langFallback()) + '\n'; }
 function forumPost(j, kind, opt) {
-    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
+    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), ...(j && j.ctr && biOn() ? { ctr: stripNarr(String(j.ctr)) } : {}), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
 }
 async function genForum(opt) {
     const ch = curChar() || { name: 'TA' };
-    const who = opt && opt.author ? opt.author : ch.name;
+    // 1.4.4 发帖人可选：角色 / 联系人 / NPC / 用户本人（opt.author）；没指定时由 AI 从角色、联系人、NPC 里挑，不再默认是用户
+    const auto = !(opt && opt.author);
+    const who = auto ? '' : opt.author;
+    const kind = opt && opt.kind && FORUM_KINDS.some(k => k[0] === opt.kind) ? opt.kind : '帖子';
+    const kd = (FORUM_KINDS.find(k => k[0] === kind) || [])[1] || '';
+    const whoDesc = auto ? `发帖人由你从「${ch.name}」本人、TA的联系人和这个世界里的 NPC 中挑一个合适的（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
-    const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
+    const j = await llmJSON(baseSystem(), `生成一篇论坛「${kind}」${kd ? '（' + kd + '）' : ''}（像匿名论坛/贴吧的帖子），${whoDesc}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
 ${forumWhoRule()}
-${fitRule()}
-JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
-    const p = forumPost(j, '帖子', { ...opt, author: who });
+${forumLangRule(who ? [who] : [])}${fitRule()}
+JSON：{"title":"标题","author":"${who || '发帖人'}","content":"正文","heat":"","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
+    const p = forumPost(j, kind, { ...opt, author: who || undefined });
+    if (who) p.author = who;
     D.forum = [p, ...(D.forum || [])]; saveData();
     return p;
 }
 // 一次生成一批（一批最多 3 篇），kinds 是这一批每篇的类型
-async function genForumBatch(kinds) {
+async function genForumBatch(kinds, poster) {
     const ch = curChar() || { name: 'TA' };
     const have = (D.forum || []).slice(0, 12).map(f => f.title).join('、');
     const j = await llmJSON(baseSystem(), `【论坛批量】生成「${ch.name}」所在世界的论坛 / 社交平台上的 ${kinds.length} 篇内容，按顺序类型分别是：${kinds.map((k, i) => `${i + 1}.「${k}」`).join(' ')}。
 各类型的写法：
 ${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
 内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
-${forumWhoRule()}
-${fitRule()}
-JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
+${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】每篇的发帖人从角色本人、联系人和世界里的 NPC 里挑，不要写成“我”/用户本人。\n'}${forumWhoRule()}
+${forumLangRule(poster ? [poster] : [])}${fitRule()}
+JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"正文中文翻译，只有外国人发帖才写","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
     const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
-    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]));
+    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => { const p = forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]); if (poster && !/匿名|投稿/.test(p.author)) p.author = poster; return p; });
     if (!out.length) throw new Error('没有生成出帖子');
     D.forum = [...out, ...(D.forum || [])]; saveData();
     return out;
 }
 // 批量：按选的类型轮流分配篇数，分批生成（两批并行），某一批失败不影响其他批
-async function genForumMany(kinds, n, onStep) {
+async function genForumMany(kinds, n, onStep, poster) {
     const list = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]);
     const chunks = []; for (let i = 0; i < list.length; i += 3) chunks.push(list.slice(i, i + 3));
     let done = 0, fail = 0, made = 0; const errs = [];
     const q = chunks.slice();
-    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
+    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c, poster); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
     await Promise.all([worker(), worker()]);
     return { made, fail, errs };
 }
@@ -1256,7 +1283,7 @@ async function genForumReplies(f) {
 已有回复：
 ${(f.replies || []).slice(-12).map(r => `${r.nick}${r.who && r.who !== r.nick ? '（' + r.who + '）' : ''}：${r.text}`).join('\n') || '（还没有回复）'}
 ${forumWhoRule()}
-${fitRule()}
+${forumLangRule()}${fitRule()}
 JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复"}]`, 1600);
     const add = (Array.isArray(j) ? j : (j && j.replies) || []).map(forumReply).filter(r => r.text);
     if (!add.length) throw new Error('没有生成出回复');
@@ -1835,7 +1862,6 @@ function tabChat(page) {
     page.querySelector('.pp-go-people').addEventListener('click', () => { if (!D.contacts) return toast('联系人还在生成中'); openMyPeople(); });
     page.querySelector('.pp-chat-plus').addEventListener('click', () => actionSheet([
         { label: '再生成一个群聊', fn: () => once('group', async () => { toast('正在生成群聊…'); try { await genOneGroup(); refreshTab(); } catch (e) { toast(e.message); } }) },
-        { label: '把酒馆聊天带进手机', fn: () => importST() },
         { label: '重新生成联系人和群聊', fn: regenContacts },
     ]));
     const box = page.querySelector('.pp-chatlist-wrap');
@@ -1932,7 +1958,7 @@ function openChat(c) {
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -2102,7 +2128,7 @@ function openChat(c) {
             if (pg._sel) return;
             if (e.target.closest('.pp-unblk')) { setFlag('block', c, false); toast('已移出黑名单'); draw(); refreshTab(); return; }
             const re = e.target.closest('.pp-reedit');
-            if (re) { const r0 = re.closest('[data-i]'); const x = r0 && c.log[+r0.dataset.i]; if (x && x.orig) { inp.value = x.orig.text || ''; try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* ignore */ } } return; }
+            if (re) { const r0 = re.closest('[data-i]'); const x = r0 && c.log[+r0.dataset.i]; if (x && x.orig) { inp.value = x.orig.text || ''; inp.dispatchEvent(new Event('input')); try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* ignore */ } } return; }
             const row = e.target.closest('.pp-msg[data-i]'); if (!row) return;
             const x = (c.log || [])[+row.dataset.i]; if (!x) return;
             const av = e.target.closest('.pp-av');
@@ -2134,8 +2160,11 @@ function openChat(c) {
             const put = n => { const a = inp.value.slice(0, pos), b = inp.value.slice(pos); inp.value = a + n + ' ' + b; prevV = inp.value; const q = pos + n.length + 1; try { inp.focus(); inp.setSelectionRange(q, q); } catch (er) { /* ignore */ } };
             setTimeout(() => actionSheet([{ label: '所有人', fn: () => put('所有人') }, ...ms.map(m => ({ label: dnName(m), fn: () => put(m) }))]), 60);
         });
-        const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; send({ k: 'text', text: v }); };
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
+        // 1.4.4：回车 / 键盘换行键只换行，不发送；只有点发送按钮才发出去，对方也只在点了发送后才回复
+        const sendBtn = pg.querySelector('.pp-ci-send');
+        const fit = () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 100) + 'px'; const has = !!inp.value.trim(); if (sendBtn.classList.contains('pp-ci-txt') !== has) { sendBtn.classList.toggle('pp-ci-txt', has); sendBtn.innerHTML = has ? '<span class="pp-ci-sendtx">发送</span>' : I.smile; sendBtn.setAttribute('aria-label', has ? '发送' : '表情'); } };
+        inp.addEventListener('input', fit);
+        const doSend = () => { const v = inp.value.replace(/^\s*\n+|\s+$/g, ''); if (!v.trim()) return; inp.value = ''; fit(); send({ k: 'text', text: v }); };
         const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
         const openP = cls => { const on = !pg.classList.contains(cls); closeAll(); if (on) { pg.classList.add(cls); inp.blur(); setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); } };
@@ -2147,12 +2176,11 @@ function openChat(c) {
             const b = e.target.closest('.pp-gf-i'); if (!b) return;
             const g = GIFTS[+b.dataset.i];
             const add = g.p * 5;
-            dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
-                if (!r) return;
-                if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
-                send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
-            });
+            // 1.4.4：点礼物直接送给对方，不再每次弹确认框
+            if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
+            D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
+            toast(`已送出${g.n}${c.group ? '' : '，亲密度+' + add}`, true);
+            send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: '' });
         });
         scroller.addEventListener('click', () => { if (pg.classList.contains('pp-gift-on') || pg.classList.contains('pp-stk-on')) closeAll(); });
         pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, b = inp.selectionEnd != null ? inp.selectionEnd : a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });
@@ -3133,6 +3161,8 @@ function natRule(c, opt) {
     if (!sps.length) return '';
     return `【语言｜最高优先级】\n${sps.map(natLine).join('\n')}\n· 每一条都要有「|||」和中文翻译，翻译要自然、像人话；其他人照常说中文，不加翻译。\n· 图片、表情包、红包、转账、位置这些特殊消息照旧用中文写，不用翻译。`;
 }
+// 1.4.4 兜底：没识别出母语时也提醒模型——人物说什么语言看角色卡 / 世界书，外国人物别默认说中文
+function langFallback() { return '【语言】每个人物说什么语言以角色卡、世界书和人物设定为准：设定里是外国人、母语不是中文的人物，就用TA自己的语言说话 / 写字（聊天、打电话、发帖、回帖都一样），不要默认改说中文；设定没写的照常说中文。'; }
 // 朋友圈 / 评论：作者或评论人是外国人的，text 用母语，另给 tr
 function natJSONRule(names) {
     const ps = [...new Set(names)].map(nm => { const p = nm === '我' ? personById('owner') : personByName(nm); const n = natOf(p); return n ? `「${nm}」→${n.lang}` : ''; }).filter(Boolean);
@@ -4472,7 +4502,7 @@ async function genGreet(c) {
     const ch = curChar() || { name: 'TA' };
     const h = Math.max(1, Math.floor((Date.now() - (c.lastAt || Date.now())) / 3600e3));
     const gap = h >= 48 ? `${Math.floor(h / 24)} 天` : `${h} 个小时`;
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
@@ -4698,7 +4728,7 @@ async function genCallLines(c, st) {
     const recent = logToText(memLog(c).slice(-16), ch.name, c.name, true);
     const conv = st.lines.map(l => (l.me ? '我' : c.name) + '：' + l.text).join('\n');
     const n = natOf(c);
-    const lang = n ? `「${c.name}」在电话里说${n.lang}：每句写成「${n.lang}原文|||中文翻译」。\n` : '';
+    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」。\n` : langFallback() + '\n';
     const t = await llm(baseSystem(c), `【语音通话】${chatTarget(c)}
 此刻两个人正在打语音电话（${st.dir === 'in' ? `是「${c.name}」主动打过来的` : '是“我”打过去的'}），不是打字聊天。
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结】\n${sumT}\n` : ''}【打电话之前最近的文字聊天】
@@ -4987,14 +5017,27 @@ function openPostMoment(after) {
 }
 
 /* 论坛体 */
-// 1.4.2：一次生成多种类型（帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助）、多篇；NPC 也会发帖和回帖
+// 1.4.2：一次生成多种类型、多篇；NPC 也会发帖和回帖；1.4.4 新增 7 种类型、可选发帖人
 let FGEN = null;   // { run, done, total, made, fail, subs }
 let forumKind = '';
-function forumGenMany(kinds, n) {
+// 1.4.4 选谁来发帖：AI 挑 / 角色 / 联系人 / NPC / 用户本人；cb({ name, isUser, label }) ，AI 挑时 name 为空
+function forumPosterSheet(cb) {
+    const ch = curChar() || {}; const u = curUser() || {};
+    const seen = new Set(); const items = [{ label: 'AI挑选（角色 / 联系人 / NPC）', fn: () => cb({ name: '', label: 'AI挑选' }) }];
+    allPeople().filter(p => p && p.name && !p.isUser).forEach(p => {
+        if (seen.has(p.name)) return; seen.add(p.name);
+        const me = p.owner && ch.isMe;
+        items.push({ label: p.name + (p.owner ? (me ? '（我）' : '（角色）') : ''), fn: () => cb({ name: p.name, isUser: me, label: p.name }) });
+    });
+    if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
+    items.push({ label: '其他NPC（自己填名字）', fn: async () => { const r = await dialog({ title: '谁来发帖', fields: [{ k: 'v', ph: 'NPC 名字，如：楼下咖啡店老板' }], ok: '确定' }); if (r && r.v && r.v.trim()) cb({ name: clip(r.v.trim(), 16).replace(/…$/, ''), label: r.v.trim() }); } });
+    actionSheet(items);
+}
+function forumGenMany(kinds, n, poster) {
     if (FGEN && FGEN.run) return FGEN.promise;
     const g = FGEN = { run: true, done: 0, total: n, made: 0, fail: 0, subs: FGEN ? FGEN.subs : new Set() };
     const ping = () => g.subs.forEach(f => { try { f(g); } catch (e) { /* ignore */ } });
-    g.promise = genForumMany(kinds, n, (d, t, m) => { g.done = d; g.made = m; ping(); }).then(r => { g.fail = r.fail; g.made = r.made; g.run = false; ping(); return r; }, e => { g.run = false; g.fail = n; ping(); throw e; });
+    g.promise = genForumMany(kinds, n, (d, t, m) => { g.done = d; g.made = m; ping(); }, poster || '').then(r => { g.fail = r.fail; g.made = r.made; g.run = false; ping(); return r; }, e => { g.run = false; g.fail = n; ping(); throw e; });
     ping();
     return g.promise;
 }
@@ -5023,7 +5066,7 @@ function openForum() {
         draw();
         pg.querySelector('.pp-f-add').addEventListener('click', () => actionSheet([
             { label: '批量生成（选类型和篇数）', fn: () => openForumGen(sub) },
-            { label: '让AI生成一篇', fn: async () => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成帖子…</span></div>`)); try { await once('forum', () => genForum()); } catch (e) { toast(e.message); } draw(); } },
+            { label: '让AI生成一篇（选发帖人）', fn: () => forumPosterSheet(async who => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成${who.name ? '「' + esc(who.name) + '」的' : ''}帖子…</span></div>`)); try { await once('forum', () => genForum(who.name ? { author: who.name, isUser: !!who.isUser } : null)); } catch (e) { toast(e.message); } draw(); }) },
             { label: '自己发布', fn: () => openForumWrite(draw) },
         ]));
     });
@@ -5037,10 +5080,13 @@ function openForumGen(sub) {
         let n = [3, 5, 8, 10].includes(+last.n) ? +last.n : 5;
         pg.innerHTML = `${header('批量生成论坛')}<div class="pp-scroll pp-form pp-fgen">
 <div class="pp-f-row pp-f-col"><span>内容类型（可多选）</span><div class="pp-chips pp-fgen-k">${FORUM_KINDS.map(([k, d]) => `<button type="button" class="pp-chip ${sel.has(k) ? 'pp-on' : ''}" data-k="${k}" title="${esc(d)}">${k}</button>`).join('')}</div><small class="pp-fgen-tip">选中的类型轮流分配篇数；发帖、回帖的除了主角和联系人，还有这个世界里的 NPC 和路人网友</small></div>
+<div class="pp-f-row pp-f-rowc pp-fgen-who"><span>发帖人</span><span class="pp-who-v">AI挑选</span></div>
 <div class="pp-f-row"><span>篇数</span><div class="pp-seg pp-fgen-n">${[3, 5, 8, 10].map(x => `<button type="button" data-v="${x}" class="${x === n ? 'pp-on' : ''}">${x}</button>`).join('')}</div></div>
 <button type="button" class="pp-ybtn pp-fgen-go">开始生成</button></div>`;
         bindBack(pg);
         pg.querySelectorAll('.pp-fgen-k .pp-chip').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('pp-on', sel.has(k)); }));
+        let poster = '';
+        pg.querySelector('.pp-fgen-who').addEventListener('click', () => forumPosterSheet(w => { poster = w.name; pg.querySelector('.pp-fgen-who .pp-who-v').textContent = w.label; }));
         pg.querySelectorAll('.pp-fgen-n button').forEach(b => b.addEventListener('click', () => { n = +b.dataset.v; pg.querySelectorAll('.pp-fgen-n button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
         pg.querySelector('.pp-fgen-go').addEventListener('click', () => {
             if (FGEN && FGEN.run) return toast('上一批还在生成中');
@@ -5050,7 +5096,7 @@ function openForumGen(sub) {
             forumKind = '';
             if (FGEN && sub) FGEN.subs.add(sub);
             pop();
-            forumGenMany(kinds, n).then(r => { toast(r.fail ? `生成了 ${r.made} 篇，${r.fail} 篇失败` : `生成了 ${r.made} 篇`, !r.fail); }, e => toast(e.message));
+            forumGenMany(kinds, n, poster).then(r => { toast(r.fail ? `生成了 ${r.made} 篇，${r.fail} 篇失败` : `生成了 ${r.made} 篇`, !r.fail); }, e => toast(e.message));
         });
     });
 }
@@ -5079,7 +5125,7 @@ function openForumPost(f, after) {
         pg.classList.add('pp-white');
         const draw = () => {
             const kind = f.kind || '帖子';
-            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p></div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
+            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}${f.ctr && biOn() ? `<div class="pp-tr">${esc(f.ctr)}</div>` : ''}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p>${r.tr && biOn() ? `<div class="pp-tr pp-fp-tr">${esc(r.tr)}</div>` : ''}</div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
             bindBack(pg);
             pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
             pg.querySelector('.pp-fp-more').addEventListener('click', async e => {
@@ -5283,19 +5329,29 @@ function viewingChat(id) {
 // o: { cid, kind: 'msg' | 'call' | 'bday', title, text, care, mute, avp }
 function ppNotify(o) {
     if (!D) return null;
-    const n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
-    const L = notifsOf(); L.unshift(n); if (L.length > 60) L.length = 60;
+    let n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
+    const L = notifsOf();
+    // 1.4.4 设置里开了「合并显示」：同一个人连着发的并到最上面那条里
+    const top = L[0];
+    if (o.merge && top && top.kind === 'msg' && n.kind === 'msg' && top.cid && top.cid === n.cid) { top.n = (top.n || 1) + n.n; top.text = n.text; top.tm = n.tm; top.at = n.at; top.mute = n.mute; top.care = n.care; n = top; }
+    else { L.unshift(n); if (L.length > 60) L.length = 60; }
     if (!n.mute) D.notifNew = true;
     saveData(); shadeDot();
-    if (!n.mute && !(n.cid && viewingChat(n.cid))) headsUp(n, o.sound !== false);
+    if (!n.mute && !(n.cid && viewingChat(n.cid)) && o.banner !== false) headsUp(n, o.sound !== false);
     return n;
 }
 // 收到一批消息：拉黑的不记、免打扰的只记不响、特别关心单独提示
 function notifyMsgs(c, log) {
     if (!c || !log || !log.length || isBlocked(c)) return;
-    const l = log[log.length - 1];
-    const txt = (c.group ? dnName(l.from) + '：' : '') + previewOf(l);
-    ppNotify({ cid: c.id, kind: 'msg', title: dn(c), text: txt, n: log.length, care: isCare(c), mute: isMuted(c), sound: !viewingChat(c.id) });
+    const tx = l => (c.group ? dnName(l.from) + '：' : '') + previewOf(l);
+    const base = { cid: c.id, kind: 'msg', title: dn(c), care: isCare(c), mute: isMuted(c) };
+    if (S().notifGroup) { const l = log[log.length - 1]; ppNotify({ ...base, text: tx(l), n: log.length, merge: true, sound: !viewingChat(c.id) }); return; }
+    // 默认：每条消息单独一条通知，横幅一条一条弹
+    const ms = log.filter(l => l && l.t !== 'time' && l.t !== 'sys');
+    (ms.length ? ms : [log[log.length - 1]]).forEach((l, i) => {
+        const go = () => { if (D) ppNotify({ ...base, text: tx(l), n: 1, sound: i === 0 && !viewingChat(c.id) }); };
+        if (i === 0) go(); else setTimeout(go, i * 1300);
+    });
 }
 function notifAv(n) {
     if (n.kind === 'bday') return '<span class="pp-av pp-av38 pp-av-txt pp-sh-ic">🎂</span>';
@@ -5332,7 +5388,8 @@ function openNotif(n) {
 // 1.4.3 像真手机一样：手指从屏幕顶部往下拉，面板跟着手指走；松手时拉过一定距离（或往下甩）就展开，不够就弹回去；
 // 展开后在面板上往上滑，面板跟着手指收回，松手时决定收起还是弹回。触屏用 touch 事件（安卓 WebView 都支持），鼠标用 pointer 事件。
 function shadeDot() { if (!root) return; const p = root.querySelector('.pp-shade-pull'); if (p) p.classList.toggle('pp-on', !!(D && D.notifNew)); }
-const SH_TOP = 28;           // 从屏幕最上沿多少像素内开始下拉
+const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态栏）内按下才算下拉
+const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
@@ -5399,20 +5456,23 @@ function mountShade() {
     const mini = () => root.classList.contains('pp-mini');
     let lastTouch = 0, swallow = false;
     // 触摸：从顶部（或下拉把手）按下，手指往下走面板就跟着出来
-    let ty = null, armed = false;
+    let ty = null, tx = 0, armed = false;
     scr.addEventListener('touchstart', e => {
         lastTouch = Date.now(); armed = false; ty = null;
         if (e.touches.length !== 1 || mini() || shadeEl()) return;
         const t = e.touches[0]; const r = scr.getBoundingClientRect();
-        if (t.clientY - r.top < SH_TOP || pull.contains(e.target)) { ty = t.clientY; }
+        if (e.target.closest && e.target.closest('input, textarea, .pp-hu')) return;
+        if (t.clientY - r.top < SH_TOP || (pull.contains(e.target) && t.clientY - r.top < SH_TOP + 16)) { ty = t.clientY; tx = t.clientX; }
     }, { passive: true });
     scr.addEventListener('touchmove', e => {
         lastTouch = Date.now();
         const t = e.touches[0]; if (!t) return;
         if (shDrag && shDrag.mode === 'open') { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); return; }
         if (ty == null || armed) return;
-        if (t.clientY - ty > 6) { armed = true; if (shadeBegin(ty, 'open')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
-        else if (ty - t.clientY > 10) ty = null;   // 往上划：不是下拉
+        const dy = t.clientY - ty, dx = Math.abs(t.clientX - tx);
+        if (dx > 12 && dx > dy) { ty = null; return; }   // 横着划：不是下拉
+        if (dy > SH_TH && dy > dx * 2) { armed = true; if (shadeBegin(ty, 'open')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
+        else if (dy < -8) ty = null;   // 往上划：不是下拉
     }, { passive: false });
     const tEnd = () => { lastTouch = Date.now(); ty = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     scr.addEventListener('touchend', tEnd, { passive: true });
@@ -6330,7 +6390,7 @@ function openSettings() {
 <div class="pp-set-h">世界书</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>使用世界书</span><label class="pp-switch"><input type="checkbox" class="pp-wi-t" ${s.wi.on ? 'checked' : ''}><i></i></label></div><div class="pp-wi-wrap ${s.wi.on ? '' : 'pp-hide'}"><input type="search" class="pp-wi-search pp-wi-bq" placeholder="搜索世界书"><div class="pp-wi-list"></div></div></div>
 <div class="pp-set-h">条数</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>跟随酒馆剧情</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${followOn() ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>联系人数量</span>${seg('nContacts', [[4, '4'], [6, '6'], [8, '8'], [10, '10']])}</div><div class="pp-set-row"><span>群聊数量</span>${seg('nGroups', [[0, '0'], [1, '1'], [2, '2'], [3, '3']])}</div><div class="pp-set-row"><span>每段聊天消息数</span>${seg('nMsgs', [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div><div class="pp-set-row"><span>参考酒馆聊天记录</span>${seg('nHistory', [[0, '不用'], [10, '10'], [20, '20'], [40, '40']])}</div><div class="pp-set-row"><span>线下剧情作背景（不搬运台词）</span><label class="pp-switch"><input type="checkbox" class="pp-follow-t" ${followOn() ? 'checked' : ''}><i></i></label></div></div>
 <div class="pp-set-h">文风</div>
 <div class="pp-set-card"><div class="pp-set-row pp-set-col"><span>纯线上程度</span>${seg('strict', [['strict', '严格'], ['normal', '标准'], ['loose', '宽松']])}<small>严格：提示词里加重禁令，并删掉疑似叙述的消息；宽松：只去掉括号和星号里的描写。</small></div></div>
 <div class="pp-set-h">双语翻译</div>
@@ -6340,7 +6400,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -6428,6 +6488,7 @@ ${memCardHTML()}
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');
         });
         pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
+        pg.querySelector('.pp-ngrp-t').addEventListener('change', e => { s.notifGroup = e.target.checked; saveSettings(); toast(s.notifGroup ? '同一个人连发的消息会合并成一条通知' : '每条消息单独一条通知'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
         pg.querySelector('.pp-splash-t').addEventListener('change', e => { s.splash = e.target.checked; saveSettings(); });
@@ -6556,7 +6617,7 @@ function addWandItem() {
 function addSettingsPanel() {
     if (document.getElementById('pp-settings')) return;
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings'); if (!host) return;
-    const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div> <div class="menu_button pp-st-imp" style="display:inline-flex" title="把酒馆当前聊天里最近的对话带进手机">一键带进手机</div></div></div>`);
+    const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div></div></div>`);
     box.querySelector('.pp-st-open').addEventListener('click', () => safeOpen({ lock: true }));
     const imp = box.querySelector('.pp-st-imp'); if (imp) imp.addEventListener('click', importSTOpen);
     host.appendChild(box);

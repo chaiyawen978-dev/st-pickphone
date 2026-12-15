@@ -27,19 +27,29 @@ function viewingChat(id) {
 // o: { cid, kind: 'msg' | 'call' | 'bday', title, text, care, mute, avp }
 function ppNotify(o) {
     if (!D) return null;
-    const n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
-    const L = notifsOf(); L.unshift(n); if (L.length > 60) L.length = 60;
+    let n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
+    const L = notifsOf();
+    // 1.4.4 设置里开了「合并显示」：同一个人连着发的并到最上面那条里
+    const top = L[0];
+    if (o.merge && top && top.kind === 'msg' && n.kind === 'msg' && top.cid && top.cid === n.cid) { top.n = (top.n || 1) + n.n; top.text = n.text; top.tm = n.tm; top.at = n.at; top.mute = n.mute; top.care = n.care; n = top; }
+    else { L.unshift(n); if (L.length > 60) L.length = 60; }
     if (!n.mute) D.notifNew = true;
     saveData(); shadeDot();
-    if (!n.mute && !(n.cid && viewingChat(n.cid))) headsUp(n, o.sound !== false);
+    if (!n.mute && !(n.cid && viewingChat(n.cid)) && o.banner !== false) headsUp(n, o.sound !== false);
     return n;
 }
 // 收到一批消息：拉黑的不记、免打扰的只记不响、特别关心单独提示
 function notifyMsgs(c, log) {
     if (!c || !log || !log.length || isBlocked(c)) return;
-    const l = log[log.length - 1];
-    const txt = (c.group ? dnName(l.from) + '：' : '') + previewOf(l);
-    ppNotify({ cid: c.id, kind: 'msg', title: dn(c), text: txt, n: log.length, care: isCare(c), mute: isMuted(c), sound: !viewingChat(c.id) });
+    const tx = l => (c.group ? dnName(l.from) + '：' : '') + previewOf(l);
+    const base = { cid: c.id, kind: 'msg', title: dn(c), care: isCare(c), mute: isMuted(c) };
+    if (S().notifGroup) { const l = log[log.length - 1]; ppNotify({ ...base, text: tx(l), n: log.length, merge: true, sound: !viewingChat(c.id) }); return; }
+    // 默认：每条消息单独一条通知，横幅一条一条弹
+    const ms = log.filter(l => l && l.t !== 'time' && l.t !== 'sys');
+    (ms.length ? ms : [log[log.length - 1]]).forEach((l, i) => {
+        const go = () => { if (D) ppNotify({ ...base, text: tx(l), n: 1, sound: i === 0 && !viewingChat(c.id) }); };
+        if (i === 0) go(); else setTimeout(go, i * 1300);
+    });
 }
 function notifAv(n) {
     if (n.kind === 'bday') return '<span class="pp-av pp-av38 pp-av-txt pp-sh-ic">🎂</span>';
@@ -76,7 +86,8 @@ function openNotif(n) {
 // 1.4.3 像真手机一样：手指从屏幕顶部往下拉，面板跟着手指走；松手时拉过一定距离（或往下甩）就展开，不够就弹回去；
 // 展开后在面板上往上滑，面板跟着手指收回，松手时决定收起还是弹回。触屏用 touch 事件（安卓 WebView 都支持），鼠标用 pointer 事件。
 function shadeDot() { if (!root) return; const p = root.querySelector('.pp-shade-pull'); if (p) p.classList.toggle('pp-on', !!(D && D.notifNew)); }
-const SH_TOP = 28;           // 从屏幕最上沿多少像素内开始下拉
+const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态栏）内按下才算下拉
+const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
@@ -143,20 +154,23 @@ function mountShade() {
     const mini = () => root.classList.contains('pp-mini');
     let lastTouch = 0, swallow = false;
     // 触摸：从顶部（或下拉把手）按下，手指往下走面板就跟着出来
-    let ty = null, armed = false;
+    let ty = null, tx = 0, armed = false;
     scr.addEventListener('touchstart', e => {
         lastTouch = Date.now(); armed = false; ty = null;
         if (e.touches.length !== 1 || mini() || shadeEl()) return;
         const t = e.touches[0]; const r = scr.getBoundingClientRect();
-        if (t.clientY - r.top < SH_TOP || pull.contains(e.target)) { ty = t.clientY; }
+        if (e.target.closest && e.target.closest('input, textarea, .pp-hu')) return;
+        if (t.clientY - r.top < SH_TOP || (pull.contains(e.target) && t.clientY - r.top < SH_TOP + 16)) { ty = t.clientY; tx = t.clientX; }
     }, { passive: true });
     scr.addEventListener('touchmove', e => {
         lastTouch = Date.now();
         const t = e.touches[0]; if (!t) return;
         if (shDrag && shDrag.mode === 'open') { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); return; }
         if (ty == null || armed) return;
-        if (t.clientY - ty > 6) { armed = true; if (shadeBegin(ty, 'open')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
-        else if (ty - t.clientY > 10) ty = null;   // 往上划：不是下拉
+        const dy = t.clientY - ty, dx = Math.abs(t.clientX - tx);
+        if (dx > 12 && dx > dy) { ty = null; return; }   // 横着划：不是下拉
+        if (dy > SH_TH && dy > dx * 2) { armed = true; if (shadeBegin(ty, 'open')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
+        else if (dy < -8) ty = null;   // 往上划：不是下拉
     }, { passive: false });
     const tEnd = () => { lastTouch = Date.now(); ty = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     scr.addEventListener('touchend', tEnd, { passive: true });

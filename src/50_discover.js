@@ -96,14 +96,27 @@ function openPostMoment(after) {
 }
 
 /* 论坛体 */
-// 1.4.2：一次生成多种类型（帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助）、多篇；NPC 也会发帖和回帖
+// 1.4.2：一次生成多种类型、多篇；NPC 也会发帖和回帖；1.4.4 新增 7 种类型、可选发帖人
 let FGEN = null;   // { run, done, total, made, fail, subs }
 let forumKind = '';
-function forumGenMany(kinds, n) {
+// 1.4.4 选谁来发帖：AI 挑 / 角色 / 联系人 / NPC / 用户本人；cb({ name, isUser, label }) ，AI 挑时 name 为空
+function forumPosterSheet(cb) {
+    const ch = curChar() || {}; const u = curUser() || {};
+    const seen = new Set(); const items = [{ label: 'AI挑选（角色 / 联系人 / NPC）', fn: () => cb({ name: '', label: 'AI挑选' }) }];
+    allPeople().filter(p => p && p.name && !p.isUser).forEach(p => {
+        if (seen.has(p.name)) return; seen.add(p.name);
+        const me = p.owner && ch.isMe;
+        items.push({ label: p.name + (p.owner ? (me ? '（我）' : '（角色）') : ''), fn: () => cb({ name: p.name, isUser: me, label: p.name }) });
+    });
+    if (!ch.isMe && u.name && !seen.has(u.name)) items.push({ label: `我（${u.name}）`, fn: () => cb({ name: u.name, isUser: true, label: u.name }) });
+    items.push({ label: '其他NPC（自己填名字）', fn: async () => { const r = await dialog({ title: '谁来发帖', fields: [{ k: 'v', ph: 'NPC 名字，如：楼下咖啡店老板' }], ok: '确定' }); if (r && r.v && r.v.trim()) cb({ name: clip(r.v.trim(), 16).replace(/…$/, ''), label: r.v.trim() }); } });
+    actionSheet(items);
+}
+function forumGenMany(kinds, n, poster) {
     if (FGEN && FGEN.run) return FGEN.promise;
     const g = FGEN = { run: true, done: 0, total: n, made: 0, fail: 0, subs: FGEN ? FGEN.subs : new Set() };
     const ping = () => g.subs.forEach(f => { try { f(g); } catch (e) { /* ignore */ } });
-    g.promise = genForumMany(kinds, n, (d, t, m) => { g.done = d; g.made = m; ping(); }).then(r => { g.fail = r.fail; g.made = r.made; g.run = false; ping(); return r; }, e => { g.run = false; g.fail = n; ping(); throw e; });
+    g.promise = genForumMany(kinds, n, (d, t, m) => { g.done = d; g.made = m; ping(); }, poster || '').then(r => { g.fail = r.fail; g.made = r.made; g.run = false; ping(); return r; }, e => { g.run = false; g.fail = n; ping(); throw e; });
     ping();
     return g.promise;
 }
@@ -132,7 +145,7 @@ function openForum() {
         draw();
         pg.querySelector('.pp-f-add').addEventListener('click', () => actionSheet([
             { label: '批量生成（选类型和篇数）', fn: () => openForumGen(sub) },
-            { label: '让AI生成一篇', fn: async () => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成帖子…</span></div>`)); try { await once('forum', () => genForum()); } catch (e) { toast(e.message); } draw(); } },
+            { label: '让AI生成一篇（选发帖人）', fn: () => forumPosterSheet(async who => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成${who.name ? '「' + esc(who.name) + '」的' : ''}帖子…</span></div>`)); try { await once('forum', () => genForum(who.name ? { author: who.name, isUser: !!who.isUser } : null)); } catch (e) { toast(e.message); } draw(); }) },
             { label: '自己发布', fn: () => openForumWrite(draw) },
         ]));
     });
@@ -146,10 +159,13 @@ function openForumGen(sub) {
         let n = [3, 5, 8, 10].includes(+last.n) ? +last.n : 5;
         pg.innerHTML = `${header('批量生成论坛')}<div class="pp-scroll pp-form pp-fgen">
 <div class="pp-f-row pp-f-col"><span>内容类型（可多选）</span><div class="pp-chips pp-fgen-k">${FORUM_KINDS.map(([k, d]) => `<button type="button" class="pp-chip ${sel.has(k) ? 'pp-on' : ''}" data-k="${k}" title="${esc(d)}">${k}</button>`).join('')}</div><small class="pp-fgen-tip">选中的类型轮流分配篇数；发帖、回帖的除了主角和联系人，还有这个世界里的 NPC 和路人网友</small></div>
+<div class="pp-f-row pp-f-rowc pp-fgen-who"><span>发帖人</span><span class="pp-who-v">AI挑选</span></div>
 <div class="pp-f-row"><span>篇数</span><div class="pp-seg pp-fgen-n">${[3, 5, 8, 10].map(x => `<button type="button" data-v="${x}" class="${x === n ? 'pp-on' : ''}">${x}</button>`).join('')}</div></div>
 <button type="button" class="pp-ybtn pp-fgen-go">开始生成</button></div>`;
         bindBack(pg);
         pg.querySelectorAll('.pp-fgen-k .pp-chip').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('pp-on', sel.has(k)); }));
+        let poster = '';
+        pg.querySelector('.pp-fgen-who').addEventListener('click', () => forumPosterSheet(w => { poster = w.name; pg.querySelector('.pp-fgen-who .pp-who-v').textContent = w.label; }));
         pg.querySelectorAll('.pp-fgen-n button').forEach(b => b.addEventListener('click', () => { n = +b.dataset.v; pg.querySelectorAll('.pp-fgen-n button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
         pg.querySelector('.pp-fgen-go').addEventListener('click', () => {
             if (FGEN && FGEN.run) return toast('上一批还在生成中');
@@ -159,7 +175,7 @@ function openForumGen(sub) {
             forumKind = '';
             if (FGEN && sub) FGEN.subs.add(sub);
             pop();
-            forumGenMany(kinds, n).then(r => { toast(r.fail ? `生成了 ${r.made} 篇，${r.fail} 篇失败` : `生成了 ${r.made} 篇`, !r.fail); }, e => toast(e.message));
+            forumGenMany(kinds, n, poster).then(r => { toast(r.fail ? `生成了 ${r.made} 篇，${r.fail} 篇失败` : `生成了 ${r.made} 篇`, !r.fail); }, e => toast(e.message));
         });
     });
 }
@@ -188,7 +204,7 @@ function openForumPost(f, after) {
         pg.classList.add('pp-white');
         const draw = () => {
             const kind = f.kind || '帖子';
-            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p></div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
+            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}${f.ctr && biOn() ? `<div class="pp-tr">${esc(f.ctr)}</div>` : ''}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p>${r.tr && biOn() ? `<div class="pp-tr pp-fp-tr">${esc(r.tr)}</div>` : ''}</div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
             bindBack(pg);
             pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
             pg.querySelector('.pp-fp-more').addEventListener('click', async e => {

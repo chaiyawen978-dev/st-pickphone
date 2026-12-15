@@ -195,8 +195,9 @@
 #pp-root .pp-ci-bar .pp-ib svg { width: 27px; height: 27px; stroke-width: 1.6; }
 #pp-root .pp-cplus svg { transition: transform .2s; }
 #pp-root .pp-cplus.pp-rot svg { transform: rotate(45deg); }
-#pp-root .pp-ci-field { flex: 1; display: flex; align-items: center; background: #f3f3f3; border-radius: 20px; height: 40px; padding: 0 6px 0 14px; }
-#pp-root .pp-ci-in { flex: 1; height: 100%; font-size: 15px; color: #222; background: transparent; }
+#pp-root .pp-ci-field { flex: 1; display: flex; align-items: center; background: #f3f3f3; border-radius: 20px; min-height: 40px; padding: 0 6px 0 14px; }
+#pp-root .pp-ci-in { flex: 1; height: 20px; min-height: 20px; max-height: 100px; margin: 10px 0; padding: 0; border: 0; outline: 0; resize: none; overflow-y: auto; line-height: 20px; font: inherit; font-size: 15px; color: #222; background: transparent; box-shadow: none; white-space: pre-wrap; }
+#pp-root .pp-ci-send.pp-ci-txt { width: auto; padding: 0 12px; height: 34px; border-radius: 17px; background: #ffe066; color: #222; font-size: 14px; font-weight: 600; flex: none; }
 #pp-root .pp-ci-gift { color: #333; }
 #pp-root .pp-ci-gift svg { width: 23px !important; height: 23px !important; }
 #pp-root .pp-cpanel { height: 0; overflow: hidden; transition: height .2s; }
@@ -1633,6 +1634,14 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-fk-7 { background: #ffe4e1; color: #e5392f; }
 #pp-root .pp-fk-8 { background: #f3e8ff; color: #8a4fd6; }
 #pp-root .pp-fk-9 { background: #e2f6f6; color: #1f9a9a; }
+#pp-root .pp-fk-10 { background: #eef7e3; color: #5a9a1f; }
+#pp-root .pp-fk-11 { background: #fff0e6; color: #d46a1a; }
+#pp-root .pp-fk-12 { background: #e8f0ff; color: #3567c9; }
+#pp-root .pp-fk-13 { background: #f0f0ff; color: #5b5bd6; }
+#pp-root .pp-fk-14 { background: #ffe9e9; color: #c93a3a; }
+#pp-root .pp-fk-15 { background: #fbe8ff; color: #a03fc0; }
+#pp-root .pp-fk-16 { background: #e6f7f0; color: #26896a; }
+#pp-root .pp-fp-c .pp-tr, #pp-root .pp-fp-tr { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(0, 0, 0, .08); font-size: 12.5px; line-height: 1.4; color: #8e8e93; white-space: pre-wrap; }
 #pp-root .pp-fc-heat { display: block; font-size: 12px; color: #ff6a3d; margin-top: 4px; }
 #pp-root .pp-fp-nk { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: wrap; }
 #pp-root .pp-fp-lz, #pp-root .pp-fp-who { font-style: normal; font-size: 10.5px; line-height: 16px; padding: 0 5px; border-radius: 4px; background: #fff3c4; color: #b88a00; }

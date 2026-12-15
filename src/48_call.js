@@ -91,7 +91,7 @@ async function genCallLines(c, st) {
     const recent = logToText(memLog(c).slice(-16), ch.name, c.name, true);
     const conv = st.lines.map(l => (l.me ? '我' : c.name) + '：' + l.text).join('\n');
     const n = natOf(c);
-    const lang = n ? `「${c.name}」在电话里说${n.lang}：每句写成「${n.lang}原文|||中文翻译」。\n` : '';
+    const lang = n ? `【语言｜最高优先级】「${c.name}」是${n.who}，在电话里只说${n.lang}，绝不改说中文：每句写成「${c.name}：${n.lang}原文|||中文翻译」。\n` : langFallback() + '\n';
     const t = await llm(baseSystem(c), `【语音通话】${chatTarget(c)}
 此刻两个人正在打语音电话（${st.dir === 'in' ? `是「${c.name}」主动打过来的` : '是“我”打过去的'}），不是打字聊天。
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结】\n${sumT}\n` : ''}【打电话之前最近的文字聊天】

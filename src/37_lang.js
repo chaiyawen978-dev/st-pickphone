@@ -203,6 +203,8 @@ function natRule(c, opt) {
     if (!sps.length) return '';
     return `【语言｜最高优先级】\n${sps.map(natLine).join('\n')}\n· 每一条都要有「|||」和中文翻译，翻译要自然、像人话；其他人照常说中文，不加翻译。\n· 图片、表情包、红包、转账、位置这些特殊消息照旧用中文写，不用翻译。`;
 }
+// 1.4.4 兜底：没识别出母语时也提醒模型——人物说什么语言看角色卡 / 世界书，外国人物别默认说中文
+function langFallback() { return '【语言】每个人物说什么语言以角色卡、世界书和人物设定为准：设定里是外国人、母语不是中文的人物，就用TA自己的语言说话 / 写字（聊天、打电话、发帖、回帖都一样），不要默认改说中文；设定没写的照常说中文。'; }
 // 朋友圈 / 评论：作者或评论人是外国人的，text 用母语，另给 tr
 function natJSONRule(names) {
     const ps = [...new Set(names)].map(nm => { const p = nm === '我' ? personById('owner') : personByName(nm); const n = natOf(p); return n ? `「${nm}」→${n.lang}` : ''; }).filter(Boolean);

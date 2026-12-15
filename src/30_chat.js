@@ -5,7 +5,6 @@ function tabChat(page) {
     page.querySelector('.pp-go-people').addEventListener('click', () => { if (!D.contacts) return toast('联系人还在生成中'); openMyPeople(); });
     page.querySelector('.pp-chat-plus').addEventListener('click', () => actionSheet([
         { label: '再生成一个群聊', fn: () => once('group', async () => { toast('正在生成群聊…'); try { await genOneGroup(); refreshTab(); } catch (e) { toast(e.message); } }) },
-        { label: '把酒馆聊天带进手机', fn: () => importST() },
         { label: '重新生成联系人和群聊', fn: regenContacts },
     ]));
     const box = page.querySelector('.pp-chatlist-wrap');
@@ -102,7 +101,7 @@ function openChat(c) {
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><input type="text" class="pp-ci-in" placeholder="" maxlength="300"><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -272,7 +271,7 @@ function openChat(c) {
             if (pg._sel) return;
             if (e.target.closest('.pp-unblk')) { setFlag('block', c, false); toast('已移出黑名单'); draw(); refreshTab(); return; }
             const re = e.target.closest('.pp-reedit');
-            if (re) { const r0 = re.closest('[data-i]'); const x = r0 && c.log[+r0.dataset.i]; if (x && x.orig) { inp.value = x.orig.text || ''; try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* ignore */ } } return; }
+            if (re) { const r0 = re.closest('[data-i]'); const x = r0 && c.log[+r0.dataset.i]; if (x && x.orig) { inp.value = x.orig.text || ''; inp.dispatchEvent(new Event('input')); try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* ignore */ } } return; }
             const row = e.target.closest('.pp-msg[data-i]'); if (!row) return;
             const x = (c.log || [])[+row.dataset.i]; if (!x) return;
             const av = e.target.closest('.pp-av');
@@ -304,8 +303,11 @@ function openChat(c) {
             const put = n => { const a = inp.value.slice(0, pos), b = inp.value.slice(pos); inp.value = a + n + ' ' + b; prevV = inp.value; const q = pos + n.length + 1; try { inp.focus(); inp.setSelectionRange(q, q); } catch (er) { /* ignore */ } };
             setTimeout(() => actionSheet([{ label: '所有人', fn: () => put('所有人') }, ...ms.map(m => ({ label: dnName(m), fn: () => put(m) }))]), 60);
         });
-        const doSend = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; send({ k: 'text', text: v }); };
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
+        // 1.4.4：回车 / 键盘换行键只换行，不发送；只有点发送按钮才发出去，对方也只在点了发送后才回复
+        const sendBtn = pg.querySelector('.pp-ci-send');
+        const fit = () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 100) + 'px'; const has = !!inp.value.trim(); if (sendBtn.classList.contains('pp-ci-txt') !== has) { sendBtn.classList.toggle('pp-ci-txt', has); sendBtn.innerHTML = has ? '<span class="pp-ci-sendtx">发送</span>' : I.smile; sendBtn.setAttribute('aria-label', has ? '发送' : '表情'); } };
+        inp.addEventListener('input', fit);
+        const doSend = () => { const v = inp.value.replace(/^\s*\n+|\s+$/g, ''); if (!v.trim()) return; inp.value = ''; fit(); send({ k: 'text', text: v }); };
         const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
         const openP = cls => { const on = !pg.classList.contains(cls); closeAll(); if (on) { pg.classList.add(cls); inp.blur(); setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); } };
@@ -317,12 +319,11 @@ function openChat(c) {
             const b = e.target.closest('.pp-gf-i'); if (!b) return;
             const g = GIFTS[+b.dataset.i];
             const add = g.p * 5;
-            dialog({ title: '送礼', text: `送出${g.n}礼物，亲密度+${add}`, fields: [{ k: 'w', ph: '说点什么（选填）' }], ok: '赠送' }).then(r => {
-                if (!r) return;
-                if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
-                D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
-                send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: r.w || '' });
-            });
+            // 1.4.4：点礼物直接送给对方，不再每次弹确认框
+            if (D.coins < g.p) { toast('金币余额不足'); return openBuyCoins(drawGift); }
+            D.coins -= g.p; if (c.group) { saveData(); } else { bumpIntim(c.id, 'gift', add); if (!(manual() && asThem)) recordGift(c.id, +b.dataset.i); } drawGift(); closeAll();
+            toast(`已送出${g.n}${c.group ? '' : '，亲密度+' + add}`, true);
+            send({ k: 'gift', n: +b.dataset.i, price: g.p, text: g.n, words: '' });
         });
         scroller.addEventListener('click', () => { if (pg.classList.contains('pp-gift-on') || pg.classList.contains('pp-stk-on')) closeAll(); });
         pg.querySelector('.pp-ci-v').addEventListener('click', () => { const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, b = inp.selectionEnd != null ? inp.selectionEnd : a; inp.value = inp.value.slice(0, a) + '（' + inp.value.slice(a, b) + '）' + inp.value.slice(b); inp.focus(); const c = a + 1 + (b - a); inp.setSelectionRange(c, c); inp.dispatchEvent(new Event('input')); });

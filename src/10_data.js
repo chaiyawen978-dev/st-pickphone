@@ -111,7 +111,7 @@ async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c);
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
     const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
@@ -138,7 +138,7 @@ async function genReply(c, text) {
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const lastMe = [...(c.log || [])].reverse().find(x => x.t === 'msg');
     const uq = lastMe && lastMe.me && lastMe.quote && lastMe.quote.text ? lastMe.quote : null;
     const qRule = (uq ? `【引用】“我”最后这条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(lastMe)}」。回复必须具体针对被引用的这句话来回应，不要答非所问。\n` : '')
@@ -274,6 +274,13 @@ const FORUM_KINDS = [
     ['热搜', '热搜词条：title 是词条（可带 #），content 是词条导语，heat 写热度（如 128.6万），回复是热评'],
     ['表白墙', '匿名投稿的表白墙，author 写“表白墙投稿”，正文是投稿内容，楼里有人起哄、有人认领'],
     ['求助', '求助帖，楼主遇到难题求支招，楼里有人出主意、有人歪楼'],
+    ['日常', '日常碎碎念 / 生活记录帖，楼主分享今天的小事，楼里闲聊'],
+    ['安利', '安利帖，楼主真心推荐一样东西（店、作品、好物、地方），楼里有人种草有人拔草'],
+    ['晒图', '晒图帖，正文描述晒出的照片内容（用【图】开头描述画面），楼里夸、酸、追问'],
+    ['投票', '投票帖，正文写投票问题和 2-4 个选项（A. B. C.）及当前票数，回复是网友投了哪个和理由'],
+    ['吐槽大会', '多人接力吐槽同一个主题的帖子，楼里每层都在玩梗、互相接话，比普通吐槽更热闹'],
+    ['同人', '同人创作帖：楼主发一段关于这个世界里角色的同人小段子 / 设定脑洞，楼里催更、嗑、点评'],
+    ['寻物', '寻人寻物 / 失物招领帖，楼主描述丢了什么或捡到什么，楼里有人提供线索'],
 ];
 function forumNames() {
     const ch = curChar() || { name: 'TA' };
@@ -284,47 +291,55 @@ function forumWhoRule() {
     const { ch, names } = forumNames();
     return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
 }
-function forumReply(r) { return { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; }
+function forumReply(r) { const o = { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; if (r && r.tr && biOn()) o.tr = stripNarr(String(r.tr)); return o; }
+// 1.4.4 外国人物发帖 / 回帖用母语，另给 tr 中文翻译
+function forumLangRule(extra) { const { ch, names } = forumNames(); const r = natJSONRule([ch.name, ...names, ...(extra || [])]); return (r ? r.replace('text（正文、评论）', 'content / text（正文、回帖）') + '（帖子正文的翻译写在 "ctr" 字段）' : langFallback()) + '\n'; }
 function forumPost(j, kind, opt) {
-    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
+    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), ...(j && j.ctr && biOn() ? { ctr: stripNarr(String(j.ctr)) } : {}), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
 }
 async function genForum(opt) {
     const ch = curChar() || { name: 'TA' };
-    const who = opt && opt.author ? opt.author : ch.name;
+    // 1.4.4 发帖人可选：角色 / 联系人 / NPC / 用户本人（opt.author）；没指定时由 AI 从角色、联系人、NPC 里挑，不再默认是用户
+    const auto = !(opt && opt.author);
+    const who = auto ? '' : opt.author;
+    const kind = opt && opt.kind && FORUM_KINDS.some(k => k[0] === opt.kind) ? opt.kind : '帖子';
+    const kd = (FORUM_KINDS.find(k => k[0] === kind) || [])[1] || '';
+    const whoDesc = auto ? `发帖人由你从「${ch.name}」本人、TA的联系人和这个世界里的 NPC 中挑一个合适的（不要是“我”/用户本人），author 写TA的名字或论坛昵称` : `发帖人是「${who}」${who === ch.name ? '' : opt.isUser ? '（用户本人）' : '（' + ch.name + '身边的人 / NPC）'}，用TA自己的口吻和立场来写`;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
-    const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
+    const j = await llmJSON(baseSystem(), `生成一篇论坛「${kind}」${kd ? '（' + kd + '）' : ''}（像匿名论坛/贴吧的帖子），${whoDesc}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
 ${forumWhoRule()}
-${fitRule()}
-JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
-    const p = forumPost(j, '帖子', { ...opt, author: who });
+${forumLangRule(who ? [who] : [])}${fitRule()}
+JSON：{"title":"标题","author":"${who || '发帖人'}","content":"正文","heat":"","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
+    const p = forumPost(j, kind, { ...opt, author: who || undefined });
+    if (who) p.author = who;
     D.forum = [p, ...(D.forum || [])]; saveData();
     return p;
 }
 // 一次生成一批（一批最多 3 篇），kinds 是这一批每篇的类型
-async function genForumBatch(kinds) {
+async function genForumBatch(kinds, poster) {
     const ch = curChar() || { name: 'TA' };
     const have = (D.forum || []).slice(0, 12).map(f => f.title).join('、');
     const j = await llmJSON(baseSystem(), `【论坛批量】生成「${ch.name}」所在世界的论坛 / 社交平台上的 ${kinds.length} 篇内容，按顺序类型分别是：${kinds.map((k, i) => `${i + 1}.「${k}」`).join(' ')}。
 各类型的写法：
 ${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
 内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
-${forumWhoRule()}
-${fitRule()}
-JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
+${poster ? `【发帖人】这一批每篇的发帖人（author）都是「${poster}」，用TA的口吻和立场写（匿名类帖子也要看得出是TA）。\n` : '【发帖人】每篇的发帖人从角色本人、联系人和世界里的 NPC 里挑，不要写成“我”/用户本人。\n'}${forumWhoRule()}
+${forumLangRule(poster ? [poster] : [])}${fitRule()}
+JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","ctr":"正文中文翻译，只有外国人发帖才写","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
     const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
-    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]));
+    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => { const p = forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]); if (poster && !/匿名|投稿/.test(p.author)) p.author = poster; return p; });
     if (!out.length) throw new Error('没有生成出帖子');
     D.forum = [...out, ...(D.forum || [])]; saveData();
     return out;
 }
 // 批量：按选的类型轮流分配篇数，分批生成（两批并行），某一批失败不影响其他批
-async function genForumMany(kinds, n, onStep) {
+async function genForumMany(kinds, n, onStep, poster) {
     const list = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]);
     const chunks = []; for (let i = 0; i < list.length; i += 3) chunks.push(list.slice(i, i + 3));
     let done = 0, fail = 0, made = 0; const errs = [];
     const q = chunks.slice();
-    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
+    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c, poster); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
     await Promise.all([worker(), worker()]);
     return { made, fail, errs };
 }
@@ -337,7 +352,7 @@ async function genForumReplies(f) {
 已有回复：
 ${(f.replies || []).slice(-12).map(r => `${r.nick}${r.who && r.who !== r.nick ? '（' + r.who + '）' : ''}：${r.text}`).join('\n') || '（还没有回复）'}
 ${forumWhoRule()}
-${fitRule()}
+${forumLangRule()}${fitRule()}
 JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复"}]`, 1600);
     const add = (Array.isArray(j) ? j : (j && j.replies) || []).map(forumReply).filter(r => r.text);
     if (!add.length) throw new Error('没有生成出回复');

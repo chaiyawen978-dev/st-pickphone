@@ -50,7 +50,7 @@ async function launch() {
     },
     chatId: async t => p.evaluate(t => { const x = [...document.querySelectorAll('.pp-ci[data-id]')].find(x => x.querySelector('.pp-ci-t b').textContent.indexOf(t) === 0); return x && x.dataset.id; }, t),
     openChat: async id => { await p.tap(`.pp-ci[data-id="${id}"]`); await p.waitForSelector(top + ' .pp-chat-inner'); await p.waitForTimeout(500); },
-    sendTxt: async t => { await p.fill(top + ' .pp-ci-in', t); await p.press(top + ' .pp-ci-in', 'Enter'); },
+    sendTxt: async t => { await p.fill(top + ' .pp-ci-in', t); await p.tap(top + ' .pp-ci-send'); },
     toasts: () => p.$$eval('.pp-toast', e => e.map(x => x.textContent).join(' ')),
     dlg: async (vals, okBtn = true) => { await p.waitForSelector('.pp-layer .pp-dlg'); await p.waitForTimeout(260); for (const k in vals) await p.fill(`.pp-layer .pp-in[data-k="${k}"]`, vals[k]); await p.tap(okBtn ? '.pp-layer .pp-dlg-ok' : '.pp-layer .pp-dlg-no'); await p.waitForTimeout(420); },
     tab: async k => { await p.click(`.pp-tab[data-tab=${k}]`); await p.waitForTimeout(350); },

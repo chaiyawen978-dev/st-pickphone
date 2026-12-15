@@ -37,7 +37,7 @@ async function genGreet(c) {
     const ch = curChar() || { name: 'TA' };
     const h = Math.max(1, Math.floor((Date.now() - (c.lastAt || Date.now())) / 3600e3));
     const gap = h >= 48 ? `${Math.floor(h / 24)} 天` : `${h} 个小时`;
-    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true });
+    const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const t = await llm(baseSystem(c), `【主动打招呼】${chatTarget(c)}
 ${pc ? pc + '\n' : ''}下面是你们最近的聊天记录：
 ${logToText(memLog(c).slice(-30), ch.name, c.name)}
