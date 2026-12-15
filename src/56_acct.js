@@ -89,7 +89,7 @@ async function importST(opt) {
     await loadData();
     const all = stMsgs();
     if (!all.length) { toast('酒馆当前聊天是空的'); return 0; }
-    if (S().account.mode !== 'other' && !Array.isArray(D.contacts)) { toast('正在生成联系人…'); try { await once('contacts', genContacts); } catch (e) { toast(e.message); return 0; } }
+    if (S().account.mode !== 'other' && !Array.isArray(D.contacts)) { toast('正在生成联系人…'); try { await once('contacts:' + DKEY, genContacts); } catch (e) { toast(e.message); return 0; } }
     const tg = stImportTarget(); if (tg.err) { toast(tg.err); return 0; }
     const c = tg.c; const ck = stChatKey();
     D.stImp = D.stImp && typeof D.stImp === 'object' ? D.stImp : {};
@@ -115,7 +115,7 @@ async function importST(opt) {
     tlAdd(c.id, 'st', '从酒馆带进了手机', `带入了 ${items.length} 条对话`);
     saveData();
     toast(`已带入 ${items.length} 条对话`);
-    if (opt.open !== false && root && !root.classList.contains('pp-hidden')) { stack.splice(0).forEach(e => e.el.remove()); switchTab('chat'); openChat(c); }
+    if (opt.open !== false && root && !root.classList.contains('pp-hidden')) { dropStack(); switchTab('chat'); openChat(c); }
     return items.length;
 }
 // 酒馆扩展设置里的按钮：打开手机后再带入

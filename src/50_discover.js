@@ -301,7 +301,7 @@ function openCompanyRun(p, act) {
         pg.innerHTML = `${header(esc(p.name) + ' · ' + act, { cls: 'pp-hd-chat' })}<div class="pp-comp-timer"><b>00:00</b><span>${esc(p.name)} 正在陪你${act}</span></div><div class="pp-chat-body"><div class="pp-chat-inner"></div></div><div class="pp-comp-foot"><button type="button" class="pp-bbtn pp-comp-more">让TA说句话</button></div>`;
         bindBack(pg);
         const tm = pg.querySelector('.pp-comp-timer b');
-        const iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+        const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
         entry.onPop = () => clearInterval(iv);
         const inner = pg.querySelector('.pp-chat-inner');
         const c = { name: p.name };

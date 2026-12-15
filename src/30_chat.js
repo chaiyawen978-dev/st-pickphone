@@ -10,7 +10,7 @@ function tabChat(page) {
         { label: '重新生成联系人和群聊', fn: regenContacts },
     ]));
     const box = page.querySelector('.pp-chatlist-wrap');
-    lazy(box, () => !!D.contacts, () => once('contacts', genContacts), () => drawChatList(box), 'list');
+    lazy(box, () => !!D.contacts, () => once('contacts:' + DKEY, genContacts), () => drawChatList(box), 'list');
 }
 async function regenContacts() {
     const ok = await dialog({ title: '重新生成？', text: '会换一批新的联系人和群聊。已经有聊天记录的人和群会连同聊天记录一起保留，不会删除。', ok: '重新生成' });

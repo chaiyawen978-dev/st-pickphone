@@ -2014,6 +2014,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-setting { background-color: #2a2a2c !important; background-image: none; color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-w-who { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-card { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-wl { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-wl-m b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-amt { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-note p,#pp-root.pp-dark .pp-mail p { color: #a8a8a8 !important; }
@@ -2021,13 +2022,14 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-mood p { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-bar { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-mc { background-color: #2a2a2c !important; background-image: none; }
+#pp-root.pp-dark .pp-f-av { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-f-up { color: #f2f2f2 !important; }
-#pp-root.pp-dark .pp-f-row { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-f-row { color: #a8a8a8 !important; border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-f-rowc { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-f-in { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-chip { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-f-ta { color: #f2f2f2 !important; }
-#pp-root.pp-dark .pp-f-title { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-f-title { color: #f2f2f2 !important; border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-addimg { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-f-ic { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wi-list { border-top-color: #333 !important; }
@@ -2035,6 +2037,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-wi-e { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-switch i { background-color: #1c1c1e !important; background-image: none; border-color: #333 !important; }
 #pp-root.pp-dark .pp-switch input:checked + i::after { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-f-av2 { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-xc { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-xc-b { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-post-bar { background-color: #1c1c1e !important; background-image: none; }
@@ -2048,11 +2051,12 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-mo-m p { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-mo-dots { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-mo-fb { background-color: #2a2a2c !important; background-image: none; }
-#pp-root.pp-dark .pp-mo-c { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-mo-c { color: #f2f2f2 !important; border-top-color: #333 !important; }
 #pp-root.pp-dark .pp-fc { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-fp-a { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-fp-c { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-fp-rh { border-top-color: #333 !important; }
+#pp-root.pp-dark .pp-fp-r { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-sp-card { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-sp-card p { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-sp-row { background-color: #2a2a2c !important; background-image: none; }
@@ -2085,7 +2089,8 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-tz-box { background-color: #2a2a2c !important; background-image: none; color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-mem-cw { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-sum-top { color: #a8a8a8 !important; }
-#pp-root.pp-dark .pp-set-link { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-sum-i { border-top-color: #333 !important; }
+#pp-root.pp-dark .pp-set-link { color: #f2f2f2 !important; border-top-color: #333 !important; }
 #pp-root.pp-dark .pp-acct-list { border-top-color: #333 !important; }
 #pp-root.pp-dark .pp-acct-i { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-st h3 { color: #f2f2f2 !important; }
@@ -2156,6 +2161,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-md-card h3 { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-md-card > p { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-md-top span { background-color: #2a2a2c !important; background-image: none; color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-md-rec { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-md-rec b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-md-rec p { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-mem-tip { background-color: #1c1c1e !important; background-image: none; color: #a8a8a8 !important; }
@@ -2177,6 +2183,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-ep-lh { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-ep-ai { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-sp-g { background-color: #2a2a2c !important; background-image: none; color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-mo-m p.pp-mo-tr { border-top-color: #333 !important; }
 #pp-root.pp-dark .pp-quote b { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-qbar { background-color: #2a2a2c !important; background-image: none; color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-qbar-t b { color: #a8a8a8 !important; }
@@ -2220,6 +2227,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-mk-blk { border-color: #333 !important; }
 #pp-root.pp-dark .pp-vis-g { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-vis-r b { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-vis-list { border-top-color: #333 !important; }
 #pp-root.pp-dark .pp-vis-p { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-gnc { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-gnc-h b { color: #f2f2f2 !important; }
@@ -2234,7 +2242,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-alb-v { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-alb-big.pp-ph-img img { background-color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-alb-v > p { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-bd-r { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-bd-n b,#pp-root.pp-dark .pp-ac-n b { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-ac-r { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-ac-plus { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-ac-add b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-gmem .pp-srch-in { background-color: #1c1c1e !important; background-image: none; }
@@ -2280,6 +2290,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-wdr-h b { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-wdr p { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wal-sw i { background-color: #1c1c1e !important; background-image: none; }
+#pp-root.pp-dark .pp-wd-r { border-bottom-color: #333 !important; }
 #pp-root.pp-dark .pp-wd-r b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wd-h { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wd-p { color: #a8a8a8 !important; }
@@ -2297,6 +2308,13 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-wd-song b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-wd-song span { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-wd-play { color: #a8a8a8 !important; }
+#pp-root.pp-dark .pp-ft { background: #2a2620 !important; border-color: #4a3f2a !important; }
+#pp-root.pp-dark .pp-ft-h small { color: #b8a58f !important; }
+#pp-root.pp-dark .pp-ft-r em i { color: #5a5040 !important; }
+#pp-root.pp-dark .pp-ft-t span { background: #3a3326 !important; color: #e2c48a !important; }
+#pp-root.pp-dark .pp-ach-i span, #pp-root.pp-dark .pp-ach-i small { color: #b0b0b0 !important; }
+#pp-root.pp-dark .pp-wd-res b { color: #7cb0ff !important; }
+#pp-root.pp-dark .pp-tl-i::before { background: #3a3a3c !important; }
 #pp-root.pp-dark .pp-phone, #pp-root.pp-dark .pp-screen, #pp-root.pp-dark .pp-tabsview, #pp-root.pp-dark .pp-tabpage { background-color: #1c1c1e !important; color: #f2f2f2; }
 #pp-root.pp-dark .pp-ib, #pp-root.pp-dark .pp-hd, #pp-root.pp-dark .pp-hd-t, #pp-root.pp-dark .pp-tophd h1 { color: #f2f2f2; }
 #pp-root.pp-dark input, #pp-root.pp-dark textarea { color: #f2f2f2 !important; }

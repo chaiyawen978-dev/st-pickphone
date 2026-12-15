@@ -24,7 +24,7 @@ function drawAiPeople(box) {
         const r = await dialog({ title: '搜索人物', fields: [{ k: 'q', ph: '名字 / 关系 / 关键词' }], ok: '搜索' });
         if (r) draw(r.q);
     });
-    lazy(list, () => !!D.contacts, () => once('contacts', genContacts), () => draw(''), 'list');
+    lazy(list, () => !!D.contacts, () => once('contacts:' + DKEY, genContacts), () => draw(''), 'list');
 }
 function genderBadge(g) {
     if (g === '男') return '<span class="pp-gd pp-gd-m">♂</span>';

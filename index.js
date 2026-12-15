@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.3', d: '2026-12-16', items: ['切换角色或账号时，正在生成的内容（TA的世界、联系人、朋友圈、线下剧情同步等）会被写进新角色的手机：现在生成途中切换了，结果直接丢弃，不会串到别的角色', '剧情线：「你」的 TA的世界一键生成 / 情绪 / 运势 / 记忆 / 事件还在生成时也能切换剧情线，生成结果会落到切过去的那条线：现在会提示「等生成完再切换」', '刚打开一个页面不到 0.6 秒就在新页面里点下一项（如「更多」→「常见问题」）时没反应：防重复点击误把它当成重复，现在新页面里的点击照常打开', '关掉手机再打开 / 切换账号时，没点返回的页面不会收尾：语言风格里刚打的字丢失、陪伴模式的计时器在后台一直跑；现在会先保存、停掉计时器', '夜间模式：今日运势卡片在夜间是浅色底配白字（标题和运势一句话看不见）；搜索结果页标题深蓝色看不清；TA的世界详情 / 设置 / 列表里的分隔线、物流时间线在夜间是刺眼的白线；成就页未解锁说明文字太暗'] },
     { v: '1.6.2', d: '2026-12-16', items: ['TA的世界每一项都能点开：所有卡片（浏览记录、消费记录、位置、备忘录、信箱、情绪、日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单、快递、闹钟/日程、草稿箱）列表里的每一条都能点开独立详情页（网页、账单、足迹、备忘录正文、信件、日记全文、搜索结果页、商品页、订单详情、通话详情、播放页、物流时间线等）；情绪日历的日期和最近记录也能点开', '新增 3 张卡片：快递（物流列表，点开看状态时间线，有的是 TA 偷偷买给你的礼物）、闹钟/日程（闹钟列表 + 课表 / 加班 / 约会等日程）、草稿箱（TA 打了没发、发了又撤回的话，点开看全文和时间）', '「记事本」改名「备忘录」（同一张卡片，旧数据保留），内容偏向 TA 记下的关于你的事：喜好、生日、要给你买的东西；日记改为从今天往前每天一篇，写 TA 对你没说出口的真实想法；搜索记录点开是仿真的搜索结果页；消费记录就是账单（带分类、支付方式、备注）', '一键生成合批：每 3 张卡片合成一次请求（情绪日历单独一次），16 项只需约 6 次调用，比原来更少；合批里没生成出来的卡片自动单独补一次。内容仍按人物、按剧情线分开缓存，打开才生成，右上角可重新生成'] },
     { v: '1.6.1', d: '2026-12-16', items: ['剧情线：聊天右上角 ≡ →「剧情线」，或人物资料页顶部「剧情线」条，可为同一个人新建多条完全分开的剧情线（名字 + 关系设定 / 身份，如 养父线·养父、恋爱线·恋人），可改名、删除（确认一次）、点一下切换；每条线各有自己的聊天记录、关系设定、亲密度、备注、记忆库 / 事件 / 时间线 / 相册、TA的世界和今日运势，你本人那条聊天还分开机主的空间和朋友圈；表情包、气泡、聊天背景等设置共用。原来的数据自动成为默认的「主线」，不丢任何数据', '生成时只用当前线的关系设定和这条线的聊天记录（线下酒馆剧情背景照旧带上）；聊天列表和聊天标题在名字后显示当前线（如「哥哥 · 养父线」，只有一条线时不显示）；通知、主动消息、线下同步都进当前线'] },
     { v: '1.6.0', d: '2026-12-16', items: ["收藏夹：聊天里长按气泡 →「收藏」，在 我的 →「收藏夹」（设置里也有入口）查看，可按 全部 / 消息 / 图片 筛选，点一条跳回原聊天并闪烁那条，✕ 移除", "长按气泡菜单新增「翻译」「朗读」「收藏」（引用、复制、转发、置顶、撤回、编辑等照旧）：翻译把外语译成中文、把中文译成角色母语，译文缓存在这条消息下面；朗读用浏览器自带语音，按说话人的母语选发音", "主题商店：我的 →「主题商店」（设置里也有），樱花粉 / 海盐蓝 / 薄荷绿 / 焦糖奶茶 / 薰衣草 / 墨夜 6 套整机配色（页面、标签栏、聊天底色、自己的气泡、按钮），每套都有夜间版；用金币买，薰衣草、墨夜也可在任一人物亲密度达到 100 / 200 时免费兑换；已拥有的随时切换。联系人单独的气泡皮肤和聊天背景优先", "成就：我的 →「成就」，第一次发消息 / 语音通话 / 拆红包 / 送礼物 / 建群 / 收藏 / 翻译 / 朗读 / 换主题 / 看运势 / 翻通讯录 / 收到节日祝福、亲密度 100 / 520 / 1000（满分）等 15 个；解锁时弹出提示并奖励 5 金币", "今日运势：人物资料页「TA 的世界」顶部的小卡片，每人每天一张；默认按模板显示（不调用 API），点「✨ 专属解读」才按TA的人设生成一次，当天缓存", "在线状态：在线 / 忙碌 / 离开 / 隐身，聊天列表头像右下角小圆点、聊天标题旁小字，点一下看原因；按时间、刚刚是否在聊、线下剧情是否出现自动变化，不调用 API；忙碌 / 离开时回复稍慢一点", "推荐群聊：聊天页右上角 + →「推荐群聊」，按联系人的人设和关系推荐 3-4 个群（点开才生成，缓存，右上角换一批），点「一键创建」直接建群（用 1.5.9 的建群，可由角色当群主）", "TA的通讯录：我的 →「TA的通讯录」，显示TA在自己手机里给每个人存的备注（第一次打开生成一次并缓存，点人可改备注），按 特殊 / 家人 / 同事 / 同学 / 朋友 分组（可移动）；没生成前按关系自动分组", "骚扰拦截：TA的通讯录 顶部「骚扰拦截」，TA手机拦截的骚扰电话和垃圾短信，第一次点开才生成、缓存；生成失败显示示例", "季节 / 节日限定：春节、除夕、元宵、情人节、520、七夕、中秋、国庆、平安夜、圣诞、元旦、跨年等（农历自动换算），以及你 / 机主 / 联系人的生日，所有生成都带上季节和节日提示；节日或生日当天打开手机时，最多 3 个联系人各发来一条特别问候（一次 API 调用，每人每天一次，不在后台生成）。没有天气数据，下雨天这一项没做"] },
@@ -748,7 +749,13 @@ function withTimeout(p, ms) {
     let t; const to = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')), ms); });
     return Promise.race([p, to]).finally(() => clearTimeout(t));
 }
-async function llm(system, user, maxTokens = 3000, ov) { return withTimeout(llmInner(system, user, maxTokens, ov), LLM_TIMEOUT); }
+async function llm(system, user, maxTokens = 3000, ov) {
+    // 1.6.3 生成途中切换了角色 / 账号：结果丢掉，不写进新手机的数据（以前会把旧角色的内容写进新手机）
+    const k0 = typeof DKEY === 'string' ? DKEY : '';
+    const r = await withTimeout(llmInner(system, user, maxTokens, ov), LLM_TIMEOUT);
+    if (k0 && DKEY !== k0) throw new Error('已切换角色 / 账号，这次生成的内容已丢弃');
+    return r;
+}
 // ov：某个人物单独选的模型 { mode: 'st' | 'custom', model }
 async function llmInner(system, user, maxTokens = 3000, ov) {
     system = withPreset(system);
@@ -1829,7 +1836,7 @@ async function open(opt) {
     mount(); fit();
     root.classList.remove('pp-hidden'); fit();
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
-    stack.splice(0).forEach(p => p.el.remove());
+    dropStack();
     stackEl.innerHTML = '';
     try { shadeApply(); } catch (er) { /* ignore */ }
     const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
@@ -1921,7 +1928,9 @@ let lastPush = { k: '', t: 0, e: null };
 function push(build, cls = '') {
     // 1.5.6 同一个页面 600ms 内只推一次（连点/重复点击不再叠两层页面来回闪）
     const pk = String(build) + '|' + cls, now = Date.now();
-    if (lastPush.k === pk && now - lastPush.t < 600 && lastPush.e && stack.includes(lastPush.e)) return lastPush.e;
+    // 1.6.3 在刚推出的新页面里点的（如「更多」→「常见问题」，两页用同一个 simplePage）不算重复
+    let inNew = false; try { const ev = window.event; inNew = !!(ev && ev.target && ev.target.nodeType && lastPush.e && lastPush.e.el.contains(ev.target)); } catch (e) { /* ignore */ }
+    if (!inNew && lastPush.k === pk && now - lastPush.t < 600 && lastPush.e && stack.includes(lastPush.e)) return lastPush.e;
     const pg = el(`<div class="pp-page pp-push ${cls}"></div>`);
     stackEl.appendChild(pg);
     const entry = { el: pg, onPop: null };
@@ -1931,6 +1940,8 @@ function push(build, cls = '') {
     lastPush = { k: pk, t: now, e: entry };
     return entry;
 }
+// 1.6.3 一次清空所有页面（重新打开手机 / 切换账号）：也执行各页的收尾（保存没点返回的编辑、停掉计时器）
+function dropStack() { stack.splice(0).reverse().forEach(e => { if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ } e.el.remove(); }); }
 function pop() {
     const e = stack.pop(); if (!e) return;
     if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ }
@@ -2064,7 +2075,7 @@ function tabChat(page) {
         { label: '重新生成联系人和群聊', fn: regenContacts },
     ]));
     const box = page.querySelector('.pp-chatlist-wrap');
-    lazy(box, () => !!D.contacts, () => once('contacts', genContacts), () => drawChatList(box), 'list');
+    lazy(box, () => !!D.contacts, () => once('contacts:' + DKEY, genContacts), () => drawChatList(box), 'list');
 }
 async function regenContacts() {
     const ok = await dialog({ title: '重新生成？', text: '会换一批新的联系人和群聊。已经有聊天记录的人和群会连同聊天记录一起保留，不会删除。', ok: '重新生成' });
@@ -3615,7 +3626,7 @@ function drawAiPeople(box) {
         const r = await dialog({ title: '搜索人物', fields: [{ k: 'q', ph: '名字 / 关系 / 关键词' }], ok: '搜索' });
         if (r) draw(r.q);
     });
-    lazy(list, () => !!D.contacts, () => once('contacts', genContacts), () => draw(''), 'list');
+    lazy(list, () => !!D.contacts, () => once('contacts:' + DKEY, genContacts), () => draw(''), 'list');
 }
 function genderBadge(g) {
     if (g === '男') return '<span class="pp-gd pp-gd-m">♂</span>';
@@ -5642,7 +5653,7 @@ function openCompanyRun(p, act) {
         pg.innerHTML = `${header(esc(p.name) + ' · ' + act, { cls: 'pp-hd-chat' })}<div class="pp-comp-timer"><b>00:00</b><span>${esc(p.name)} 正在陪你${act}</span></div><div class="pp-chat-body"><div class="pp-chat-inner"></div></div><div class="pp-comp-foot"><button type="button" class="pp-bbtn pp-comp-more">让TA说句话</button></div>`;
         bindBack(pg);
         const tm = pg.querySelector('.pp-comp-timer b');
-        const iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+        const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
         entry.onPop = () => clearInterval(iv);
         const inner = pg.querySelector('.pp-chat-inner');
         const c = { name: p.name };
@@ -6449,7 +6460,7 @@ async function importST(opt) {
     await loadData();
     const all = stMsgs();
     if (!all.length) { toast('酒馆当前聊天是空的'); return 0; }
-    if (S().account.mode !== 'other' && !Array.isArray(D.contacts)) { toast('正在生成联系人…'); try { await once('contacts', genContacts); } catch (e) { toast(e.message); return 0; } }
+    if (S().account.mode !== 'other' && !Array.isArray(D.contacts)) { toast('正在生成联系人…'); try { await once('contacts:' + DKEY, genContacts); } catch (e) { toast(e.message); return 0; } }
     const tg = stImportTarget(); if (tg.err) { toast(tg.err); return 0; }
     const c = tg.c; const ck = stChatKey();
     D.stImp = D.stImp && typeof D.stImp === 'object' ? D.stImp : {};
@@ -6475,7 +6486,7 @@ async function importST(opt) {
     tlAdd(c.id, 'st', '从酒馆带进了手机', `带入了 ${items.length} 条对话`);
     saveData();
     toast(`已带入 ${items.length} 条对话`);
-    if (opt.open !== false && root && !root.classList.contains('pp-hidden')) { stack.splice(0).forEach(e => e.el.remove()); switchTab('chat'); openChat(c); }
+    if (opt.open !== false && root && !root.classList.contains('pp-hidden')) { dropStack(); switchTab('chat'); openChat(c); }
     return items.length;
 }
 // 酒馆扩展设置里的按钮：打开手机后再带入
@@ -7678,7 +7689,7 @@ function lineRestore(c, s) {
         const g = s.g || {}; D.space = g.space || {}; D.moments = g.moments === undefined ? null : g.moments; if (g.moKeep !== undefined) D.moKeep = g.moKeep;
     }
 }
-function lineBusy(c) { return [...busy.keys()].some(k => String(k).includes(c.id) || (c.isUser && /^(moments|automo|space:|world)/.test(String(k)))); }
+function lineBusy(c) { return [...busy.keys()].some(k => String(k).includes(c.id) || (c.isUser && /^(moments|automo|space:|world|(wbatch|mood|ft|ev|mem):owner)/.test(String(k)))); }
 function lineSwitch(c, id) {
     const ls = lineInit(c); const to = ls.find(l => l.id === id); const cur = curLine(c);
     if (!to || (cur && cur.id === id)) return false;

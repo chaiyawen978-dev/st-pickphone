@@ -232,7 +232,7 @@ async function open(opt) {
     mount(); fit();
     root.classList.remove('pp-hidden'); fit();
     root.setAttribute('tabindex', '-1'); if (!S().mini) { root.focus({ preventScroll: true }); armBack(); }
-    stack.splice(0).forEach(p => p.el.remove());
+    dropStack();
     stackEl.innerHTML = '';
     try { shadeApply(); } catch (er) { /* ignore */ }
     const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
@@ -324,7 +324,9 @@ let lastPush = { k: '', t: 0, e: null };
 function push(build, cls = '') {
     // 1.5.6 同一个页面 600ms 内只推一次（连点/重复点击不再叠两层页面来回闪）
     const pk = String(build) + '|' + cls, now = Date.now();
-    if (lastPush.k === pk && now - lastPush.t < 600 && lastPush.e && stack.includes(lastPush.e)) return lastPush.e;
+    // 1.6.3 在刚推出的新页面里点的（如「更多」→「常见问题」，两页用同一个 simplePage）不算重复
+    let inNew = false; try { const ev = window.event; inNew = !!(ev && ev.target && ev.target.nodeType && lastPush.e && lastPush.e.el.contains(ev.target)); } catch (e) { /* ignore */ }
+    if (!inNew && lastPush.k === pk && now - lastPush.t < 600 && lastPush.e && stack.includes(lastPush.e)) return lastPush.e;
     const pg = el(`<div class="pp-page pp-push ${cls}"></div>`);
     stackEl.appendChild(pg);
     const entry = { el: pg, onPop: null };
@@ -334,6 +336,8 @@ function push(build, cls = '') {
     lastPush = { k: pk, t: now, e: entry };
     return entry;
 }
+// 1.6.3 一次清空所有页面（重新打开手机 / 切换账号）：也执行各页的收尾（保存没点返回的编辑、停掉计时器）
+function dropStack() { stack.splice(0).reverse().forEach(e => { if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ } e.el.remove(); }); }
 function pop() {
     const e = stack.pop(); if (!e) return;
     if (e.onPop) try { e.onPop(); } catch (er) { /* ignore */ }

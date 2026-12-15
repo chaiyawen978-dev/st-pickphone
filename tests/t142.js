@@ -8,15 +8,15 @@ const { launch, ok } = require('./h140');
   const toWorld = async id => { await H.openChat(id); await p.tap(top + ' .pp-chat-menu'); await H.sheet('查看资料'); await p.waitForSelector(top + ' .pp-wgrid'); await p.waitForTimeout(300); };
   const cards = () => p.$$eval(top + ' .pp-wc', e => e.map(x => ({ k: x.dataset.k, n: x.querySelector('b').textContent, st: x.querySelector('.pp-wc-st').textContent })));
 
-  /* 1. TA的世界：13 张卡片，浏览记录不重复 */
+  /* 1. TA的世界：16 张卡片（1.6.2 起），浏览记录不重复 */
   await toWorld(xia);
   const c0 = await cards();
   const names = c0.map(x => x.n);
-  ok(c0.length === 13, 'TA的世界共 13 张卡片 ' + names.join('/'));
-  ok(['浏览记录', '消费记录', '位置', '记事本', '信箱', '情绪', '日记', '搜索记录', '购物车', '外卖订单', '通话记录', '运动步数', '音乐歌单'].every(n => names.includes(n)), '旧的 6 张 + 新的 7 张都在');
+  ok(c0.length === 16, 'TA的世界共 16 张卡片 ' + names.join('/'));
+  ok(['浏览记录', '消费记录', '位置', '备忘录', '信箱', '情绪', '日记', '搜索记录', '购物车', '外卖订单', '通话记录', '运动步数', '音乐歌单', '快递', '闹钟/日程', '草稿箱'].every(n => names.includes(n)), '全部 16 张都在（记事本已改名备忘录）');
   ok(names.filter(n => /浏览/.test(n)).length === 1, '浏览历史合并在「浏览记录」里，没有重复卡片');
   ok(!!(await p.$(top + ' .pp-wgen-all')), 'TA的世界有「一键生成」按钮');
-  ok(await p.$$eval(top + ' .pp-wc-ic svg', e => e.length) === 13, '每张卡片都有图标');
+  ok(await p.$$eval(top + ' .pp-wc-ic svg', e => e.length) === 16, '每张卡片都有图标');
   await H.shot('t142-world-grid');
 
   /* 2. 一键生成：购物车模拟失败，其余成功 */
@@ -24,12 +24,12 @@ const { launch, ok } = require('./h140');
   await p.tap(top + ' .pp-wgen-all');
   await p.waitForTimeout(150);
   ok(await p.$eval(top + ' .pp-wgen-all', e => e.disabled && /生成中/.test(e.textContent)), '点了以后按钮变「生成中…」');
-  ok(/正在生成 \d+\/13/.test(await p.$eval(top + ' .pp-wprog span', e => e.textContent)), '显示进度「正在生成 x/13」');
+  ok(/正在生成 \d+\/16/.test(await p.$eval(top + ' .pp-wprog span', e => e.textContent)), '显示进度「正在生成 x/16」');
   await H.shot('t142-world-progress');
   await p.waitForFunction(t => { const b = document.querySelector(t + ' .pp-wgen-all'); return b && !b.disabled; }, top, { timeout: 15000 });
   const c1 = await cards();
-  ok(c1.find(x => x.k === 'cart').st === '生成失败' && c1.filter(x => x.st === '✓ 已生成').length === 12, '部分失败：购物车「生成失败」，其他 12 项「已生成」 ' + JSON.stringify(c1.map(x => x.st)));
-  ok(/已生成 12 项，1 项失败/.test(await p.$eval(top + ' .pp-wprog span', e => e.textContent)), '进度条下面写明 12 项成功、1 项失败');
+  ok(c1.find(x => x.k === 'cart').st === '生成失败' && c1.filter(x => x.st === '✓ 已生成').length === 15, '部分失败：购物车「生成失败」，其他 15 项「已生成」 ' + JSON.stringify(c1.map(x => x.st)));
+  ok(/已生成 15 项，1 项失败/.test(await p.$eval(top + ' .pp-wprog span', e => e.textContent)), '进度条下面写明 15 项成功、1 项失败');
   await H.shot('t142-world-done');
   // 逐张打开新卡片
   const open = async k => { await p.tap(`${top} .pp-wc[data-k="${k}"]`); await p.waitForTimeout(450); const r = await p.$eval(top + ' .pp-scroll', e => e.textContent.replace(/\s+/g, '')); return r; };
@@ -52,11 +52,11 @@ const { launch, ok } = require('./h140');
   await H.back();
   // 再点一键生成：已有内容先确认
   await p.tap(top + ' .pp-wgen-all'); await p.waitForSelector('.pp-layer .pp-dlg');
-  ok(/全部 13 项/.test(await p.$eval('.pp-layer .pp-dlg', e => e.textContent)), '已有内容时一键生成先确认「会重新生成全部 13 项」');
+  ok(/全部 16 项/.test(await p.$eval('.pp-layer .pp-dlg', e => e.textContent)), '已有内容时一键生成先确认「会重新生成全部 16 项」');
   await p.tap('.pp-layer .pp-dlg-ok');
   await p.waitForFunction(t => { const b = document.querySelector(t + ' .pp-wgen-all'); return b && !b.disabled && /一键生成/.test(b.textContent); }, top, { timeout: 15000 });
   ok((await cards()).every(x => x.st === '✓ 已生成'), '第二次一键生成全部成功');
-  ok(/已生成全部 13 项/.test(await H.toasts()), '提示「已生成全部 13 项」');
+  ok(/已生成全部 16 项/.test(await H.toasts()), '提示「已生成全部 16 项」');
   // 按人物保存：老周的世界是空的
   await H.home(); await toWorld(zhou);
   t = await open('diary'); ok(/还没有日记/.test(t), '另一个人物（老周）的日记是空的：按人物分开保存');
@@ -107,7 +107,7 @@ const { launch, ok } = require('./h140');
   await H.home();
   // 单篇生成也带 kind（旧入口仍可用）
   await H.tab('discover'); await p.tap('.pp-drow[data-k=forum]'); await p.waitForSelector(top + ' .pp-flist');
-  await p.tap(top + ' .pp-f-add'); await H.sheet('让AI生成一篇'); await p.waitForTimeout(800);
+  await p.tap(top + ' .pp-f-add'); await H.sheet('让AI生成一篇'); await H.sheet(''); await p.waitForTimeout(1500);   // 1.6.x 起先选发帖人
   ok((await p.$$(top + ' .pp-fc')).length === 7, '「让AI生成一篇」仍然可用（重新打开论坛时筛选回到「全部」）');
   await H.home(); await H.tab('chat');
 

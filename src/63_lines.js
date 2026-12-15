@@ -35,7 +35,7 @@ function lineRestore(c, s) {
         const g = s.g || {}; D.space = g.space || {}; D.moments = g.moments === undefined ? null : g.moments; if (g.moKeep !== undefined) D.moKeep = g.moKeep;
     }
 }
-function lineBusy(c) { return [...busy.keys()].some(k => String(k).includes(c.id) || (c.isUser && /^(moments|automo|space:|world)/.test(String(k)))); }
+function lineBusy(c) { return [...busy.keys()].some(k => String(k).includes(c.id) || (c.isUser && /^(moments|automo|space:|world|(wbatch|mood|ft|ev|mem):owner)/.test(String(k)))); }
 function lineSwitch(c, id) {
     const ls = lineInit(c); const to = ls.find(l => l.id === id); const cur = curLine(c);
     if (!to || (cur && cur.id === id)) return false;
