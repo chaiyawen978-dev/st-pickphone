@@ -107,6 +107,7 @@ function chatTarget(c) {
     const who = c.isUser ? `「${c.name}」（这是${ch.name}给${userName()}的备注，就是${userName()}本人）` : `「${c.name}」（${c.relation || '联系人'}${c.intro ? '，' + c.intro : ''}）`;
     return `「${ch.name}」和${who}的私聊。「${ch.name}」的消息说话人写“我”，对方的消息说话人写“${c.name}”。`;
 }
+function gActRule(c) { return c.group ? '' : `如果「${c.name}」在聊天里真的决定拉个群（比如说要建个群一起聊），可以单独写一行「${c.name}：[建群:群名|成员1、成员2]」，成员只能从${ownerName()}的联系人里选；只有剧情里确实要建群时才用，不要乱用。\n`; }
 function memLog(c) { return (c.log || []).slice(c.memCut || 0); }
 async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
@@ -147,13 +148,14 @@ async function genReply(c, text) {
     const qRule = (tail.length > 1 ? `“我”连续发了 ${tail.length} 条消息才等回复，请把这几条一起看、一起回应，不要只回最后一条。\n` : '')
         + qs.map(m => { const uq = m.quote; return `【引用】“我”的一条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(m)}」。回复要具体针对被引用的这句话来回应，不要答非所问。\n`; }).join('')
         + `可以引用：如果想专门回应“我”之前的某一条消息，可以在那条回复的冒号后面先写 [引用:那条消息的前几个字] 再写回复，例如「${c.group ? '某成员' : c.name}：[引用:明天几点]八点吧」。偶尔用，不要每条都引用。\n`;
-    const t = await llm(baseSystem(c), `${chatTarget(c)}
+    let t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
-${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
     // 1.3.9 拍一拍等：角色可以选择不回应（[无回应]）
     const NR = /\[\s*无回应\s*\]/;
+    const ga = gActStrip(t, c); t = ga.text;   // 1.5.9 群操作：建群 / 角色群主设管理员
     const noResp = NR.test(t);
     let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
     log = gFilter(c, log);
@@ -162,6 +164,7 @@ ${qRule}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}$
     if (!c.group && !csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
     let wantCall = false;
     if (!c.group) { const cs0 = callTagStrip(log); log = cs0.log; wantCall = cs0.want; }
+    if (ga.acts.length) { gActApply(c, ga.acts); if (!log.length) return []; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
     if (!log.length) throw new Error('对方没有回复');

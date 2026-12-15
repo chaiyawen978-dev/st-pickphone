@@ -20,8 +20,10 @@ const MUTE_FOREVER = 9e15;
 // 1.4.1：你永远是群主。以前由别人当群主的群，原群主改成管理员
 function gInit(g) {
     if (!Array.isArray(g.admins)) g.admins = [];
-    if (g.owner !== GME) { const o = g.owner; g.owner = GME; if (o && (g.members || []).includes(o) && !g.admins.includes(o)) g.admins.push(o); }
-    g.admins = g.admins.filter(a => a !== GME);
+    // 1.5.9：角色建的群（g.cown）群主可以是某个角色；其他群仍默认你是群主
+    if (g.cown && g.owner && g.owner !== GME && !(g.members || []).includes(g.owner)) g.cown = false;
+    if (g.owner !== GME && !g.cown) { const o = g.owner; g.owner = GME; if (o && (g.members || []).includes(o) && !g.admins.includes(o)) g.admins.push(o); }
+    g.admins = g.admins.filter(a => a !== g.owner);
     if (!g.mute || typeof g.mute !== 'object') g.mute = {};
     if (!g.titles || typeof g.titles !== 'object') g.titles = {};
     if (!Array.isArray(g.ban)) g.ban = [];
@@ -64,7 +66,7 @@ function parseMute(s) {
 }
 function gMute(g, k, min) { gInit(g); g.mute[k] = min ? Date.now() + min * 60000 : MUTE_FOREVER; gSys(g, `${gName(k)}被禁言${min ? muteLabel(min) : '（永久）'}`); }
 function gUnmute(g, k) { gInit(g); delete g.mute[k]; gSys(g, `${gName(k)}被解除禁言`); }
-function gSetAdmin(g, k, on) { gInit(g); g.admins = g.admins.filter(x => x !== k); if (on) g.admins.push(k); gSys(g, on ? `${gName(k)}被设为管理员` : `${gName(k)}被取消管理员`); }
+function gSetAdmin(g, k, on, by) { gInit(g); if (k === g.owner) return; g.admins = g.admins.filter(x => x !== k); if (on) g.admins.push(k); gSys(g, by ? `${gName(by)} 将 ${gName(k)} ${on ? '设为管理员' : '取消管理员'}` : on ? `${gName(k)}被设为管理员` : `${gName(k)}被取消管理员`); }
 function gKick(g, k) { gInit(g); const nm = gName(k); g.members = (g.members || []).filter(x => x !== k); g.admins = g.admins.filter(x => x !== k); delete g.mute[k]; delete g.titles[k]; g.kicked = [...new Set([...(g.kicked || []), k])]; gSys(g, `${nm}被移出群聊`); }
 function gMuteAll(g, on) { gInit(g); g.muteAll = !!on; gSys(g, on ? '群主或管理员开启了全员禁言' : '全员禁言已关闭'); }
 // 拉人：黑名单里的人拉不进来
@@ -91,6 +93,7 @@ function gPromptNote(g) {
     gInit(g); const ch = curChar() || { name: 'TA' };
     const nm = k => k === GME ? `${ch.name}（我）` : k;
     const out = [`群主：${nm(g.owner)}`];
+    if (g.owner !== GME) out.push(`群主「${g.owner}」如果想设置 / 取消管理员，可以单独写一行「${g.owner}：[设为管理员:成员名]」或「${g.owner}：[取消管理员:成员名]」（只有群主能这样做，偶尔用，不要乱用）`);
     if (g.admins.length) out.push(`管理员：${g.admins.map(nm).join('、')}`);
     const tt = [GME, ...(g.members || [])].filter(k => gTitle(g, k)).map(k => `${nm(k)}「${gTitle(g, k)}」`);
     if (tt.length) out.push(`群头衔（群主给成员设的称号，显示在名字旁边，聊天时可以拿来调侃或称呼）：${tt.join('、')}`);
@@ -234,11 +237,11 @@ function openGroupSettings(g, onChange) {
         const draw = () => {
             const mine = gRole(g, GME);
             const keys = gKeysSorted(g);
-            const roleTxt = { owner: '你是群主：可以邀请成员、设置管理员和头衔、禁言、踢人、管理群黑名单', admin: '你是管理员：可以禁言、踢出普通成员', member: '你是普通成员' }[mine];
+            const roleTxt = { owner: '你是群主：可以邀请成员、设置管理员和头衔、禁言、踢人、管理群黑名单', admin: '你是管理员：可以禁言、踢出普通成员', member: '你是普通成员' }[mine] + (g.owner !== GME ? `（群主是「${gName(g.owner)}」，只有群主能设置管理员）` : '');
             const SHOW = 5;
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list"><button type="button" class="pp-set-link pp-gs-all-m">群成员<span class="pp-set-v">共${keys.length}人 · 查看全部</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-gs-ms">${keys.slice(0, SHOW).map(k => gMemberRowHTML(g, k)).join('')}</div>${mine === 'owner' ? `<button type="button" class="pp-gs-m pp-gs-inv"><i class="pp-gs-plus">${I.plus}</i><span class="pp-gs-n"><b>邀请成员</b></span></button>` : ''}</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-adm">群管理 · 设置管理员<span class="pp-set-v">${g.admins.length ? g.admins.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
 <div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
@@ -247,11 +250,66 @@ function openGroupSettings(g, onChange) {
             bindMemberPress(pg.querySelector('.pp-gs-ms'), k => gMemberSheet(g, k, after));
             pg.querySelector('.pp-gs-all-m').addEventListener('click', () => openGroupMembers(g, after));
             const inv = pg.querySelector('.pp-gs-inv'); if (inv) inv.addEventListener('click', () => gOpenInvite(g, after));
+            const adm = pg.querySelector('.pp-gs-adm'); if (adm) adm.addEventListener('click', () => gPickPage('设置管理员（勾选的人切换 设为 / 取消）', keys.filter(k => k !== g.owner).map(k => ({ k, sub: gRole(g, k) === 'admin' ? '管理员 · 勾选取消' : '' })), '确定', ks => { ks.forEach(k => gSetAdmin(g, k, gRole(g, k) !== 'admin')); after(); }));
             const ban = pg.querySelector('.pp-gs-ban'); if (ban) ban.addEventListener('click', () => openGroupBan(g, after));
             pg.querySelector('.pp-gs-dnd').addEventListener('change', e => { setFlag('dnd', g, e.target.checked); toast(e.target.checked ? '已开启消息免打扰' : '已关闭消息免打扰'); refreshTab(); });
             pg.querySelector('.pp-gs-notice').addEventListener('click', () => editNotice(g, after));
         };
         const after = () => { if (pg.isConnected) draw(); refreshTab(); if (onChange) onChange(); };
         draw();
+    });
+}
+
+/* ---------------- 1.5.9 建群：你或角色都能建群、当群主 ---------------- */
+function gCreate(name, members, owner) {
+    members = [...new Set((members || []).map(m => clip(String(m || '').trim(), 10)).filter(m => m && m !== GME))].slice(0, 20);
+    owner = owner && owner !== GME && members.includes(owner) ? owner : GME;
+    const g = { id: uid(), group: true, name: clip(String(name || '').trim(), 16) || members.slice(0, 3).join('、') + '的群', members, last: '', time: '', log: [], owner, cown: owner !== GME, admins: [], mute: {}, titles: {}, ban: [] };
+    gSys(g, owner === GME ? `你创建了群聊「${g.name}」` : `${gName(owner)} 创建了群聊「${g.name}」`);
+    try { g.time = phoneStamp(g); } catch (e) { /* ignore */ }
+    D.groups = [g, ...(D.groups || [])]; saveData(); try { touchChat(g); } catch (e) { /* ignore */ }
+    return g;
+}
+async function gNewGroupUI() {
+    if (!D.contacts) return toast('联系人还在生成中');
+    const r = await dialog({ title: '发起群聊', fields: [{ k: 'name', label: '群名', ph: '留空自动取名' }], ok: '选择成员' });
+    if (!r) return;
+    const cands = (D.contacts || []).map(c => ({ k: c.name, sub: c.isUser ? '你' : (c.relation || '') }));
+    gPickPage('选择群成员', cands, '下一步', ks => {
+        actionSheet([{ label: '我创建（我是群主）', fn: () => gNewDone(r.name, ks, GME) }, ...ks.filter(k => { const p = personByName(k); return !(p && p.isUser); }).map(k => ({ label: `由「${dnName(k)}」创建（TA是群主）`, fn: () => gNewDone(r.name, ks, k) }))], { title: '谁创建这个群？' });
+    }, '还没有联系人');
+}
+function gNewDone(name, ks, owner) { const g = gCreate(name, ks, owner); toast('群聊已创建'); refreshTab(); openChat(g); }
+// 模型回复里的群操作：建群 / 角色群主设置管理员。返回去掉操作行的文本
+function gActStrip(t, c) {
+    const acts = [];
+    const out = String(t || '').split(/\r?\n/).map(line => {
+        const m = line.match(/^\s*([^：:\[\]]{1,16})\s*[：:]\s*(.*)$/); if (!m) return line;
+        const who = m[1].trim(); let rest = m[2];
+        rest = rest.replace(/\[\s*(设为管理员|取消管理员)\s*[:：]\s*([^\]]+?)\s*\]/g, (_, a, n) => { acts.push({ k: a === '设为管理员' ? 'admin' : 'unadmin', who, n: n.trim() }); return ''; });
+        rest = rest.replace(/\[\s*建群\s*[:：]\s*([^\]|｜]+?)\s*[|｜]\s*([^\]]+?)\s*\]/g, (_, gn, ms) => { acts.push({ k: 'create', who, gname: gn.trim(), ms: ms.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean) }); return ''; });
+        if (rest === m[2]) return line;
+        return rest.trim() ? `${m[1]}：${rest.trim()}` : null;
+    }).filter(l => l !== null).join('\n');
+    return { text: out, acts };
+}
+function gActApply(c, acts) {
+    const ch = curChar() || {};
+    (acts || []).forEach(a => {
+        try {
+            if ((a.k === 'admin' || a.k === 'unadmin') && c && c.group) {
+                gInit(c); const by = gKeyOf(a.who); const k = gKeyOf(a.n);
+                if (by === GME || by !== c.owner || k === c.owner) return;
+                if (k !== GME && !(c.members || []).includes(k)) return;
+                if ((a.k === 'admin') === c.admins.includes(k)) return;
+                gSetAdmin(c, k, a.k === 'admin', by);
+            } else if (a.k === 'create') {
+                const who = c && !c.group ? c.name : a.who;
+                if (!who || gKeyOf(who) === GME || (D.groups || []).some(g => g.name === a.gname)) return;
+                const known = new Set((D.contacts || []).map(x => x.name));
+                const ms = [who, ...a.ms.filter(n => n !== '我' && n !== ch.name && known.has(n))];
+                gCreate(a.gname, ms, who); toast(`${dnName(who)} 创建了群聊「${clip(a.gname, 16)}」`);
+            }
+        } catch (e) { console.warn('[捡手机] 群操作', e); }
     });
 }
