@@ -386,7 +386,7 @@ function openPresetEntries(onDone) {
         pg.classList.add('pp-gray');
         entry.onPop = onDone;
         const s = S(); const pn = presetName();
-        pg.innerHTML = `${header('预设：' + pn)}<div class="pp-scroll pp-set"><div class="pp-set-card"></div><small class="pp-acct-tip">只发送开着的条目；思维链 / 状态栏类条目默认关闭</small></div>`;
+        pg.innerHTML = `${header('预设：' + pn)}<div class="pp-scroll pp-set"><div class="pp-set-card"></div><small class="pp-acct-tip">只发送开着的条目；酒馆里开着的条目默认开，想关哪条自己关</small></div>`;
         bindBack(pg);
         const card = pg.querySelector('.pp-set-card');
         const draw = () => {

@@ -21,9 +21,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.2', d: '2026-12-15', items: ['世界书：修复条目被错误显示成「酒馆里已禁用」、默认全关的问题。现在所有条目（包括常驻）默认全部开启，不会再自动关闭任何条目，想关哪条自己关；旧版被错误关掉的条目会自动恢复为开启', '预设：酒馆里开着的条目默认开启（思维链/状态栏类也不再自动关，输出里的思考过程和状态栏仍会删掉）', '线下剧情背景：每次都读酒馆当前聊天的最新内容（当前选中的那条回复），带最近约 20 条剧情；明确要求「线下当前关系/状态以此为准，线上聊天须与之一致」，线下还是前任/冷战时手机里不会再表现成别的关系'] },
     { v: '1.5.1', d: '2026-12-15', items: ['设置 → 聊天 新增「通知栏」开关（默认开启）：关掉后通知栏完全隐藏——不能下拉、不能点开，顶部小横条也不显示；顶部横幅通知照常弹出。打开开关恢复原样'] },
     { v: '1.5.0', d: '2026-12-15', items: ['发送和回复分开：点「发送」只发出你的消息，对方不会自动回。想让对方回复时，点输入栏右边黄色的「回复」按钮（输入框空着、最后一条是你发的消息时才出现）。可以先连发几条，再点一次「回复」，对方会把这几条一起回应。私聊、群聊都一样。', '修复消息引用：引用块改到气泡下面（微信样式），不再在翻译里露出 [引用:…] 字样；对方引用的内容对不上时引用你最近的一条，不再显示错的原文；连发几条带引用的消息，对方都会针对回应。'] },
     { v: '1.4.9', d: '2026-12-15', items: ['聊天输入框恢复成 1.4.4 以前的单行胶囊样子（去掉框里多出来的浅色方块，日间夜间都正常）；回车仍然只换行，点「发送」才发出去，字多了会自动变高'] },
@@ -233,6 +234,10 @@ function S() {
     // 1.4.6 旧版「关掉的条目」迁移成手动开关
     for (const b of Object.keys(s.wi.off)) { const o = s.wi.ov[b] = s.wi.ov[b] || {}; (s.wi.off[b] || []).forEach(u => { if (typeof o[u] !== 'boolean') o[u] = false; }); }
     s.wi.off = {};
+    // 1.5.2 迁移：之前的错误默认把条目都关了，一次性清掉所有「关」的记录，恢复为开启（之后用户自己关的会正常保存）
+    if (!s.wi.m152) { for (const b of Object.keys(s.wi.ov)) { const o = s.wi.ov[b] || {}; for (const u of Object.keys(o)) if (o[u] === false) delete o[u]; } s.wi.m152 = 1; }
+    if (!s.api.pM152 && s.api.pOv && typeof s.api.pOv === 'object') { for (const k of Object.keys(s.api.pOv)) { const o = s.api.pOv[k] || {}; for (const u of Object.keys(o)) if (o[u] === false) delete o[u]; } }
+    if (s.api) s.api.pM152 = 1;
     if (!s.api.pOv || typeof s.api.pOv !== 'object') s.api.pOv = {};
     if (!Number.isFinite(s.miniScale)) s.miniScale = 0.6;
     if (!Number.isFinite(s.miniW)) s.miniW = 250;
@@ -301,18 +306,21 @@ let wiMod = null;
 try { import(stUrl('scripts/world-info.js')).then(m => { wiMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
 function wiNames() { try { const n = (wiMod && wiMod.world_names) || ctx().worldNames || []; return Array.isArray(n) ? [...n] : []; } catch (e) { return []; } }
 const wiCache = {};
+// 1.5.2 读酒馆的禁用字段要严格：只有明确 disable===true（或 enabled===false）才算禁用；字符串 "false" 等不再被当成禁用
+function wiDis(e) { const t = v => v === true || v === 1 || v === 'true' || v === '1'; const f = v => v === false || v === 0 || v === 'false' || v === '0'; if ('disable' in e && e.disable != null) return t(e.disable); if ('enabled' in e && e.enabled != null) return f(e.enabled); return false; }
 async function wiEntries(book, force) {
     if (wiCache[book] && !force) return wiCache[book];
     const f = ctx().loadWorldInfo || (wiMod && wiMod.loadWorldInfo);
     if (!f) return [];
     let d = null; try { d = await f(book); } catch (e) { d = null; }
-    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String).filter(k => k.trim()) : [], content: e.content, disable: !!e.disable, constant: !!e.constant, order: +e.order || 100, depth: +e.scanDepth > 0 ? +e.scanDepth : 0, cs: !!e.caseSensitive })) : [];
+    const arr = d && d.entries ? Object.values(d.entries).filter(e => e && e.content).map(e => ({ uid: String(e.uid), name: e.comment || (Array.isArray(e.key) ? e.key.join('、') : '') || clip(e.content, 16), comment: e.comment || '', keys: Array.isArray(e.key) ? e.key.map(String).filter(k => k.trim()) : [], content: e.content, disable: wiDis(e), constant: e.constant === true || e.constant === 'true' || e.constant === 1, order: +e.order || 100, depth: +e.scanDepth > 0 ? +e.scanDepth : 0, cs: !!e.caseSensitive })) : [];
     wiCache[book] = arr; return arr;
 }
 async function wiPreload() { const w = S().wi; if (!w.on) return; for (const b of w.books) await wiEntries(b); }
 // 1.4.6 世界书改为手动：用哪个开哪个。只发送「勾选的世界书」里「开着的条目」，不再按关键词扫描剧情；条目默认跟酒馆一致（酒馆里禁用的默认关）
 let wiLast = { at: 0, hits: [] };   // 最近一次生成实际发送的条目（设置页显示用）
-function wiOn(book, e) { const o = (S().wi.ov || {})[book] || {}; return typeof o[e.uid] === 'boolean' ? o[e.uid] : !e.disable; }
+// 1.5.2 条目默认全部开启（含常驻），绝不自动关闭；想关哪条自己关
+function wiOn(book, e) { const o = (S().wi.ov || {})[book] || {}; return typeof o[e.uid] === 'boolean' ? o[e.uid] : true; }
 function wiSet(book, uid, v) { const w = S().wi; w.ov = w.ov || {}; const o = w.ov[book] = w.ov[book] || {}; o[uid] = !!v; }
 function wiTriggered() {
     const w = S().wi; if (!w.on) return [];
@@ -405,25 +413,28 @@ function recentHistory(n) {
 
 /* ---------------- 跟随酒馆剧情：最新剧情 + 剧情里的时间 ---------------- */
 function followOn() { return S().follow !== false; }
-function stMsgs() { const c = ctx(); return (Array.isArray(c.chat) ? c.chat : []).filter(m => m && !m.is_system && m.mes); }
+// 1.5.2 读酒馆「当前」聊天：getContext().chat（每次现取，不缓存）→ 精简版/TT 的 window.chat；每条取当前选中的 swipe
+function stChatArr() { const c = ctx(); if (Array.isArray(c.chat) && c.chat.length) return c.chat; try { if (Array.isArray(window.chat) && window.chat.length) return window.chat; } catch (e) { /* ignore */ } return Array.isArray(c.chat) ? c.chat : []; }
+function stMes(m) { if (!m) return ''; let t = m.mes; if (Array.isArray(m.swipes) && Number.isInteger(m.swipe_id) && typeof m.swipes[m.swipe_id] === 'string' && m.swipes[m.swipe_id].trim()) t = m.swipes[m.swipe_id]; return typeof t === 'string' ? t : ''; }
+function stMsgs() { return stChatArr().filter(m => m && !m.is_system && stMes(m).trim()).map(m => (m.mes === stMes(m) ? m : Object.assign({}, m, { mes: stMes(m), _o: m }))); }
 function stClean(t) { return stPlain(t).replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
 // 最新的 N 条酒馆消息（最后的最重要：太长时保留开头一点 + 结尾大部分）
 function latestStory() {
     const all = stMsgs(); if (!all.length) return { latest: '', older: '' };
     const ch = rawChar(); const cn = ch ? ch.name : 'TA';
-    const nh = S().nHistory; const N = clamp(nh || 12, 8, 15);
+    const nh = S().nHistory; const N = clamp(Math.max(nh || 0, 20), 12, 24);   // 1.5.2 至少带最近 20 条
     const line = (m, n) => { let t = stClean(m.mes).replace(/\n/g, ' '); if (t.length > n) t = t.slice(0, Math.round(n * 0.3)) + '……' + t.slice(-Math.round(n * 0.7)); return `${m.is_user ? (m.name || userName()) : (m.name || cn)}：${t}`; };
     const out = []; let used = 0; let i = all.length - 1;
     for (; i >= 0 && out.length < N; i--) {
         const l = line(all[i], out.length < 2 ? 1200 : 600);
-        if (out.length && used + l.length > 6000) break;
+        if (out.length && used + l.length > 10000) break;
         out.unshift(l); used += l.length;
     }
     const olderMsgs = nh > out.length ? all.slice(Math.max(0, i + 1 - (nh - out.length)), i + 1) : [];
     let older = olderMsgs.map(m => line(m, 200)).join('\n');
     // 1.4.3 自动同步进手机的剧情：比当前窗口更早的部分也带上（只是文字，不额外调用 API）
     try {
-        const first = i + 1 < all.length ? all[i + 1] : null; const c = ctx(); const fi = first && Array.isArray(c.chat) ? c.chat.indexOf(first) : -1;
+        const first = i + 1 < all.length ? all[i + 1] : null; const ca = stChatArr(); const fi = first ? ca.indexOf(first._o || first) : -1;
         const syn = fi > 0 && typeof syncedOlder === 'function' ? syncedOlder(fi, Math.max(20, nh - out.length)) : [];
         if (syn.length > olderMsgs.length) {
             let s = syn.map(x => { let t = String(x.t).replace(/\n/g, ' '); if (t.length > 200) t = t.slice(0, 60) + '……' + t.slice(-140); return `${x.n}：${t}`; });
@@ -602,7 +613,7 @@ function storyBlock() {
     return [
         older ? `【更早的线下剧情（只作背景知识，不要照抄）】\n${older}` : '',
         `【线下发生的事（酒馆剧情，只作背景知识，按时间顺序）】\n${latest}`,
-        `【线上 / 线下（最高优先级）】\n手机里是纯线上聊天。上面的酒馆剧情是两个人线下发生过的事，只当作背景知识：线上聊天时人物可以像真人一样自然地提起、回味、追问线下发生过的事，但绝不能照抄或复述酒馆里的台词、旁白、动作描写和状态栏（时间：/地点：/衣着：之类），不要把线下对话搬进手机，也不要替“我”说酒馆里“我”说过的话。和线下剧情不能矛盾（${cn}和对方现在大概在哪、关系和心情）。${tline}${dayGuard(rt || t)}`,
+        `【线上 / 线下（最高优先级）】\n手机里是纯线上聊天。上面的酒馆剧情是两个人线下发生过的事，只当作背景知识：线上聊天时人物可以像真人一样自然地提起、回味、追问线下发生过的事，但绝不能照抄或复述酒馆里的台词、旁白、动作描写和状态栏（时间：/地点：/衣着：之类），不要把线下对话搬进手机，也不要替“我”说酒馆里“我”说过的话。\n【线下当前关系/状态以此为准，线上聊天须与之一致】最新几条酒馆剧情里两个人现在是什么关系（例如前任、分手后、冷战、暧昧未挑明、上下级、刚认识）、彼此的态度、称呼和距离感，就是现在线上聊天的关系；手机里之前的聊天记录、人设里的旧关系如果和它不一致，一律以最新线下剧情为准，口吻、称呼、亲疏要立刻和线下对上，不能比线下更亲密或更生疏，也不能凭空当作没发生过线下的事。${cn}和对方现在大概在哪、心情如何也不能矛盾。${tline}${dayGuard(rt || t)}`,
     ].filter(Boolean).join('\n\n');
 }
 // 白天 / 夜里的硬性提醒
@@ -619,8 +630,8 @@ function storyNote(log) {
     const rt = timeMode() === 'story' ? null : realTime();
     const t = rt || storyTime();
     const tt = rt ? `（现在的真实时间：${nowStr()}，以现实时间为准，剧情里写的钟点不算）` : t ? `（剧情时间：${t.text}，以酒馆最新一条剧情为准，手机聊天记录里更早的时间条不算）` : '（以酒馆最新一条剧情里的时间为准）';
-    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间；线下剧情只作背景，不要照抄酒馆台词或状态栏；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
-    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，不要和线下剧情矛盾，但只是线上聊天，不要照抄酒馆台词或状态栏。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
+    if (log) return `【注意】聊天记录最后一段要停在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，最后一个 #时间 行要写成这个时间；线下当前关系/状态以酒馆最新剧情为准，线上聊天须与之一致；不要照抄酒馆台词或状态栏；更早的部分可以是之前几天的事。${t ? dayGuard(t).replace(/；$/, '（只对最后一段）。') : ''}`;
+    return `【注意】这条内容发生在${rt ? '此刻' : '酒馆剧情的最新时刻'}${tt}，线下当前关系/状态以酒馆最新剧情为准，线上聊天须与之一致（关系、称呼、亲疏、态度），但只是线上聊天，不要照抄酒馆台词或状态栏。${t ? dayGuard(t).replace(/；$/, '。') : ''}`;
 }
 
 /* ---------------- AI ---------------- */
@@ -647,7 +658,7 @@ function presetItems() {
             const p = prompts.find(x => x.identifier === o.identifier);
             if (!p || p.marker || !p.content || !String(p.content).trim()) continue;
             const skip = PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '');
-            const def = !!o.enabled && !skip;
+            const def = !!o.enabled;   // 1.5.2 酒馆里开着的条目默认开（思维链/状态栏类也不再自动关，输出里的思考和状态栏仍会被删掉）
             out.push({ id: p.identifier, name: p.name || p.identifier, content: String(p.content), stOn: !!o.enabled, skip, on: typeof ov[p.identifier] === 'boolean' ? ov[p.identifier] : def });
         }
         return out;
