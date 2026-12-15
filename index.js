@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.1', d: '2026-12-16', items: ['剧情线：聊天右上角 ≡ →「剧情线」，或人物资料页顶部「剧情线」条，可为同一个人新建多条完全分开的剧情线（名字 + 关系设定 / 身份，如 养父线·养父、恋爱线·恋人），可改名、删除（确认一次）、点一下切换；每条线各有自己的聊天记录、关系设定、亲密度、备注、记忆库 / 事件 / 时间线 / 相册、TA的世界和今日运势，你本人那条聊天还分开机主的空间和朋友圈；表情包、气泡、聊天背景等设置共用。原来的数据自动成为默认的「主线」，不丢任何数据', '生成时只用当前线的关系设定和这条线的聊天记录（线下酒馆剧情背景照旧带上）；聊天列表和聊天标题在名字后显示当前线（如「哥哥 · 养父线」，只有一条线时不显示）；通知、主动消息、线下同步都进当前线'] },
     { v: '1.6.0', d: '2026-12-16', items: ["收藏夹：聊天里长按气泡 →「收藏」，在 我的 →「收藏夹」（设置里也有入口）查看，可按 全部 / 消息 / 图片 筛选，点一条跳回原聊天并闪烁那条，✕ 移除", "长按气泡菜单新增「翻译」「朗读」「收藏」（引用、复制、转发、置顶、撤回、编辑等照旧）：翻译把外语译成中文、把中文译成角色母语，译文缓存在这条消息下面；朗读用浏览器自带语音，按说话人的母语选发音", "主题商店：我的 →「主题商店」（设置里也有），樱花粉 / 海盐蓝 / 薄荷绿 / 焦糖奶茶 / 薰衣草 / 墨夜 6 套整机配色（页面、标签栏、聊天底色、自己的气泡、按钮），每套都有夜间版；用金币买，薰衣草、墨夜也可在任一人物亲密度达到 100 / 200 时免费兑换；已拥有的随时切换。联系人单独的气泡皮肤和聊天背景优先", "成就：我的 →「成就」，第一次发消息 / 语音通话 / 拆红包 / 送礼物 / 建群 / 收藏 / 翻译 / 朗读 / 换主题 / 看运势 / 翻通讯录 / 收到节日祝福、亲密度 100 / 520 / 1000（满分）等 15 个；解锁时弹出提示并奖励 5 金币", "今日运势：人物资料页「TA 的世界」顶部的小卡片，每人每天一张；默认按模板显示（不调用 API），点「✨ 专属解读」才按TA的人设生成一次，当天缓存", "在线状态：在线 / 忙碌 / 离开 / 隐身，聊天列表头像右下角小圆点、聊天标题旁小字，点一下看原因；按时间、刚刚是否在聊、线下剧情是否出现自动变化，不调用 API；忙碌 / 离开时回复稍慢一点", "推荐群聊：聊天页右上角 + →「推荐群聊」，按联系人的人设和关系推荐 3-4 个群（点开才生成，缓存，右上角换一批），点「一键创建」直接建群（用 1.5.9 的建群，可由角色当群主）", "TA的通讯录：我的 →「TA的通讯录」，显示TA在自己手机里给每个人存的备注（第一次打开生成一次并缓存，点人可改备注），按 特殊 / 家人 / 同事 / 同学 / 朋友 分组（可移动）；没生成前按关系自动分组", "骚扰拦截：TA的通讯录 顶部「骚扰拦截」，TA手机拦截的骚扰电话和垃圾短信，第一次点开才生成、缓存；生成失败显示示例", "季节 / 节日限定：春节、除夕、元宵、情人节、520、七夕、中秋、国庆、平安夜、圣诞、元旦、跨年等（农历自动换算），以及你 / 机主 / 联系人的生日，所有生成都带上季节和节日提示；节日或生日当天打开手机时，最多 3 个联系人各发来一条特别问候（一次 API 调用，每人每天一次，不在后台生成）。没有天气数据，下雨天这一项没做"] },
     { v: '1.5.9', d: '2026-12-16', items: ["发起群聊：聊天页右上角 + →「发起群聊」，填群名、勾选成员，再选谁创建——「我创建」你是群主，或「由某个角色创建」那个角色当群主，群里显示「XX 创建了群聊」", "角色也会自己建群：私聊里角色决定拉群时会真的建一个群（TA是群主），不会自己乱刷群", "群管理：群主在 群聊设置 →「群管理 · 设置管理员」里勾选成员设为 / 取消管理员（成员菜单里也能设）；群主 / 管理员标签显示在聊天名字旁和成员列表", "角色当群主时，只有TA能设管理员：TA在群聊里可能把某人设为 / 取消管理员，群里出现「XX 将 YY 设为管理员」；群成员回复时都知道谁是群主 / 管理员", "以前的群照旧，你仍是群主"] },
     { v: '1.5.8', d: '2026-12-16', items: ['修复手机里生成的内容和酒馆（线下）最新剧情对不上：续写生成、重新生成最后一段、重新生成聊天记录、回复、群聊、主动消息、通话、TA的世界 / 朋友圈 / 论坛 等所有生成，每次都现读酒馆当前聊天的最新剧情（最新几条永远保留，只裁最旧的），并放在提示词最后，明确要求手机内容从线下最新的时间、地点、关系和刚发生的事接着写；旧的手机聊天记录和线下冲突时以线下最新剧情为准'] },
@@ -838,6 +839,7 @@ function baseSystem(c) {
         (() => { const t = wiText(ch.name, [c && c.name, ch.scenario].filter(Boolean).join('\n')); return t ? `【世界书（用户开启的条目）】\n${t}` : ''; })(),
         ch.isMe ? `【${u.name}的人设】\n${u.desc || '（无）'}` : `【${u.name}】${u.desc || '（无详细设定）'}`,
         hist ? `【最近发生的剧情（酒馆聊天记录，供参考关系与近况，不要照抄）】\n${hist}` : '',
+        (typeof lineNoteSys === 'function' ? lineNoteSys(c) : ''),
         stb,
         timeMode() === 'story' ? '' : `【现在的时间】${nowStr()}。手机里最新的消息就发生在此刻，内容要符合这个时间（深夜、清晨、饭点、工作日或周末）；${dayGuard(realTime()).replace(/；$/, '。')}`,
         `【铁律】\n1. 重点是线上聊天，不写线下互动。\n2. ${story ? `只写线上消息文字。禁止旁白、环境描写、心理描写和任何叙述句，禁止“此时某某拿着……”这类句子；唯一的例外：「${c.name}」的消息里允许带简短的（）动作或表情（十字以内，一条最多一处）。` : NO_NARR + strict}\n3. 消息要像真人在手机上打字：口语；一句完整的话必须放在同一条消息里，不要把一句话断开拆成两条，长的话就写成一条长消息；不同的意思才分成几条发，可有语气词、错字、emoji、网络用语，符合每个人的身份和性格。\n4. 内容必须符合人设、人物关系和最近剧情，全部使用中文（另有【语言】规则的外国角色按那条规则来）。`,
@@ -2066,7 +2068,7 @@ function drawChatList(box) {
     // 有未读（主动打招呼）的排到最前面
     rest.filter(x => x.unread).concat(rest.filter(x => !x.unread)).forEach(x => items.push(x));
     box.innerHTML = `<section class="pp-rec ${recFold ? 'pp-fold' : ''}"><div class="pp-rec-hd"><span>推荐人物</span><button type="button" class="pp-ib pp-rec-t">${recFold ? I.expand : I.collapse}</button></div><div class="pp-rec-row">${rec.map(p => `<button type="button" class="pp-rec-i" data-id="${p.id}">${avatarHTML(p, 'pp-av54')}<span>${esc(p.name)}</span></button>`).join('')}</div></section>
-<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? (isMuted(c) ? '<em class="pp-badge pp-badge-dot"></em>' : `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>`) : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(dn(c))}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}${chatMarks(c)}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(lastDisp(c))}</div></div></button>`).join('')}</div>`;
+<div class="pp-clist">${items.map(c => `<button type="button" class="pp-ci" data-id="${c.id}" data-g="${c.group ? 1 : ''}"><span class="pp-ci-av">${avatarHTML(c, 'pp-av54')}${c.unread ? (isMuted(c) ? '<em class="pp-badge pp-badge-dot"></em>' : `<em class="pp-badge">${c.unread > 99 ? '99+' : c.unread}</em>`) : ''}</span><div class="pp-ci-m"><div class="pp-ci-t"><b>${esc(dn(c))}${c.group ? '' : lineTagHTML(c)}${c.group ? `<em>(${(c.members || []).length + 1})</em>` : ''}${chatMarks(c)}</b><time>${esc(c.time || '')}</time></div><div class="pp-ci-p">${esc(lastDisp(c))}</div></div></button>`).join('')}</div>`;
     box.querySelector('.pp-rec-t').addEventListener('click', () => { recFold = !recFold; drawChatList(box); });
     box.querySelectorAll('.pp-rec-i').forEach(b => b.addEventListener('click', () => openPerson(b.dataset.id)));
     box.querySelectorAll('.pp-ci').forEach(b => b.addEventListener('click', () => {
@@ -2132,7 +2134,7 @@ function stampTimes(log) {
 }
 function openChat(c) {
     push((pg, entry) => {
-        const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c));
+        const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c)) + lineTagHTML(c);
         pg.classList.add('pp-chatpage');
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
@@ -2228,7 +2230,7 @@ function openChat(c) {
         ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
+            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
             { label: '继续生成聊天记录', fn: () => regen(true) },
@@ -3627,7 +3629,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>${(() => { const lc = lineChatFor(p); if (!lc || lc.group) return ''; const l = curLine(lc); return `<button type="button" class="pp-line-bar"><span>剧情线</span><b>${esc(l ? l.name : '主线')}${l && l.rel ? ' · ' + esc(clip(l.rel, 12)) : ''}</b><i>›</i></button>`; })()}
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
@@ -3644,6 +3646,7 @@ function openPerson(id) {
         draw();
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
+        { const lb = pg.querySelector('.pp-line-bar'); if (lb) lb.addEventListener('click', () => openLines(p, lineReopen('person', id))); }
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
@@ -7561,6 +7564,122 @@ ${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n
         return r;
     };
 })();
+
+/* ===== 63_lines.js ===== */
+/* ---------------- 1.6.1 剧情线：同一个人可以有多条完全分开的剧情线（如 养父线 / 恋爱线） ----------------
+ * c.lines = [{ id, name, rel, snap }]，c.line = 当前线 id。
+ * 当前线的数据就放在原来的位置（c.log、D.intim[c.id]、D.world[c.id] …），所以其它功能都不用改；
+ * 切换时把当前线的数据收进它的 snap，再把目标线的 snap 放回原位。没建过剧情线的人 = 只有「主线」，数据原样不动。
+ * 共享（不分线）：头像 / 名字 / 母语 / 气泡皮肤 / 聊天背景 / 表情包等聊天设置（D.cset / D.skin / D.cbg）/ 大模型 / 免打扰 / 黑名单 / 生日。
+ */
+const LINE_CK = ['log', 'last', 'time', 'unread', 'rr', 'pins', 'tsrc', 'lastAt', 'sums', 'sumUpto', 'sumFail', 'memCut', 'stSig', 'stMin', 'stDate', 'hiFail', 'hiAt', 'gb'];
+const LINE_DK = ['intim', 'mem', 'longMem', 'events', 'tl', 'album', 'albumDel', 'gifts', 'world', 'fortune', 'remark', 'met'];
+// 和「你」有关的机主内容（只在你本人那条联系人的剧情线里分开）：TA的世界 / 运势 / 空间 / 朋友圈
+const LINE_OK = ['world', 'fortune', 'intim', 'mem', 'events', 'tl', 'album'];
+function linesOf(c) { return c && !c.group && Array.isArray(c.lines) && c.lines.length ? c.lines : null; }
+function curLine(c) { const ls = linesOf(c); if (!ls) return null; return ls.find(l => l.id === c.line) || ls[0]; }
+function lineTag(c) { const ls = linesOf(c); if (!ls || ls.length < 2) return ''; const l = curLine(c); return l ? l.name : ''; }
+function lineTagHTML(c) { const t = lineTag(c); return t ? `<em class="pp-line-tag"> · ${esc(t)}</em>` : ''; }
+function userContact() { return (D && D.contacts || []).find(c => c && c.isUser) || null; }
+function lineChatFor(p) { if (!p) return null; if (isOwnerP(p)) return userContact(); return findChat(p.id) || p; }
+function lineInit(c) { if (!linesOf(c)) { c.lines = [{ id: 'main', name: '主线', rel: '', snap: null }]; c.line = 'main'; } return c.lines; }
+function lineSnap(c) {
+    const s = { c: {}, d: {}, o: {}, g: {} };
+    LINE_CK.forEach(k => { if (c[k] !== undefined) { s.c[k] = c[k]; delete c[k]; } });
+    LINE_DK.forEach(k => { const m = D[k]; if (m && typeof m === 'object' && m[c.id] !== undefined) { s.d[k] = m[c.id]; delete m[c.id]; } });
+    if (c.isUser) {
+        LINE_OK.forEach(k => { const m = D[k]; if (m && typeof m === 'object' && m.owner !== undefined) { s.o[k] = m.owner; delete m.owner; } });
+        s.g.space = D.space || {}; s.g.moments = D.moments; s.g.moKeep = D.moKeep;
+        D.space = {}; D.moments = null; delete D.moKeep;
+    }
+    return s;
+}
+function lineRestore(c, s) {
+    s = s || { c: {}, d: {}, o: {}, g: {} };
+    Object.keys(s.c || {}).forEach(k => { c[k] = s.c[k]; });
+    Object.keys(s.d || {}).forEach(k => { if (!D[k] || typeof D[k] !== 'object') D[k] = {}; D[k][c.id] = s.d[k]; });
+    if (c.isUser) {
+        Object.keys(s.o || {}).forEach(k => { if (!D[k] || typeof D[k] !== 'object') D[k] = {}; D[k].owner = s.o[k]; });
+        const g = s.g || {}; D.space = g.space || {}; D.moments = g.moments === undefined ? null : g.moments; if (g.moKeep !== undefined) D.moKeep = g.moKeep;
+    }
+}
+function lineBusy(c) { return [...busy.keys()].some(k => String(k).includes(c.id) || (c.isUser && /^(moments|automo|space:|world)/.test(String(k)))); }
+function lineSwitch(c, id) {
+    const ls = lineInit(c); const to = ls.find(l => l.id === id); const cur = curLine(c);
+    if (!to || (cur && cur.id === id)) return false;
+    if (lineBusy(c)) { toast('正在生成内容，等生成完再切换'); return false; }
+    try { flushData(); } catch (e) { /* ignore */ }
+    if (cur) cur.snap = lineSnap(c);
+    lineRestore(c, to.snap); to.snap = null; c.line = to.id;
+    saveData();
+    return true;
+}
+// 写进提示词：当前剧情线的关系 / 身份
+function lineNote(c) {
+    const l = curLine(c); if (!l) return '';
+    const ls = linesOf(c); const rel = String(l.rel || '').trim();
+    if (!rel && ls.length < 2) return '';
+    const ch = curChar() || { name: 'TA' };
+    const other = c.isUser ? userName() : c.name;
+    return `【当前剧情线：${l.name}${ls.length > 1 ? '（这个人物有多条互不相干的剧情线，现在是这一条）' : ''}】${rel ? `这条线里「${ch.name}」和「${other}」的关系 / 身份是：${rel}。` : ''}只按这条线的关系和这条线里的聊天记录来写，不要提到或混入其它剧情线的内容。`;
+}
+function lineNoteSys(c) {
+    try {
+        let t = c && !c.group && !isOwnerP(c) ? c : null;
+        if (t && !(D.contacts || []).includes(t) && !(D.extra || []).includes(t)) t = findChat(t.id) || t;
+        if (!t) t = userContact();
+        return t ? lineNote(t) : '';
+    } catch (e) { return ''; }
+}
+function openLines(p, after) {
+    const c = lineChatFor(p);
+    if (!c || c.group) return toast('这里没有可以分剧情线的聊天');
+    push(pg => {
+        pg.classList.add('pp-white');
+        pg.innerHTML = `${header('剧情线')}<div class="pp-scroll pp-lines"><div class="pp-lines-tip">「${esc(dn(c))}」的每条剧情线各有自己的聊天记录、关系设定、亲密度、备注、记忆和TA的世界${c.isUser ? '、空间、朋友圈' : ''}，互不影响；表情包、气泡、聊天背景等设置共用。点一条即可切换。</div><div class="pp-lines-l"></div><button type="button" class="pp-ypill pp-lines-new">＋ 新建剧情线</button></div>`;
+        bindBack(pg);
+        const box = pg.querySelector('.pp-lines-l');
+        const draw = () => {
+            const ls = linesOf(c) || [{ id: 'main', name: '主线', rel: '' }]; const cur = curLine(c) || ls[0];
+            box.innerHTML = ls.map(l => `<div class="pp-line-i ${l.id === cur.id ? 'pp-on' : ''}" data-id="${l.id}" role="button"><div class="pp-line-m"><b>${esc(l.name)}${l.id === cur.id ? '<em>当前</em>' : ''}</b><small>${esc(l.rel ? '关系 / 身份：' + l.rel : '未填写关系设定（按人设和原来的关系）')}</small></div><button type="button" class="pp-ib pp-line-ed" aria-label="编辑">✎</button>${ls.length > 1 ? '<button type="button" class="pp-ib pp-line-del" aria-label="删除">✕</button>' : ''}</div>`).join('');
+        };
+        const done = sw => { draw(); try { refreshTab(); } catch (e) { /* ignore */ } if (sw && after) after(); };
+        draw();
+        box.addEventListener('click', async e => {
+            const row = e.target.closest('.pp-line-i'); if (!row) return;
+            const id = row.dataset.id; const ls = lineInit(c); const l = ls.find(x => x.id === id); if (!l) return;
+            if (e.target.closest('.pp-line-ed')) {
+                const r = await dialog({ title: '编辑剧情线', fields: [{ k: 'name', label: '名字', val: l.name, ph: '如：养父线' }, { k: 'rel', label: '关系设定 / 身份', val: l.rel || '', ph: '如：养父', type: 'textarea' }], ok: '保存' });
+                if (!r) return; l.name = clip(r.name, 12) || l.name; l.rel = clip(r.rel || '', 300); saveData(); done(curLine(c).id === id); return;
+            }
+            if (e.target.closest('.pp-line-del')) {
+                const ok = await dialog({ title: '删除剧情线', text: `确定删除「${l.name}」吗？这条线的聊天记录和相关内容会一起删除，无法恢复。`, ok: '删除' });
+                if (!ok) return;
+                const wasCur = curLine(c).id === id;
+                if (wasCur) { const nx = ls.find(x => x.id !== id); if (!lineSwitch(c, nx.id)) return; }
+                c.lines = c.lines.filter(x => x.id !== id); saveData(); toast('已删除'); done(wasCur); return;
+            }
+            if (lineSwitch(c, id)) { toast('已切换到「' + l.name + '」'); done(true); }
+        });
+        pg.querySelector('.pp-lines-new').addEventListener('click', async () => {
+            const r = await dialog({ title: '新建剧情线', fields: [{ k: 'name', label: '名字', ph: '如：恋爱线' }, { k: 'rel', label: '关系设定 / 身份', ph: '如：恋人', type: 'textarea' }], ok: '创建并切换' });
+            if (!r) return;
+            const name = clip(r.name, 12); if (!name) return toast('请填写剧情线名字');
+            const ls = lineInit(c); if (ls.some(x => x.name === name)) return toast('已经有同名的剧情线');
+            const l = { id: uid(), name, rel: clip(r.rel || '', 300), snap: null }; ls.push(l);
+            if (lineBusy(c)) { saveData(); toast('已创建；正在生成内容，等生成完再切换'); draw(); return; }
+            const cur = curLine(c); cur.snap = lineSnap(c); c.line = l.id;   // 新线：空白开始
+            saveData(); toast('已创建并切换到「' + name + '」'); done(true);
+        });
+    }, 'pp-white');
+}
+// 切换后刷新：关掉剧情线页，重开下面的聊天页 / 人物页
+function lineReopen(kind, id) {
+    return () => setTimeout(() => {
+        pop();
+        setTimeout(() => { pop(); setTimeout(() => { const c = findChat(id); if (kind === 'chat' && c) openChat(c); else if (kind === 'person') openPerson(id); }, 280); }, 120);
+    }, 350);
+}
 
 /* ===== 90_init.js ===== */
 /* ---------------- 入口 ---------------- */

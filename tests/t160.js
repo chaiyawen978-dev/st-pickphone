@@ -3,7 +3,7 @@ const { launch, ok } = require('./h140');
 (async () => {
   const H = await launch(); const { p, top, touch } = H;
   await H.open();
-  ok(await p.evaluate(() => window.PickPhone.version === '1.6.0'), '版本 1.6.0');
+  ok(await p.evaluate(() => window.PickPhone.version === '1.6.1'), '版本 1.6.1');
   await p.evaluate(() => { const m = window.__ppMock; window.__calls = []; window.__ppMock = async (s, u, o) => {
     if (/翻译成/.test(u)) { window.__calls.push('tr'); return '你好呀'; }
     if (/推荐 3-4 个/.test(u)) { window.__calls.push('grec'); const n = window.PickPhone._D().contacts.filter(c => !c.isUser).map(c => c.name); return JSON.stringify([{ name: '推荐测试群', members: n.slice(0, 2), owner: '我', why: '一起加班' }]); }

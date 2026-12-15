@@ -56,7 +56,7 @@ function openPerson(id) {
         pg.classList.add('pp-white');
         let tab = 'world';
         pg.innerHTML = `${header('', { right: `<button type="button" class="pp-ib pp-pd-share">${I.shareBox}</button><button type="button" class="pp-ib pp-pd-menu">${I.menu}</button>` })}
-<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>
+<div class="pp-pd"><div class="pp-pd-top">${avatarHTML(p, 'pp-av88')}<div class="pp-pd-info"><b class="pp-pd-n">${esc(dn(p))}${genderBadge(p.gender)}</b><span class="pp-pd-id">人物ID:${String(1000000 + hash(p.id + p.name) % 8999999)} <button type="button" class="pp-ib pp-cp-id">${I.copy}</button></span></div><button type="button" class="pp-heart"><div class="pp-heart-i">${I.heartF}<span>${intimOf(p.id)}</span></div><em>亲密度</em></button></div>${(() => { const lc = lineChatFor(p); if (!lc || lc.group) return ''; const l = curLine(lc); return `<button type="button" class="pp-line-bar"><span>剧情线</span><b>${esc(l ? l.name : '主线')}${l && l.rel ? ' · ' + esc(clip(l.rel, 12)) : ''}</b><i>›</i></button>`; })()}
 <div class="pp-pd-tabs"><button type="button" class="pp-pd-tab pp-on" data-k="world">TA 的世界</button><button type="button" class="pp-pd-tab" data-k="set">TA的设定</button></div><div class="pp-pd-body"></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-pd-body');
@@ -73,6 +73,7 @@ function openPerson(id) {
         draw();
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
+        { const lb = pg.querySelector('.pp-line-bar'); if (lb) lb.addEventListener('click', () => openLines(p, lineReopen('person', id))); }
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));

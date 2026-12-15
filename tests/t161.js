@@ -1,0 +1,52 @@
+// v1.6.1 冒烟：剧情线（新建 / 切换 / 改名 / 删除 / 标签 / 提示词 / 数据分开）
+const { launch, ok } = require('./h140');
+(async () => {
+  const H = await launch(); const { p, top } = H;
+  await H.open();
+  ok(await p.evaluate(() => window.PickPhone.version === '1.6.1'), '版本 1.6.1');
+  const D = () => p.evaluate(() => JSON.parse(JSON.stringify(window.PickPhone._D())));
+  const cid = await p.evaluate(() => window.PickPhone._D().contacts.find(c => c.isUser).id);
+  await H.openChat(cid); await p.waitForTimeout(3000);
+  await H.sendTxt('主线消息'); await p.waitForTimeout(400);
+  await p.evaluate(id => { const D = window.PickPhone._D(); D.intim = D.intim || {}; D.intim[id] = 77; }, cid);
+  await p.tap(top + ' .pp-chat-menu'); ok(await H.sheet('剧情线'), '≡ 菜单有剧情线');
+  await p.waitForTimeout(400);
+  ok(await p.$$eval(top + ' .pp-line-i', e => e.length) === 1, '默认只有主线');
+  await p.tap(top + ' .pp-lines-new'); await p.waitForTimeout(400);
+  await p.fill('.pp-layer .pp-in[data-k="name"]', '养父线'); await p.fill('.pp-layer .pp-in[data-k="rel"]', '养父');
+  await p.tap('.pp-layer .pp-dlg-ok'); await p.waitForTimeout(2500);
+  let d = await D(); let c = d.contacts.find(x => x.id === cid);
+  ok(c.lines.length === 2 && c.lines[1].name === '养父线' && c.line === c.lines[1].id, '新建并切换');
+  ok(!(d.intim || {})[cid], '新线亲密度独立');
+  ok(c.lines[0].snap.c.log.some(x => x.text === '主线消息'), '主线记录收进 snap，没丢');
+  ok(/养父线/.test(await p.$eval(top + ' .pp-hd-t', e => e.textContent)), '聊天标题显示当前线');
+  await p.evaluate(() => { const m = window.__ppMock; window.__ppMock = async (s, u, o) => { if (/接下来的回复/.test(u)) { window.__sys = s; window.__u = u; } return m(s, u, o); }; });
+  await H.sendTxt('养父线消息'); await p.tap(top + ' .pp-ci-reply'); await p.waitForTimeout(3000);
+  const sys = await p.evaluate(() => window.__sys + window.__u);
+  ok(/当前剧情线：养父线/.test(sys) && /养父/.test(sys), '提示词带当前线关系');
+  ok(!/主线消息/.test(sys), '提示词不含其它线的聊天');
+  await H.home(); await H.tab('chat'); await p.waitForTimeout(300);
+  ok(/· 养父线/.test(await p.$eval(`.pp-ci[data-id="${cid}"]`, e => e.textContent)), '聊天列表显示线标签');
+  // 人物资料页顶部入口，切回主线
+  await H.tab('people'); await p.tap('.pp-pi[data-id="owner"]'); await p.waitForTimeout(500);
+  ok(/养父线/.test(await p.$eval(top + ' .pp-line-bar', e => e.textContent)), '人物资料页顶部剧情线条');
+  await p.tap(top + ' .pp-line-bar'); await p.waitForTimeout(400);
+  await p.tap(top + ' .pp-line-i:first-child .pp-line-m'); await p.waitForTimeout(1500);
+  d = await D(); c = d.contacts.find(x => x.id === cid);
+  ok(c.line === 'main' && c.log.some(x => x.text === '主线消息') && !c.log.some(x => x.text === '养父线消息') && d.intim[cid] === 77, '切回主线：记录和亲密度恢复');
+  ok(/主线/.test(await p.$eval(top + ' .pp-line-bar', e => e.textContent)), '资料页刷新为主线');
+  // 改名 + 删除
+  await p.tap(top + ' .pp-line-bar'); await p.waitForTimeout(400);
+  await p.tap(top + ' .pp-line-i:nth-child(2) .pp-line-ed'); await p.waitForTimeout(300);
+  await p.fill('.pp-layer .pp-in[data-k="name"]', '家人线'); await p.tap('.pp-layer .pp-dlg-ok'); await p.waitForTimeout(400);
+  ok((await D()).contacts.find(x => x.id === cid).lines[1].name === '家人线', '改名');
+  await p.tap(top + ' .pp-line-i:nth-child(2) .pp-line-del'); await p.waitForTimeout(300); await p.tap('.pp-layer .pp-dlg-ok'); await p.waitForTimeout(400);
+  c = (await D()).contacts.find(x => x.id === cid);
+  ok(c.lines.length === 1 && c.log.some(x => x.text === '主线消息'), '删除其它线，主线不受影响');
+  await H.home(); await H.tab('chat');
+  ok(!/·/.test(await p.$eval(`.pp-ci[data-id="${cid}"] .pp-ci-t b`, e => e.textContent)), '只剩一条线时不显示标签');
+  await p.screenshot({ path: __dirname + '/shots/t161.png' });
+  H.errs.length && console.log(H.errs);
+  ok(!H.errs.length, '无页面报错');
+  await H.b.close(); process.exit(process.exitCode || 0);
+})().catch(e => { console.error(e); process.exit(1); });

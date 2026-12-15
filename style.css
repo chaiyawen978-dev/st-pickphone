@@ -1866,6 +1866,17 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-sp-tag { align-self: flex-start; font-size: 11px; color: #e95d55; background: #fdecea; border-radius: 8px; padding: 0 7px; }
 #pp-root .pp-sp-i p { margin: 2px 0 0; font-size: 13px; color: #666; line-height: 1.5; }
 
+/* ===== 1.6.1 剧情线 ===== */
+.pp-line-tag { font-style: normal; font-weight: 400; font-size: .82em; opacity: .62; margin-left: 2px; white-space: nowrap; }
+.pp-line-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 6px 16px 10px; padding: 9px 12px; border: 0; border-radius: 12px; background: rgba(127,127,127,.1); color: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.pp-line-bar span { opacity: .6; } .pp-line-bar b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pp-line-bar i { font-style: normal; opacity: .5; }
+.pp-lines { padding: 12px 16px 24px; } .pp-lines-tip { font-size: 12px; opacity: .65; line-height: 1.6; margin-bottom: 12px; }
+.pp-line-i { display: flex; align-items: center; gap: 6px; padding: 12px; margin-bottom: 8px; border-radius: 12px; background: rgba(127,127,127,.08); cursor: pointer; border: 1.5px solid transparent; }
+.pp-line-i.pp-on { border-color: #ffc93c; }
+.pp-line-m { flex: 1; min-width: 0; } .pp-line-m b { display: block; font-size: 15px; } .pp-line-m b em { font-style: normal; font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #ffc93c; color: #333; font-weight: 500; }
+.pp-line-m small { display: block; font-size: 12px; opacity: .6; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-lines-new { display: block; margin: 14px auto 0; }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }
