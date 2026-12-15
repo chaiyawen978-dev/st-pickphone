@@ -88,6 +88,7 @@ function bindChatX(pg, c, h) {
         if (bubble && pg._quote) items.push({ label: '引用', fn: () => pg._quote(i) });
         if (bubble && x.k !== 'sticker' && x.k !== 'gift') items.push({ label: '复制', fn: () => copyText(x.k === 'tf' ? '¥' + x.amount + (x.text ? ' ' + x.text : '') : (x.text || previewOf(x))) });
         if (bubble && !x.tfact) items.push({ label: '转发', fn: () => openForward(x, c) });
+        if (bubble) items.push(...ppMsgExtra(x, c, () => h.draw()));   // 1.6.0 翻译 / 朗读 / 收藏
         if (bubble) {
             const pinned = (c.pins || []).indexOf(x.id) >= 0 && !!x.id;
             items.push({ label: pinned ? '取消置顶' : '置顶', fn: () => { const id = msgId(x); c.pins = (c.pins || []).filter(v => v !== id); if (!pinned) c.pins.unshift(id); saveData(); if (pg._pins) pg._pins(); toast(pinned ? '已取消置顶' : '已置顶'); h.draw(); } });

@@ -65,6 +65,7 @@ function openPerson(id) {
                 body.innerHTML = `<div class="pp-wbar"><span>共 ${WORLD_CARDS.length} 项 · 内容按角色生成</span><button type="button" class="pp-ypill pp-wgen-all">一键生成</button></div><div class="pp-wprog pp-hide"><div class="pp-wprog-bar"><i></i></div><span></span></div><div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i><em class="pp-wc-st"></em></button>`).join('')}</div>`;
                 body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorldCard(p, b.dataset.k)));
                 bindWorldAll(p, body);
+                try { fortuneMount(p, body); } catch (e) { console.warn('[捡手机] 今日运势', e); }
             } else {
                 drawSettingTab(p, body);
             }
