@@ -164,8 +164,9 @@ function openChat(c) {
             try { await genChat(c, more); } catch (e) { toast(e.message); }
             tip.remove(); draw(); refreshTab();
         });
+        const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
-            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群聊设置', fn: () => openGroupSettings(c, () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } }) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
+            ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: '继续生成聊天记录', fn: () => regen(true) },
             { label: '重新生成聊天记录', fn: () => regen(false) },

@@ -1536,6 +1536,28 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-shade-pull i, #pp-root.pp-dark .pp-sh-grip i { background: rgba(255, 255, 255, .28); }
 #pp-root.pp-dark .pp-mtl-dot { background-color: #3a3522 !important; }
 
+/* ===== 1.4.1 群管理：头衔 / 群成员页 / 邀请 / 群黑名单 ===== */
+#pp-root .pp-gb-t { background: #efe4ff; color: #8a4fd6; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: -2px; }
+#pp-root .pp-mn .pp-gbadge { vertical-align: middle; margin-top: -2px; }
+#pp-root .pp-gs-n .pp-gbadge { flex: none; }
+#pp-root .pp-gs-m.pp-press { background: rgba(0, 0, 0, .05); }
+#pp-root .pp-gs-m { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pp-root .pp-gs-list > .pp-set-link { padding: 0 14px; border-top: 0; border-bottom: 1px solid rgba(0, 0, 0, .05); }
+#pp-root .pp-gs-ms .pp-gs-m + .pp-gs-m { border-top: 1px solid rgba(0, 0, 0, .05); }
+#pp-root .pp-gs-inv { border-top: 1px solid rgba(0, 0, 0, .05); }
+#pp-root .pp-gs-plus { width: 38px; height: 38px; border-radius: 50%; border: 1.5px dashed #ccc; display: inline-flex; align-items: center; justify-content: center; color: #aaa; flex: none; }
+#pp-root .pp-gs-plus svg { width: 18px; height: 18px; }
+#pp-root .pp-gmem, #pp-root .pp-gban { display: flex; flex-direction: column; }
+#pp-root .pp-gmem .pp-scroll, #pp-root .pp-gban .pp-scroll { flex: 1; min-height: 0; }
+#pp-root .pp-gmem .pp-srch-top { background: transparent; }
+#pp-root .pp-gmem .pp-srch-in { background: #fff; }
+#pp-root .pp-gb-row { cursor: default; }
+#pp-root .pp-gb-rm { height: 28px; padding: 0 12px; font-size: 13px; flex: none; }
+#pp-root .pp-gpick .pp-vis-list { padding-left: 16px; }
+#pp-root .pp-gp-sub { margin-left: auto; font-size: 12px; color: #aaa; }
+#pp-root .pp-gp-dis { opacity: .5; cursor: not-allowed; }
+#pp-root .pp-gs-list > .pp-wi-empty { padding: 14px; text-align: center; }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }
@@ -1821,6 +1843,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-bd-n b,#pp-root.pp-dark .pp-ac-n b { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-ac-plus { background-color: #2a2a2c !important; background-image: none; }
 #pp-root.pp-dark .pp-ac-add b { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-gmem .pp-srch-in { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-phone, #pp-root.pp-dark .pp-screen, #pp-root.pp-dark .pp-tabsview, #pp-root.pp-dark .pp-tabpage { background-color: #1c1c1e !important; color: #f2f2f2; }
 #pp-root.pp-dark .pp-ib, #pp-root.pp-dark .pp-hd, #pp-root.pp-dark .pp-hd-t, #pp-root.pp-dark .pp-tophd h1 { color: #f2f2f2; }
 #pp-root.pp-dark input, #pp-root.pp-dark textarea { color: #f2f2f2 !important; }

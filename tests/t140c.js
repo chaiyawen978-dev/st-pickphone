@@ -63,7 +63,7 @@ const { launch, ok } = require('./h140');
   await p2.goto('http://127.0.0.1:8765/tests/harness_tt.html');
   await p2.waitForSelector('#pp-fab', { timeout: 15000 }).catch(() => {});
   ok(!!(await p2.$('#pp-fab')), '没有魔棒菜单时出现浮动入口');
-  await p2.evaluate(() => { localStorage.setItem('pp:settings', JSON.stringify({ st_pickphone: { lock: false, splash: false, seenVersion: '1.4.0' } })); window.__ppSettings = null; });
+  await p2.evaluate(v => { localStorage.setItem('pp:settings', JSON.stringify({ st_pickphone: { lock: false, splash: false, seenVersion: v } })); window.__ppSettings = null; }, require('../manifest.json').version);
   await p2.tap('#pp-fab'); await p2.waitForSelector('.pp-ci[data-id]', { timeout: 15000 }).catch(() => {});
   ok(!!(await p2.$('.pp-ci[data-id]')), '点浮动入口能打开手机并生成联系人');
   await p2.screenshot({ path: H.OUT + 't140-tt.png' });

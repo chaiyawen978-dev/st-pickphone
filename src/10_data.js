@@ -60,7 +60,7 @@ async function genContacts() {
 - 按最近聊天时间从新到旧排序。
 JSON 格式：
 {"contacts":[{"name":"备注名","isUser":false,"gender":"男或女","relation":"和${ch.name}的关系","intro":"一句话介绍，30字内","last":"最后一条消息的文字","time":"MM-DD 或 昨天 或 HH:mm","native":"TA的母语：人设里明确是外国人才写外语（如 韩语 / 日语 / 英语），否则写 中文"}],
-"groups":[{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
+"groups":[{"name":"群名","members":["成员名"],"admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}]}`, 2500);
     const cs = (Array.isArray(j.contacts) ? j.contacts : []).filter(x => x && x.name).map(x => ({
         id: uid(), name: clip(stripNarr(x.name), 12) || '联系人', isUser: !!x.isUser, gender: /女/.test(x.gender) ? '女' : /男/.test(x.gender) ? '男' : '',
         relation: stripNarr(x.relation || ''), intro: stripNarr(x.intro || ''), last: stripNarr(x.last || '').replace(/\s*(\|{2,}|｜{2,}).*$/, ''), time: normTime(x.time), log: null, _nat: x.native,
@@ -78,7 +78,7 @@ async function genOneGroup() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `「${ch.name}」手机里还有一个群聊。已有联系人：${names}。请再给出 1 个新的群聊（不要和已有群重名），3-8 个成员（不含「${ch.name}」）。
-JSON：{"name":"群名","members":["成员名"],"owner":"群主（建群的人；是${ch.name}自己就写 我）","admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
+JSON：{"name":"群名","members":["成员名"],"admins":["管理员名，可以为空"],"last":"某人：最后一条消息","time":"MM-DD"}`, 800);
     const g = Array.isArray(j) ? j[0] : j;
     if (!g || !g.name) throw new Error('没有生成出群聊');
     const it = { id: uid(), group: true, name: clip(stripNarr(g.name), 16), members: (g.members || []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12), last: stripNarr(g.last || ''), time: normTime(g.time), log: null };
@@ -88,9 +88,10 @@ JSON：{"name":"群名","members":["成员名"],"owner":"群主（建群的人�
 }
 function gFromGen(it, x, ch) {
     x = x || {}; const ms = it.members || [];
-    const o = gKeyOf(clip(stripNarr(x.owner || ''), 10), ch); it.owner = o === GME || ms.includes(o) ? o : GME;
+    // 1.4.1：群主永远是你（${ch.name}自己）；模型给的管理员仍保留
+    it.owner = GME;
     it.admins = (Array.isArray(x.admins) ? x.admins : []).map(a => gKeyOf(clip(stripNarr(a), 10), ch)).filter(a => a !== it.owner && (a === GME || ms.includes(a))).filter((a, i, A) => A.indexOf(a) === i).slice(0, 3);
-    it.mute = {}; return it;
+    it.mute = {}; it.titles = {}; it.ban = []; return it;
 }
 function chatTarget(c) {
     const ch = curChar() || { name: 'TA' };
