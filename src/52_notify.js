@@ -27,6 +27,12 @@ function viewingChat(id) {
 // o: { cid, kind: 'msg' | 'call' | 'bday', title, text, care, mute, avp }
 function ppNotify(o) {
     if (!D) return null;
+    // 1.5.4 这个聊天关了通知栏：不进通知栏（横幅照常）
+    if (o.cid && (o.kind === 'msg' || o.kind === 'call') && chatShadeOff(o.cid)) {
+        const n0 = { id: uid(), cid: o.cid, kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
+        if (!n0.mute && !viewingChat(n0.cid) && o.banner !== false) headsUp(n0, o.sound !== false);
+        return n0;
+    }
     let n = { id: uid(), cid: o.cid || '', kind: o.kind || 'msg', title: String(o.title || ''), text: clip(String(o.text || ''), 80), n: o.n || 1, at: Date.now(), tm: nowHM(), care: !!o.care, mute: !!o.mute };
     const L = notifsOf();
     // 1.4.4 设置里开了「合并显示」：同一个人连着发的并到最上面那条里
@@ -90,7 +96,12 @@ const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态�
 const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
 // 1.5.1 设置 → 聊天 →「通知栏」隐藏时：完全不能打开（无下拉、无点击、无顶部小横条）
-function shadeOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
+// 1.5.4 每个聊天自己的「通知栏」开关（TA的设定 / 群聊设置）：D.noshade = { 聊天id: 时间 }，默认开启
+function chatShadeOff(c) { const id = c && typeof c === 'object' ? c.id : c; return !!(id && D && (D.noshade || {})[id]); }
+function curChatId() { for (let i = stack.length - 1; i >= 0; i--) { if (stack[i].el._chatId) return stack[i].el._chatId; } return ''; }
+function shadeGlobalOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
+// 全局隐藏 = 总开关，到处都打不开；当前在某个关了通知栏的聊天里，也打不开
+function shadeOff() { if (shadeGlobalOff()) return true; try { return chatShadeOff(curChatId()); } catch (e) { return false; } }
 function shadeApply() { if (!root) return; root.classList.toggle('pp-noshade', shadeOff()); if (shadeOff()) { const sh = root.querySelector('.pp-shade'); if (sh) sh.remove(); shDrag = null; } }
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
