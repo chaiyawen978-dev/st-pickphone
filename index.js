@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.4.2', d: '2026-12-15', items: ['TA的世界新增 7 张卡片：日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单，和原来的卡片一样按这个人物的人设生成、按人物分开保存，右上角可以重新生成。「浏览记录」现在专门记看过的网页 / 帖子 / 视频（带所在网站或App），搜过的词放在新的「搜索记录」里，不再重复', 'TA的世界「一键生成」：TA 的世界 页顶部的按钮一次生成这个人物的全部 13 项（新旧卡片都算）。有进度条，每张卡片显示 生成中 / 已生成 / 生成失败；某几项失败不影响其他项，失败的点开卡片可以单独重新生成', '论坛体批量生成：论坛体右上角 + →「批量生成」，可多选 帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助，篇数选 3 / 5 / 8 / 10，一次生成；列表上方可按类型筛选', '论坛里 NPC 也会发帖、回帖：除了主角和联系人，世界书 / 剧情里的配角、路人、记者、粉丝等也会出场，回帖里认得出的角色名字旁有小标签；帖子底部「再来几楼」让 NPC 和网友继续回复（自己发的帖子也可以）', '消息提示音音色：设置 → 聊天 →「提示音音色」可选 叮咚 / 清脆 / 水滴 / 木琴 / 风铃 / 气泡 / 和弦 / 电子 / 星光 / 无，点一下试听；TA的设定 → 其他设置 →「消息提示音」可以给这个人单独设（默认跟随全局）。特别关心没单独设时仍用专属的「星光」', '消息弹窗样式：设置 → 聊天 →「消息弹窗样式」可选 iOS横幅 / 安卓通知 / 微信式 / QQ式 / 灵动岛 / 卡片气泡 / 极简 / 毛玻璃，每种都有预览，点一下屏幕顶部会真的弹一次；TA的设定 → 其他设置 →「弹窗样式」可以给这个人单独设。免打扰仍然不弹、特别关心仍带 ★'] },
     { v: '1.4.1', d: '2026-12-15', items: ['你永远是群主：新建的群和以前的群都默认你是群主（以前由别人当群主的群，原群主改为管理员）', '群成员页：群聊右上角菜单 →「群成员」，或 群聊设置 →「群成员 · 查看全部」。可搜索成员 / 头衔，点一下或长按成员打开管理菜单', '拉人：群成员页右上角「邀请」或 群聊设置 →「邀请成员」，勾选联系人（或以前在群里的人）拉进群，群里出现「你邀请了X加入群聊」', '踢人：成员菜单 →「踢出群聊」，可选「踢出并拉黑」；群里出现「X被移出群聊」', '群黑名单：群聊设置 →「群黑名单」，可添加 / 移出；被拉黑的人会被移出群聊、不能再被邀请、不会在群里说话', '禁言：成员菜单 →「禁言」→ 10分钟 / 1小时 / 1天 / 自定义时长（如 30分钟、2小时、3天，最长 30 天）/ 解除禁言；全员禁言开关在群聊设置里；被禁言的人不会在群聊回复里说话，群里有系统消息', '设置 / 取消管理员：成员菜单里操作，群里有系统消息', 'QQ 式专属头衔：成员菜单 →「设置头衔」（最多 6 个字，留空取消，也能给自己设），群聊消息里名字旁边显示彩色头衔标签（和群主 / 管理员标签一起），群成员列表也显示；群成员聊天时可能拿头衔调侃或称呼'] },
     { v: '1.4.0', d: '2026-12-15', items: ['通知栏下拉：从手机屏幕最上沿往下拉（或点顶部中间的小横条）打开通知栏，能看到最近收到的消息、未接来电和生日提醒；点一条直接跳到对应聊天，可一键清除。不在聊天页时收到消息，顶部会弹出横幅通知', '朋友圈可见范围：发圈时「谁可以看」可选 公开 / 仅自己可见 / 部分可见 / 不给谁看（后两项勾选联系人）；只有能看到的人会点赞评论，自己的动态上会显示可见范围，·· 菜单里可以随时修改', '群公告：群聊右上角菜单 →「群公告」，或 群聊设置 →「群公告」。群主和管理员可以发布 / 修改 / 删除，聊天里出现公告卡片；进群时弹出新公告（每条只弹一次），群成员聊天会参考公告', '黑名单 / 消息免打扰：TA的设定 →「关系」里打开。加入黑名单后不再收到TA的消息、主动打招呼和来电，聊天底部可以「移出黑名单」；免打扰的人和群收到消息不响铃、不弹横幅，聊天列表只显示小红点和静音图标（群聊在 群聊设置 里开）', '特别关心：TA的设定 →「关系」→「特别关心」。TA的消息有专属提示音、震动和带 ★ 的横幅，聊天列表名字旁有 ★', '亲密度解锁背景：TA的设定 →「聊天背景」改成和这个人的专属背景，亲密度越高解锁越多（含动态背景），只对和TA的聊天生效', '动态壁纸：我的 →「聊天背景」新增 流光 / 星空 / 飘雪 / 樱花 / 泡泡 五种动态壁纸（系统开了“减少动态效果”时会停住）', '酒馆一键带进手机：聊天页右上角 + →「把酒馆聊天带进手机」，或酒馆扩展设置里「一键带进手机」，把酒馆当前聊天最近的对话（去掉动作描写，只留台词）变成手机里你和TA的私聊；再点只带入新的部分', '多账号切换：我的 →「切换账号」，登过的号都在列表里，一点就切；可以添加 角色的号 / 我自己的号 / 其他角色的号，每个号的聊天、零钱、朋友圈分开保存', '记忆时间线：TA的设定 →「记忆时间线」，自动记下第一次聊天、亲密度里程碑、第一次送某个礼物、语音通话、放进相册的照片、生日等重要时刻，也能手动添加 / 删除；TA回复时会记得这些', '共同相册：TA的设定 →「共同相册」或聊天加号面板第二页 →「共同相册」。聊天里互发的照片自动收进来，也能上传图片或描述一张照片；点开看大图、删除', '生日提醒：我的 →「生日提醒」给机主、你和联系人设置生日（TA的设定 里也能改），生日当天和前 3 天在通知栏提醒，生日当天聊天列表有 🎂，TA也知道今天是谁的生日', '适配本地酒馆和 TT 酒馆：拿不到酒馆设置 / 事件 / 扩展菜单时不报错（设置改存浏览器本地、自动检测换角色、没有魔棒菜单就显示一个浮动入口），路径都按酒馆实际地址拼；新页面都按手机竖屏排版'] },
     { v: '1.3.9', d: '2026-12-15', items: ['零钱：「我」→「零钱」，微信样式的余额 + 零钱明细（每笔的来源和时间）。拆开TA的红包、收下TA的转账会存入零钱；你发红包 / 转账会从零钱扣（红包不填金额就随机一个金额）；你的转账被TA退还会退回零钱。零钱不够时提示「零钱不足」并可以直接充值；零钱页也能充值。初始为 0，按登录的账号分开保存。', '拍一拍不再每次都必回：拍完TA按自己的性格、心情决定——回一句、拍回来，或者干脆不理（不出任何消息、也不报错）。连着拍几下只算一次。拍一拍会留在之后的聊天上下文里，TA知道你拍过。', '群聊也有已读：你在群里发的消息下面显示「未读 → N人已读 → 全部已读」。群聊设置里新增「已读回执」开关；私聊仍在 TA的设定 → 聊天模式 →「已读回执」里单独开关。默认都开。', '修复「气泡皮肤」页滑不动 / 卡住、最后一行看不全：锁定的皮肤卡片误用了锁屏的样式（禁止触摸滚动），手指按在上面就滑不动；同时去掉了全屏时一直挂着的、会让滑动等 JS 的触摸监听，底部留出安全区。查找聊天记录、转发、字体与气泡、群聊设置、零钱这些全屏页也一并检查过。', '修复部分旧内核上气泡左上角的小尾巴变成一块白色色块：不支持 clip-path 时改用小方块尾巴。'] },
@@ -1089,12 +1090,20 @@ function nowHM() { return zHM(); }   // 所选地区的现实时间
 
 /* TA的世界 */
 const WORLD_CARDS = [
-    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"搜索或浏览的内容","time":"时间"}]，8-12 条，像真实的搜索框和网页记录' },
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
     { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
     { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
     { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
+    // 1.4.2 新增
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，100-220字，写真实的想法和当天发生的具体的事"}]，3-5 篇' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间"}]，10-14 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹' },
+    { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
+    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","time":"下单时间"}]，5-8 单' },
+    { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
+    { k: 'steps', name: '运动步数', sub: 'TA最近一周的步数', fmt: '[{"date":"日期，如 12-14","steps":步数数字,"km":"公里数，如 5.6","note":"这天走这么多 / 这么少的原因，一句话"}]，最近 7 天' },
+    { k: 'music', name: '音乐歌单', sub: 'TA最近在听的歌', fmt: '[{"playlist":"所在歌单名","song":"歌名","artist":"歌手","note":"TA听这首歌的原因或写下的评论，一句话"}]，8-12 首，分属 2-3 个歌单；歌曲要符合TA所在世界（现代世界用真实存在的歌，非现代世界就写这个世界里的曲子）' },
 ];
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
@@ -1143,16 +1152,87 @@ ${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r 
 }
 
 /* 论坛体 */
+// 1.4.2 多种论坛体：一次生成多种类型、多篇；主角、联系人和世界里的 NPC 都可以发帖 / 回帖
+const FORUM_KINDS = [
+    ['帖子', '普通讨论帖，楼主分享或讨论一件事'],
+    ['八卦', '扒一扒 / 爆料帖，楼主以知情人口吻爆料，楼里有人补料、有人质疑'],
+    ['树洞', '匿名倾诉心事，author 写“匿名”，不暴露真名，但字里行间能看出是谁'],
+    ['问答', '标题是一个问题，正文补充背景；回复都是回答，其中一条是被采纳的最佳回答（text 开头写【最佳回答】）'],
+    ['吐槽', '吐槽身边的人和事，语气冲、有梗'],
+    ['CP讨论', '磕这个世界里两个人的CP，列糖点、分析细节，楼里有人嗑有人拆'],
+    ['新闻', '新闻通稿体，发布者是这个世界里的媒体 / 官方账号，正文写清时间地点人物，评论区是网友和相关NPC'],
+    ['热搜', '热搜词条：title 是词条（可带 #），content 是词条导语，heat 写热度（如 128.6万），回复是热评'],
+    ['表白墙', '匿名投稿的表白墙，author 写“表白墙投稿”，正文是投稿内容，楼里有人起哄、有人认领'],
+    ['求助', '求助帖，楼主遇到难题求支招，楼里有人出主意、有人歪楼'],
+];
+function forumNames() {
+    const ch = curChar() || { name: 'TA' };
+    const names = [...(D.contacts || []), ...(D.extra || [])].filter(c => c && c.name && !c.isUser).map(c => c.name);
+    return { ch, names };
+}
+function forumWhoRule() {
+    const { ch, names } = forumNames();
+    return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
+}
+function forumReply(r) { return { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; }
+function forumPost(j, kind, opt) {
+    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
+}
 async function genForum(opt) {
     const ch = curChar() || { name: 'TA' };
     const who = opt && opt.author ? opt.author : ch.name;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
     const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
-JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","text":"回复"}]}`, 2200);
-    const p = { id: uid(), title: stripNarr(j.title || (opt && opt.title) || '无题'), author: stripNarr(j.author || who), content: stripNarr(j.content || (opt && opt.content) || ''), replies: (j.replies || []).map(r => ({ nick: stripNarr(r.nick || '匿名'), text: stripNarr(r.text || '') })).filter(r => r.text), time: nowHM() };
+${forumWhoRule()}
+${fitRule()}
+JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
+    const p = forumPost(j, '帖子', { ...opt, author: who });
     D.forum = [p, ...(D.forum || [])]; saveData();
     return p;
+}
+// 一次生成一批（一批最多 3 篇），kinds 是这一批每篇的类型
+async function genForumBatch(kinds) {
+    const ch = curChar() || { name: 'TA' };
+    const have = (D.forum || []).slice(0, 12).map(f => f.title).join('、');
+    const j = await llmJSON(baseSystem(), `【论坛批量】生成「${ch.name}」所在世界的论坛 / 社交平台上的 ${kinds.length} 篇内容，按顺序类型分别是：${kinds.map((k, i) => `${i + 1}.「${k}」`).join(' ')}。
+各类型的写法：
+${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
+内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
+${forumWhoRule()}
+${fitRule()}
+JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
+    const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
+    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]));
+    if (!out.length) throw new Error('没有生成出帖子');
+    D.forum = [...out, ...(D.forum || [])]; saveData();
+    return out;
+}
+// 批量：按选的类型轮流分配篇数，分批生成（两批并行），某一批失败不影响其他批
+async function genForumMany(kinds, n, onStep) {
+    const list = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]);
+    const chunks = []; for (let i = 0; i < list.length; i += 3) chunks.push(list.slice(i, i + 3));
+    let done = 0, fail = 0, made = 0; const errs = [];
+    const q = chunks.slice();
+    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
+    await Promise.all([worker(), worker()]);
+    return { made, fail, errs };
+}
+// 帖子下面再来几楼（NPC / 联系人 / 网友回复）
+async function genForumReplies(f) {
+    const j = await llmJSON(baseSystem(), `【论坛加楼】下面这篇论坛${f.kind && f.kind !== '帖子' ? '「' + f.kind + '」' : '帖子'}下面再来 4-6 条新的回复，接着已有的楼层往下聊，可以回应之前的楼层（to 写被回复的昵称），不要重复已有的观点。
+标题：${f.title}
+发帖人：${f.author}
+正文：${f.content}
+已有回复：
+${(f.replies || []).slice(-12).map(r => `${r.nick}${r.who && r.who !== r.nick ? '（' + r.who + '）' : ''}：${r.text}`).join('\n') || '（还没有回复）'}
+${forumWhoRule()}
+${fitRule()}
+JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复"}]`, 1600);
+    const add = (Array.isArray(j) ? j : (j && j.replies) || []).map(forumReply).filter(r => r.text);
+    if (!add.length) throw new Error('没有生成出回复');
+    f.replies = [...(f.replies || []), ...add]; saveData();
+    return add.length;
 }
 
 /* 空间 */
@@ -1944,7 +2024,7 @@ function openChat(c) {
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
             if (r && r.length) {
-                if (!isMuted(c) && viewingChat(c.id)) ppSnd(isCare(c) ? 'care' : 'recv');
+                if (!isMuted(c) && viewingChat(c.id)) ppSnd('recv', c);
                 try { notifyMsgs(c, r); } catch (er) { /* ignore */ }
                 if (r.some(x => atsMe(x, c))) toast('有人@你');
                 if (r.some(x => x.k === 'pat' && !x.to)) { const av = body.querySelectorAll('.pp-msg.pp-r .pp-av'); const a = av[av.length - 1]; if (a) shakeAv(a); else navVib(); }
@@ -2499,21 +2579,18 @@ function evtRules(c) {
 
 /* ---------- 提示音（WebAudio，默认开） ---------- */
 let ppAC = null;
-function ppSnd(kind) {
+// kind: send 发送音；recv 收到消息（按 toneFor 选音色：人物单独设置 > 特别关心 > 全局，1.4.2）；c 是发来消息的聊天
+function ppSnd(kind, c) {
     if (S().sound === false) return;
+    if (kind !== 'send') return ppTone(kind === 'care' && !c ? 'star' : toneFor(c));
     try {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         ppAC = ppAC || new AC(); const a = ppAC; if (a.state === 'suspended' && a.resume) a.resume();
         const t0 = a.currentTime + 0.01;
-        const tone = (f1, f2, at, d, v) => {
-            const o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
-            o.frequency.setValueAtTime(f1, t0 + at); o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d);
-            g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
-            o.connect(g); g.connect(a.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.02);
-        };
-        if (kind === 'send') tone(700, 1250, 0, 0.09, 0.12);
-        else if (kind === 'care') { tone(988, 988, 0, 0.12, 0.14); tone(1319, 1319, 0.12, 0.12, 0.13); tone(1760, 1760, 0.24, 0.22, 0.11); }
-        else { tone(880, 880, 0, 0.12, 0.13); tone(1320, 1320, 0.1, 0.18, 0.1); }
+        const o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(700, t0); o.frequency.exponentialRampToValueAtTime(1250, t0 + 0.09);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+        o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + 0.11);
         window.__ppSnd = (window.__ppSnd || 0) + 1;
     } catch (e) { /* ignore */ }
 }
@@ -3167,6 +3244,14 @@ const WORLD_ICON = {
     note: '<svg viewBox="0 0 48 48"><rect x="11" y="7" width="27" height="34" rx="5" fill="#ffd07a"/><rect x="15" y="12" width="19" height="25" rx="3" fill="#fff6dc"/><path d="M19 19h11M19 24h11M19 29h7" stroke="#f0b24a" stroke-width="2.4" stroke-linecap="round"/></svg>',
     mail: '<svg viewBox="0 0 48 48"><path d="M30 8a14 14 0 1 0 8 24A12 12 0 0 1 30 8z" fill="#ffd66b"/><circle cx="35" cy="13" r="2" fill="#ffe9a8"/><circle cx="40" cy="20" r="1.5" fill="#ffe9a8"/></svg>',
     mood: '<svg viewBox="0 0 48 48"><path d="M24 40S9 31 9 19.5A8 8 0 0 1 24 15a8 8 0 0 1 15 4.5C39 31 24 40 24 40z" fill="#ff8a9c"/><path d="M17 17c1.5-2 3.5-2.5 5-2" stroke="#ffd0d8" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    // 1.4.2 新卡片
+    diary: '<svg viewBox="0 0 48 48"><rect x="11" y="7" width="26" height="34" rx="5" fill="#c9a8ff"/><rect x="11" y="7" width="7" height="34" rx="3.5" fill="#a987f0"/><path d="M28 28.5s-5.5-3.3-5.5-6.8a2.8 2.8 0 0 1 5.5-1 2.8 2.8 0 0 1 5.5 1c0 3.5-5.5 6.8-5.5 6.8z" fill="#f4ecff"/></svg>',
+    search: '<svg viewBox="0 0 48 48"><circle cx="21" cy="21" r="12" fill="#9fd8ff"/><circle cx="21" cy="21" r="7.5" fill="#e3f4ff"/><path d="M30 30l9 9" stroke="#5aa9f0" stroke-width="5.5" stroke-linecap="round"/><path d="M17 18a5 5 0 0 1 4-3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+    cart: '<svg viewBox="0 0 48 48"><path d="M6 10h5l4.5 20h21l4-14H14" fill="none" stroke="#ff9f5a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 16h25l-4 14H17.3z" fill="#ffc28f"/><circle cx="19" cy="37" r="3.4" fill="#ff9f5a"/><circle cx="33" cy="37" r="3.4" fill="#ff9f5a"/></svg>',
+    takeout: '<svg viewBox="0 0 48 48"><path d="M10 17h28l-2.6 22a3 3 0 0 1-3 2.6H15.6a3 3 0 0 1-3-2.6z" fill="#ffd36b"/><path d="M17 17v-3a7 7 0 0 1 14 0v3" fill="none" stroke="#f0a93a" stroke-width="3" stroke-linecap="round"/><rect x="8" y="15" width="32" height="5" rx="2.5" fill="#f5b83a"/><circle cx="24" cy="29" r="4.5" fill="#ff8a6b"/></svg>',
+    calls: '<svg viewBox="0 0 48 48"><path d="M15.5 8.5l5 1.2 2.6 7.6-3.6 3.2a20 20 0 0 0 8 8l3.2-3.6 7.6 2.6 1.2 5c.4 1.8-.8 3.5-2.6 3.7C24 37.4 10.6 24 11.8 11.1c.2-1.8 1.9-3 3.7-2.6z" fill="#7dd8a0"/><path d="M28 9a11 11 0 0 1 11 11M28 15a5 5 0 0 1 5 5" stroke="#4fbf7c" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
+    steps: '<svg viewBox="0 0 48 48"><ellipse cx="17" cy="17" rx="6" ry="9" fill="#7fe0d4"/><ellipse cx="17" cy="31.5" rx="4.2" ry="3.4" fill="#7fe0d4"/><ellipse cx="31" cy="22" rx="6" ry="9" fill="#4fcabb"/><ellipse cx="31" cy="36.5" rx="4.2" ry="3.4" fill="#4fcabb"/></svg>',
+    music: '<svg viewBox="0 0 48 48"><path d="M19 33V12l20-4v21" fill="none" stroke="#b18cff" stroke-width="3.6" stroke-linejoin="round"/><path d="M19 12l20-4v6l-20 4z" fill="#b18cff"/><ellipse cx="14.5" cy="34" rx="6" ry="4.8" fill="#d2b8ff"/><ellipse cx="34.5" cy="30" rx="6" ry="4.8" fill="#d2b8ff"/></svg>',
 };
 function openPerson(id) {
     const p = personById(id);
@@ -3181,8 +3266,9 @@ function openPerson(id) {
         const body = pg.querySelector('.pp-pd-body');
         const draw = () => {
             if (tab === 'world') {
-                body.innerHTML = `<div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i></button>`).join('')}</div>`;
+                body.innerHTML = `<div class="pp-wbar"><span>共 ${WORLD_CARDS.length} 项 · 内容按角色生成</span><button type="button" class="pp-ypill pp-wgen-all">一键生成</button></div><div class="pp-wprog pp-hide"><div class="pp-wprog-bar"><i></i></div><span></span></div><div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i><em class="pp-wc-st"></em></button>`).join('')}</div>`;
                 body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorldCard(p, b.dataset.k)));
+                bindWorldAll(p, body);
             } else {
                 drawSettingTab(p, body);
             }
@@ -3206,11 +3292,12 @@ function openPerson(id) {
 function worldItems(k, arr) {
     arr = arr || [];
     const t = x => `<time>${esc(x.time || '')}</time>`;
-    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b></div>${t(x)}</div>`).join('')}</div>`;
+    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b>${x.site ? `<small>${esc(x.site)}</small>` : ''}</div>${t(x)}</div>`).join('')}</div>`;
     if (k === 'spend') return `<div class="pp-card">${arr.map(x => { const a = String(x.amount || ''); const plus = /^\+/.test(a); return `<div class="pp-wl"><div class="pp-wl-m"><b>${esc(x.item || '')}</b><small>${esc(x.time || '')}</small></div><span class="pp-amt ${plus ? 'pp-plus' : ''}">${esc(a)}</span></div>`; }).join('')}</div>`;
     if (k === 'loc') return `<div class="pp-tl">${arr.map(x => `<div class="pp-tl-i"><i></i><div><b>${esc(x.place || '')}</b><small>${esc([x.time, x.note].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>`;
     if (k === 'note') return arr.map(x => `<div class="pp-card pp-note"><b>${esc(x.title || '')}</b><p>${esc(x.content || '')}</p>${t(x)}</div>`).join('');
     if (k === 'mail') return arr.map(x => `<div class="pp-card pp-mail"><div class="pp-mail-h"><b>${esc(x.from || '')}</b>${t(x)}</div><div class="pp-mail-s">${esc(x.subject || '')}</div><p>${esc(x.content || '')}</p></div>`).join('');
+    const v142 = worldItems142(k, arr); if (v142) return v142;
     if (k === 'mood') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl pp-mood"><div class="pp-wl-m"><b>${esc(x.mood || '')}<em>${esc(String(x.score == null ? '' : x.score))}</em></b><div class="pp-bar"><i style="width:${clamp(+x.score || 0, 0, 100)}%"></i></div><p>${esc(x.text || '')}</p></div>${t(x)}</div>`).join('')}</div>`;
     return '';
 }
@@ -3348,7 +3435,7 @@ function drawSettingTab(p, body) {
     body.innerHTML = `<div class="pp-st">
 <h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
-<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>`}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
+<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
     body.querySelectorAll('input[data-fl]').forEach(i => i.addEventListener('change', async () => {
         const k = i.dataset.fl, on = i.checked;
@@ -3374,6 +3461,8 @@ function settingItem(p, k, pg) {
     if (k === 'tmode') return actionSheet([['real', '现实时间（按所在地区的真实时间走）'], ['story', '跟剧情时间（按酒馆剧情里写的时间）']].map(([v, n]) => ({ label: (timeMode() === v ? '✓ ' : '') + n, fn: () => { S().timeMode = v; saveSettings(); reTab(); toast('时间模式：' + (v === 'real' ? '现实时间' : '跟剧情时间')); } })));
     if (k === 'tz') return openTzPage(reTab);
     if (k === 'skin') return openSkinPage(p, reTab);
+    if (k === 'tone') return openTonePick(p, reTab);
+    if (k === 'hs') return openHsPick(p, reTab);
     if (k === 'memsys') return openMemPage(reTab);
     if (k === 'mem') return openMemory(p);
     if (k === 'event') return openEvents(p);
@@ -3410,6 +3499,92 @@ function openMyPeople() {
             pg.querySelector('.pp-mp-add').addEventListener('click', () => switchTab('people'));
         };
         draw();
+    });
+}
+
+/* ===== 44_world.js ===== */
+/* ---------------- 1.4.2 TA的世界：新卡片（日记 / 搜索记录 / 购物车 / 外卖订单 / 通话记录 / 运动步数 / 音乐歌单）+ 一键生成 ---------------- */
+function worldItems142(k, arr) {
+    const t = x => `<time>${esc(x.time || '')}</time>`;
+    const num = v => { const m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : 0; };
+    if (k === 'diary') return arr.map(x => `<div class="pp-card pp-wdiary"><div class="pp-wdiary-h"><b>${esc(x.date || x.time || '')}</b>${x.weather ? `<span>${esc(x.weather)}</span>` : ''}</div>${x.title ? `<h4>${esc(x.title)}</h4>` : ''}<p>${esc(x.content || x.text || '')}</p></div>`).join('');
+    if (k === 'search') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.query || x.title || '')}</b>${x.app ? `<small>${esc(x.app)}</small>` : ''}</div>${t(x)}</div>`).join('')}</div>`;
+    if (k === 'cart') {
+        const sum = arr.reduce((a, x) => a + Math.abs(num(x.price)), 0);
+        return `<div class="pp-card pp-wcart-sum"><span>共 ${arr.length} 件</span><b>合计 ¥${sum.toFixed(2)}</b></div><div class="pp-card">${arr.map(x => `<div class="pp-wl pp-wcart"><div class="pp-wl-m"><b>${esc(x.item || x.title || '')}</b><small>${esc([x.shop, x.time].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><span class="pp-amt">${esc(x.price || '')}</span></div>`).join('')}</div>`;
+    }
+    if (k === 'takeout') return arr.map(x => { const st = String(x.status || ''); return `<div class="pp-card pp-wto"><div class="pp-wto-h"><b>${esc(x.shop || '')}</b><em class="${/取消/.test(st) ? 'pp-off' : /配送|制作/.test(st) ? 'pp-go' : ''}">${esc(st)}</em></div><p>${esc(x.items || x.item || '')}</p>${x.note ? `<small class="pp-wto-n">备注：${esc(x.note)}</small>` : ''}<div class="pp-wto-f">${t(x)}<span class="pp-amt">${esc(x.amount || '')}</span></div></div>`; }).join('');
+    if (k === 'calls') return `<div class="pp-card">${arr.map(x => { const ty = String(x.type || ''); const miss = /未接|拒接/.test(ty); const out = /呼出|拨出/.test(ty); return `<div class="pp-wl pp-wcall ${miss ? 'pp-miss' : ''}"><span class="pp-wcall-ic">${out ? '↗' : miss ? '↙' : '↙'}</span><div class="pp-wl-m"><b>${esc(x.name || '')}</b><small>${esc([ty, x.duration].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>${t(x)}</div>`; }).join('')}</div>`;
+    if (k === 'steps') {
+        const max = Math.max(1, ...arr.map(x => num(x.steps)));
+        const days = arr.slice(0, 7);
+        const avg = Math.round(days.reduce((a, x) => a + num(x.steps), 0) / Math.max(1, days.length));
+        return `<div class="pp-card pp-wsteps"><div class="pp-wsteps-h"><span>日均</span><b>${avg.toLocaleString()}</b><span>步</span></div><div class="pp-wsteps-ch">${days.slice().reverse().map(x => `<div class="pp-wsteps-c"><i style="height:${Math.max(4, Math.round(num(x.steps) / max * 100))}%"></i><small>${esc(String(x.date || '').replace(/^\d{4}-/, ''))}</small></div>`).join('')}</div></div><div class="pp-card">${days.map(x => `<div class="pp-wl"><div class="pp-wl-m"><b>${num(x.steps).toLocaleString()} 步${x.km ? `<em class="pp-wsteps-km">${esc(String(x.km).replace(/\s*(km|公里)$/i, ''))} 公里</em>` : ''}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><time>${esc(x.date || '')}</time></div>`).join('')}</div>`;
+    }
+    if (k === 'music') {
+        const groups = []; arr.forEach(x => { const n = x.playlist || '我喜欢的音乐'; let g = groups.find(y => y.n === n); if (!g) groups.push(g = { n, list: [] }); g.list.push(x); });
+        return groups.map(g => `<div class="pp-wmu-h">${esc(g.n)}<small>${g.list.length} 首</small></div><div class="pp-card">${g.list.map((x, i) => `<div class="pp-wl pp-wmu"><span class="pp-wmu-n">${i + 1}</span><div class="pp-wl-m"><b>${esc(x.song || x.title || '')}<small class="pp-wmu-a">${esc(x.artist || '')}</small></b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></div>`).join('')}</div>`).join('');
+    }
+    return '';
+}
+
+/* 一键生成：这个人的「TA的世界」全部卡片（旧的 + 新的），两项同时生成，某一项失败不影响其他 */
+const WGEN = {};   // personId -> { total, done, fail, st: { 卡片: busy|ok|fail }, run, subs }
+function worldHas(p, k) { if (k === 'mood') return !!moodOf(p); const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length > 0; }
+function genAllWorld(p) {
+    const g0 = WGEN[p.id]; if (g0 && g0.run) return g0.promise;
+    const ks = WORLD_CARDS.map(w => w.k); const key = DKEY;
+    const g = WGEN[p.id] = { total: ks.length, done: 0, fail: 0, st: {}, run: true, subs: g0 ? g0.subs : new Set() };
+    const notify = () => g.subs.forEach(f => { try { f(g); } catch (e) { /* ignore */ } });
+    const q = ks.slice();
+    const one = async k => {
+        g.st[k] = 'busy'; notify();
+        try {
+            if (DKEY !== key) throw new Error('已切换账号');
+            if (k === 'mood') await once('mood:' + p.id, () => genMood(p)); else await once('world:' + p.id + k, () => genWorld(p, k));
+            g.st[k] = 'ok';
+        } catch (e) { console.warn('[捡手机] 一键生成', k, e); g.st[k] = 'fail'; g.fail++; }
+        g.done++; notify();
+    };
+    const worker = async () => { while (q.length) await one(q.shift()); };
+    g.promise = Promise.all([worker(), worker()]).then(() => { g.run = false; notify(); return g; });
+    notify();
+    return g.promise;
+}
+function bindWorldAll(p, body) {
+    const btn = body.querySelector('.pp-wgen-all'), prog = body.querySelector('.pp-wprog');
+    const paint = g => {
+        if (g && !g.st) g = null;
+        if (!body.isConnected || !body.querySelector('.pp-wgrid')) return;
+        const on = !!(g && g.run);
+        btn.disabled = on; btn.textContent = on ? '生成中…' : '一键生成';
+        prog.classList.toggle('pp-hide', !g || (!on && !g.fail));
+        if (g) {
+            prog.querySelector('i').style.width = Math.round(g.done / g.total * 100) + '%';
+            prog.querySelector('span').textContent = on ? `正在生成 ${g.done}/${g.total}…` : g.fail ? `已生成 ${g.total - g.fail} 项，${g.fail} 项失败（点开卡片可单独重新生成）` : '';
+            prog.classList.toggle('pp-fail', !on && g.fail > 0);
+        }
+        body.querySelectorAll('.pp-wc').forEach(c => {
+            const s = g && g.st[c.dataset.k]; const em = c.querySelector('.pp-wc-st');
+            c.classList.toggle('pp-wc-busy', s === 'busy');
+            em.className = 'pp-wc-st' + (s ? ' pp-' + s : '');
+            em.textContent = s === 'busy' ? '生成中…' : s === 'ok' ? '✓ 已生成' : s === 'fail' ? '生成失败' : '';
+        });
+    };
+    const g0 = WGEN[p.id];
+    const sub = g => { if (!body.isConnected) { g.subs.delete(sub); return; } paint(g); };
+    if (g0) { g0.subs.add(sub); paint(g0); }
+    btn.addEventListener('click', async () => {
+        if (WGEN[p.id] && WGEN[p.id].run) return;
+        if (WORLD_CARDS.some(w => worldHas(p, w.k))) {
+            const ok = await dialog({ title: '一键生成', text: `会按「${pName(p)}」的人设重新生成「TA的世界」全部 ${WORLD_CARDS.length} 项，已有的内容会被替换。`, ok: '生成' });
+            if (!ok) return;
+        }
+        if (!WGEN[p.id]) WGEN[p.id] = { subs: new Set() };
+        WGEN[p.id].subs.add(sub);
+        const g = await genAllWorld(p);
+        if (!body.isConnected) return;
+        toast(g.fail ? `已生成 ${g.total - g.fail} 项，${g.fail} 项失败` : `已生成全部 ${g.total} 项`, !g.fail);
     });
 }
 
@@ -3531,7 +3706,7 @@ ${giftWallCard(p)}
 }
 
 /* ---------------- TA 的空间：浏览记录 / 消费记录 / 记事本 / 位置 / 信箱 ---------------- */
-const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'] };
+const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'] };
 const EMPTY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M3.5 10h17M9.5 7.8h5"/></svg>';
 function emptyHTML(k, btn) { const [a, b] = WORLD_EMPTY[k] || ['还没有内容', '的生活']; return `<div class="pp-wempty">${EMPTY_IC}<b>${a}</b><span>和 TA 多聊聊天,这里会慢慢出现 TA ${b}</span>${btn ? '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>' : ''}</div>`; }
 function openWorldCard(p, k) { if (k === 'mood') return openMood(p); return openWorld(p, k); }
@@ -4720,22 +4895,71 @@ function openPostMoment(after) {
 }
 
 /* 论坛体 */
+// 1.4.2：一次生成多种类型（帖子 / 八卦 / 树洞 / 问答 / 吐槽 / CP讨论 / 新闻 / 热搜 / 表白墙 / 求助）、多篇；NPC 也会发帖和回帖
+let FGEN = null;   // { run, done, total, made, fail, subs }
+let forumKind = '';
+function forumGenMany(kinds, n) {
+    if (FGEN && FGEN.run) return FGEN.promise;
+    const g = FGEN = { run: true, done: 0, total: n, made: 0, fail: 0, subs: FGEN ? FGEN.subs : new Set() };
+    const ping = () => g.subs.forEach(f => { try { f(g); } catch (e) { /* ignore */ } });
+    g.promise = genForumMany(kinds, n, (d, t, m) => { g.done = d; g.made = m; ping(); }).then(r => { g.fail = r.fail; g.made = r.made; g.run = false; ping(); return r; }, e => { g.run = false; g.fail = n; ping(); throw e; });
+    ping();
+    return g.promise;
+}
 function openForum() {
+    forumKind = '';
     push((pg) => {
         pg.classList.add('pp-white');
-        pg.innerHTML = `${header('论坛体', { right: `<button type="button" class="pp-ib pp-f-add" aria-label="发布">${I.plus}</button>` })}<div class="pp-scroll pp-flist"></div>`;
+        pg.innerHTML = `${header('论坛体', { right: `<button type="button" class="pp-ib pp-f-add" aria-label="发布">${I.plus}</button>` })}<div class="pp-fk-bar"></div><div class="pp-scroll pp-flist"></div>`;
         bindBack(pg);
-        const box = pg.querySelector('.pp-flist');
+        const box = pg.querySelector('.pp-flist'), bar = pg.querySelector('.pp-fk-bar');
         const draw = () => {
-            const fs = D.forum || [];
-            box.innerHTML = fs.length ? fs.map(f => `<button type="button" class="pp-fc" data-id="${f.id}"><b>${esc(f.title)}</b><p>${esc(clip(f.content, 80))}</p><div class="pp-fc-f"><span>${esc(f.author)}</span><span>${I.comment}${f.replies.length}</span></div></button>`).join('') : `<div class="pp-empty-card">${I.pencil}<span>这里是空的～点击右上角+号做饭吧</span></div>`;
-            box.querySelectorAll('.pp-fc').forEach(b => b.addEventListener('click', () => { const f = fs.find(x => x.id === b.dataset.id); if (f) openForumPost(f, draw); }));
+            if (!box.isConnected) return;
+            const all = D.forum || [];
+            const kinds = FORUM_KINDS.map(k => k[0]).filter(k => all.some(f => (f.kind || '帖子') === k));
+            if (forumKind && !kinds.includes(forumKind)) forumKind = '';
+            bar.innerHTML = kinds.length > 1 ? `<div class="pp-fk-tabs">${['', ...kinds].map(k => `<button type="button" class="pp-fk-t ${k === forumKind ? 'pp-on' : ''}" data-k="${k}">${k || '全部'}</button>`).join('')}</div>` : '';
+            const fs = forumKind ? all.filter(f => (f.kind || '帖子') === forumKind) : all;
+            const g = FGEN;
+            const prog = g && g.run ? `<div class="pp-gen-card pp-fgen-p">${skeleton('text', 2)}<span>正在生成论坛内容 ${g.done}/${g.total}…</span></div>` : '';
+            box.innerHTML = prog + (fs.length ? fs.map(f => `<button type="button" class="pp-fc" data-id="${f.id}"><div class="pp-fc-h"><em class="pp-fk pp-fk-${FORUM_KINDS.findIndex(k => k[0] === (f.kind || '帖子'))}">${esc(f.kind || '帖子')}</em><b>${esc(f.title)}</b></div>${f.heat ? `<small class="pp-fc-heat">热度 ${esc(f.heat)}</small>` : ''}<p>${esc(clip(f.content, 80))}</p><div class="pp-fc-f"><span>${esc(f.author)}</span><span>${I.comment}${f.replies.length}</span></div></button>`).join('') : (prog ? '' : `<div class="pp-empty-card">${I.pencil}<span>这里是空的～点击右上角+号做饭吧</span></div>`));
+            box.querySelectorAll('.pp-fc').forEach(b => b.addEventListener('click', () => { const f = all.find(x => x.id === b.dataset.id); if (f) openForumPost(f, draw); }));
         };
+        bar.addEventListener('click', e => { const b = e.target.closest('.pp-fk-t'); if (!b) return; forumKind = b.dataset.k; draw(); });
+        const sub = g => { if (!box.isConnected) { g.subs.delete(sub); return; } draw(); };
+        if (FGEN) FGEN.subs.add(sub); else FGEN = { run: false, subs: new Set([sub]) };
         draw();
         pg.querySelector('.pp-f-add').addEventListener('click', () => actionSheet([
+            { label: '批量生成（选类型和篇数）', fn: () => openForumGen(sub) },
             { label: '让AI生成一篇', fn: async () => { box.prepend(el(`<div class="pp-gen-card">${skeleton('text', 3)}<span>正在生成帖子…</span></div>`)); try { await once('forum', () => genForum()); } catch (e) { toast(e.message); } draw(); } },
             { label: '自己发布', fn: () => openForumWrite(draw) },
         ]));
+    });
+}
+// 选类型和篇数，一次生成
+function openForumGen(sub) {
+    push(pg => {
+        pg.classList.add('pp-white');
+        const S0 = S(); const last = S0.forumGen || {};
+        const sel = new Set((Array.isArray(last.kinds) && last.kinds.length ? last.kinds : ['帖子', '八卦', '树洞', '吐槽']).filter(k => FORUM_KINDS.some(x => x[0] === k)));
+        let n = [3, 5, 8, 10].includes(+last.n) ? +last.n : 5;
+        pg.innerHTML = `${header('批量生成论坛')}<div class="pp-scroll pp-form pp-fgen">
+<div class="pp-f-row pp-f-col"><span>内容类型（可多选）</span><div class="pp-chips pp-fgen-k">${FORUM_KINDS.map(([k, d]) => `<button type="button" class="pp-chip ${sel.has(k) ? 'pp-on' : ''}" data-k="${k}" title="${esc(d)}">${k}</button>`).join('')}</div><small class="pp-fgen-tip">选中的类型轮流分配篇数；发帖、回帖的除了主角和联系人，还有这个世界里的 NPC 和路人网友</small></div>
+<div class="pp-f-row"><span>篇数</span><div class="pp-seg pp-fgen-n">${[3, 5, 8, 10].map(x => `<button type="button" data-v="${x}" class="${x === n ? 'pp-on' : ''}">${x}</button>`).join('')}</div></div>
+<button type="button" class="pp-ybtn pp-fgen-go">开始生成</button></div>`;
+        bindBack(pg);
+        pg.querySelectorAll('.pp-fgen-k .pp-chip').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('pp-on', sel.has(k)); }));
+        pg.querySelectorAll('.pp-fgen-n button').forEach(b => b.addEventListener('click', () => { n = +b.dataset.v; pg.querySelectorAll('.pp-fgen-n button').forEach(x => x.classList.toggle('pp-on', x === b)); }));
+        pg.querySelector('.pp-fgen-go').addEventListener('click', () => {
+            if (FGEN && FGEN.run) return toast('上一批还在生成中');
+            if (!sel.size) return toast('至少选一种类型');
+            const kinds = FORUM_KINDS.map(k => k[0]).filter(k => sel.has(k));
+            S0.forumGen = { kinds, n }; saveSettings();
+            forumKind = '';
+            if (FGEN && sub) FGEN.subs.add(sub);
+            pop();
+            forumGenMany(kinds, n).then(r => { toast(r.fail ? `生成了 ${r.made} 篇，${r.fail} 篇失败` : `生成了 ${r.made} 篇`, !r.fail); }, e => toast(e.message));
+        });
     });
 }
 function openForumWrite(after) {
@@ -4761,9 +4985,20 @@ function openForumWrite(after) {
 function openForumPost(f, after) {
     push((pg) => {
         pg.classList.add('pp-white');
-        pg.innerHTML = `${header('帖子', { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2><div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML({ name: r.nick }, 'pp-av32')}<div><b>${esc(r.nick)}<em>${i + 2}楼</em></b><p>${esc(r.text)}</p></div></div>`).join('')}</div>`;
-        bindBack(pg);
-        pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
+        const draw = () => {
+            const kind = f.kind || '帖子';
+            pg.innerHTML = `${header(esc(kind), { right: `<button type="button" class="pp-ib pp-fp-del" aria-label="删除">${I.trash}</button>` })}<div class="pp-scroll pp-fp"><h2>${esc(f.title)}</h2>${f.heat ? `<div class="pp-fc-heat">热度 ${esc(f.heat)}</div>` : ''}<div class="pp-fp-a">${avatarHTML(personForName(f.author), 'pp-av32')}<span>${esc(f.author)}</span><time>${esc(f.time || '')}</time></div><div class="pp-fp-c">${esc(f.content)}</div><div class="pp-fp-rh">全部回复 ${f.replies.length}</div>${f.replies.map((r, i) => `<div class="pp-fp-r">${avatarHTML(personForName(r.who || r.nick), 'pp-av32')}<div><b><span class="pp-fp-nk">${esc(r.nick)}${r.nick === f.author ? '<i class="pp-fp-lz">楼主</i>' : ''}${r.who && r.who !== r.nick ? `<i class="pp-fp-who">${esc(r.who)}</i>` : ''}</span><em>${i + 2}楼</em></b><p>${r.to ? `<span class="pp-fp-to">回复 ${esc(r.to)}：</span>` : ''}${esc(r.text)}</p></div></div>`).join('')}<button type="button" class="pp-fp-more">${busy.has('fmore:' + f.id) ? '正在加楼…' : '再来几楼（NPC / 网友回复）'}</button></div>`;
+            bindBack(pg);
+            pg.querySelector('.pp-fp-del').addEventListener('click', () => { D.forum = (D.forum || []).filter(x => x !== f); saveData(); pop(); after && after(); });
+            pg.querySelector('.pp-fp-more').addEventListener('click', async e => {
+                if (busy.has('fmore:' + f.id)) return;
+                e.currentTarget.textContent = '正在加楼…';
+                try { const n2 = await once('fmore:' + f.id, () => genForumReplies(f)); toast(`新增 ${n2} 条回复`); } catch (er) { toast(er.message); }
+                if (pg.isConnected) { const sc = pg.querySelector('.pp-scroll'); const y = sc ? sc.scrollTop : 0; draw(); const sc2 = pg.querySelector('.pp-scroll'); if (sc2) sc2.scrollTop = y; }
+                if (after) after();
+            });
+        };
+        draw();
     });
 }
 
@@ -4976,18 +5211,21 @@ function notifAv(n) {
     return avatarHTML(c || { name: n.title }, 'pp-av38');
 }
 function notifTag(n) { return (n.care ? '<em class="pp-sh-care">★ 特别关心</em>' : '') + (n.mute ? `<em class="pp-sh-dnd">${BELL_OFF}</em>` : ''); }
-// 顶部横幅（像手机系统的消息通知）
-function headsUp(n, sound) {
+// 顶部横幅（像手机系统的消息通知）；1.4.2 按 hsFor 选样式（人物单独设置 > 全局），hsKey 指定时用它（设置页预览）
+function notifChat(n) { return n && n.cid ? findChat(n.cid) || personById(n.cid) : null; }
+function headsUp(n, sound, hsKey) {
     if (!root || root.classList.contains('pp-hidden')) return;
     const scr = root.querySelector('.pp-screen'); if (!scr) return;
     const old = scr.querySelector('.pp-hu'); if (old) old.remove();
-    const b = el(`<div class="pp-hu ${n.care ? 'pp-hu-care' : ''}" role="button">${notifAv(n)}<div class="pp-hu-m"><div class="pp-hu-t"><b>${esc(n.title)}</b>${notifTag(n)}<time>${esc(n.kind === 'bday' ? '生日提醒' : '现在')}</time></div><p>${esc(n.n > 1 ? `[${n.n}条] ` + n.text : n.text)}</p></div></div>`);
+    const c = notifChat(n);
+    const k = hsKey || hsFor(c);
+    const b = el(huHTML(n, k, true));
     scr.appendChild(b);
     requestAnimationFrame(() => b.classList.add('pp-in'));
     const gone = () => { b.classList.remove('pp-in'); setTimeout(() => b.remove(), 260); };
     const t = setTimeout(gone, n.care ? 5200 : 3600);
-    b.addEventListener('click', () => { clearTimeout(t); gone(); openNotif(n); });
-    if (sound) { ppSnd(n.care ? 'care' : 'recv'); if (n.care) { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) { /* ignore */ } } }
+    b.addEventListener('click', () => { clearTimeout(t); gone(); if (!n.demo) openNotif(n); });
+    if (sound) { ppSnd('recv', c); if (n.care) { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) { /* ignore */ } } }
 }
 function openNotif(n) {
     if (n.kind === 'bday') return openBirthdays();
@@ -5322,6 +5560,102 @@ function openBirthdays() {
     });
 }
 
+/* ===== 55_alert.js ===== */
+/* ---------------- 1.4.2 消息提示音（多种音色）/ 消息弹窗样式 ---------------- */
+// 全局：S().tone / S().hs；单个人物：TA的设定 → 其他设置（csOf(c).tone / csOf(c).hs，空 = 跟随全局）
+const TONES = [['def', '叮咚'], ['crisp', '清脆'], ['drop', '水滴'], ['xylo', '木琴'], ['bell', '风铃'], ['pop', '气泡'], ['chord', '和弦'], ['digi', '电子'], ['star', '星光']];
+const HSTYLES = [['ios', 'iOS横幅'], ['android', '安卓通知'], ['wx', '微信式'], ['qq', 'QQ式'], ['island', '灵动岛'], ['bubble', '卡片气泡'], ['mini', '极简'], ['glass', '毛玻璃']];
+function toneName(k) { if (k === 'none') return '无'; const t = TONES.find(x => x[0] === k); return t ? t[1] : ''; }
+function hsName(k) { const t = HSTYLES.find(x => x[0] === k); return t ? t[1] : ''; }
+function gTone() { const t = S().tone; return t === 'none' || TONES.some(x => x[0] === t) ? t : 'def'; }
+function gHs() { const h = S().hs; return HSTYLES.some(x => x[0] === h) ? h : 'ios'; }
+function perOf(c, k) { if (!c || c.group || !D || !D.cset || !D.cset[c.id]) return ''; return D.cset[c.id][k] || ''; }
+// 收到某人消息时用哪种提示音：人物单独设置 > 特别关心的专属音（星光）> 全局
+function toneFor(c) { const per = perOf(c, 'tone'); if (per) return per; const g = gTone(); if (g === 'none') return 'none'; return c && isCare(c) ? 'star' : g; }
+function hsFor(c) { const per = perOf(c, 'hs'); return HSTYLES.some(x => x[0] === per) ? per : gHs(); }
+function ppTone(k) {
+    if (!k || k === 'none') return;
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ppAC = ppAC || new AC(); const a = ppAC; if (a.state === 'suspended' && a.resume) a.resume();
+        const t0 = a.currentTime + 0.01;
+        const tone = (f1, f2, at, d, v, type) => {
+            const o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine';
+            o.frequency.setValueAtTime(f1, t0 + at); o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d);
+            g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
+            o.connect(g); g.connect(a.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.02);
+        };
+        if (k === 'crisp') { tone(1760, 1760, 0, 0.08, 0.11, 'triangle'); tone(2349, 2349, 0.07, 0.14, 0.1, 'triangle'); }
+        else if (k === 'drop') { tone(480, 1500, 0, 0.07, 0.15); tone(900, 1900, 0.1, 0.06, 0.06); }
+        else if (k === 'xylo') { tone(1047, 1047, 0, 0.14, 0.14, 'triangle'); tone(1319, 1319, 0.09, 0.14, 0.13, 'triangle'); tone(1568, 1568, 0.18, 0.22, 0.12, 'triangle'); }
+        else if (k === 'bell') { tone(2093, 2093, 0, 0.7, 0.07); tone(2637, 2637, 0.06, 0.6, 0.05); tone(3136, 3136, 0.12, 0.5, 0.04); tone(1568, 1568, 0.18, 0.6, 0.04); }
+        else if (k === 'pop') { tone(280, 900, 0, 0.06, 0.18); tone(600, 1200, 0.09, 0.05, 0.08); }
+        else if (k === 'chord') { [523, 659, 784].forEach(f => tone(f, f, 0, 0.32, 0.07)); [1047, 1319].forEach(f => tone(f, f, 0.16, 0.3, 0.05)); }
+        else if (k === 'digi') { tone(1200, 1200, 0, 0.05, 0.05, 'square'); tone(1600, 1600, 0.08, 0.05, 0.05, 'square'); tone(1200, 1200, 0.16, 0.05, 0.04, 'square'); }
+        else if (k === 'star') { tone(988, 988, 0, 0.12, 0.14); tone(1319, 1319, 0.12, 0.12, 0.13); tone(1760, 1760, 0.24, 0.22, 0.11); }
+        else { tone(880, 880, 0, 0.12, 0.13); tone(1320, 1320, 0.1, 0.18, 0.1); }
+        window.__ppSnd = (window.__ppSnd || 0) + 1; window.__ppTone = k;
+    } catch (e) { /* ignore */ }
+}
+
+/* 弹窗（横幅）的样子：live = 真正弹出的横幅，否则是设置页里的静态预览 */
+const HU_APP = '<svg viewBox="0 0 24 24"><path d="M4 7.5A3.5 3.5 0 0 1 7.5 4h9A3.5 3.5 0 0 1 20 7.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4 3v-3h0A3 3 0 0 1 4 14z" fill="currentColor"/></svg>';
+function huHTML(n, k, live) {
+    const cls = `${live ? 'pp-hu' : 'pp-hud'} pp-hs-${k} ${n.care ? 'pp-hu-care' : ''}`;
+    const body = esc(n.n > 1 ? `[${n.n}条] ` + n.text : n.text);
+    const when = esc(n.kind === 'bday' ? '生日提醒' : '现在');
+    const av = notifAv(n), tag = notifTag(n), title = esc(n.title);
+    if (k === 'android') return `<div class="${cls}" role="button"><div class="pp-hu-app"><i class="pp-hu-ai">${HU_APP}</i><span>捡手机</span><span class="pp-hu-dot">·</span><time>${when}</time>${tag}</div><div class="pp-hu-row">${av}<div class="pp-hu-m"><div class="pp-hu-t"><b>${title}</b></div><p>${body}</p></div></div></div>`;
+    if (k === 'wx') return `<div class="${cls}" role="button"><div class="pp-hu-app"><i class="pp-hu-ai">${HU_APP}</i><span>消息</span><time>${when}</time></div><div class="pp-hu-row">${av}<div class="pp-hu-m"><div class="pp-hu-t"><b>${title}</b>${tag}</div><p>${body}</p></div></div></div>`;
+    if (k === 'island') return `<div class="${cls}" role="button">${av}<div class="pp-hu-m"><div class="pp-hu-t"><b>${title}</b>${tag}</div><p>${body}</p></div><i class="pp-hu-wave"><b></b><b></b><b></b></i></div>`;
+    if (k === 'mini') return `<div class="${cls}" role="button"><div class="pp-hu-t"><b>${title}</b>${tag}</div><p>${body}</p></div>`;
+    return `<div class="${cls}" role="button">${av}<div class="pp-hu-m"><div class="pp-hu-t"><b>${title}</b>${tag}<time>${when}</time></div><p>${body}</p></div></div>`;
+}
+function demoNotif(p) { return { id: 'demo', cid: p ? p.id : '', kind: 'msg', title: p ? dn(p) : '小夏', text: '在吗？今晚一起吃饭吧', n: 1, care: !!(p && isCare(p)), mute: false }; }
+
+/* 选提示音：p 为空 = 全局（设置页），否则是这个人物 */
+function openTonePick(p, after) {
+    const entry = push(pg => {
+        pg.classList.add('pp-gray');
+        const draw = () => {
+            const cur = p ? perOf(p, 'tone') : gTone();
+            const opts = [...(p ? [['', `跟随全局（${toneName(gTone())}）`]] : []), ...TONES, ['none', '无']];
+            pg.innerHTML = `${header('消息提示音')}<div class="pp-scroll pp-pick"><p class="pp-skin-tip">${p ? `只对「${esc(dn(p))}」的消息生效 · 点一下试听` : '收到消息时的提示音 · 点一下试听'}${!p && S().sound === false ? '<br>「消息提示音」开关现在是关的，打开后才会响' : ''}</p><div class="pp-pick-card">${opts.map(([k, n]) => `<button type="button" class="pp-pick-r pp-tn-r ${k === cur ? 'pp-on' : ''}" data-k="${k}"><span>${esc(n)}${k === 'star' ? '<small>特别关心默认用这个</small>' : ''}</span><i class="pp-pick-ck">${k === cur ? '✓' : ''}</i></button>`).join('')}</div></div>`;
+            bindBack(pg);
+            pg.querySelectorAll('.pp-tn-r').forEach(b => b.addEventListener('click', () => {
+                const k = b.dataset.k;
+                if (p) { csOf(p).tone = k; saveData(); } else { S().tone = k; saveSettings(); }
+                ppTone(k || toneFor(p)); draw();
+                if (k === 'none') toast('已设为无提示音');
+            }));
+        };
+        draw();
+    });
+    if (after) entry.onPop = after;
+    return entry;
+}
+/* 选弹窗样式：每种样式都有预览，点一下在屏幕顶部真的弹一次 */
+function openHsPick(p, after) {
+    const entry = push(pg => {
+        pg.classList.add('pp-gray');
+        const dn0 = demoNotif(p);
+        const draw = () => {
+            const cur = p ? perOf(p, 'hs') : gHs();
+            const opts = [...(p ? [['', `跟随全局（${hsName(gHs())}）`]] : []), ...HSTYLES];
+            pg.innerHTML = `${header('消息弹窗样式')}<div class="pp-scroll pp-pick"><p class="pp-skin-tip">${p ? `只对「${esc(dn(p))}」的消息生效` : '不在聊天页时收到消息，顶部弹出的通知'} · 点一下预览 · 免打扰不弹，特别关心带 ★</p><div class="pp-hs-grid">${opts.map(([k, n]) => `<button type="button" class="pp-hs-i ${k === cur ? 'pp-on' : ''}" data-k="${k}"><div class="pp-hs-pv">${huHTML(dn0, k || gHs(), false)}</div><span>${esc(n)}${k === cur ? '<i class="pp-pick-ck">✓</i>' : ''}</span></button>`).join('')}</div></div>`;
+            bindBack(pg);
+            pg.querySelectorAll('.pp-hs-i').forEach(b => b.addEventListener('click', () => {
+                const k = b.dataset.k;
+                if (p) { csOf(p).hs = k; saveData(); } else { S().hs = k; saveSettings(); }
+                draw(); headsUp(Object.assign({}, dn0, { demo: true }), false, k || gHs());
+            }));
+        };
+        draw();
+    });
+    if (after) entry.onPop = after;
+    return entry;
+}
+
 /* ===== 56_acct.js ===== */
 /* ---------------- 1.4.0 多账号切换 / 酒馆一键带进手机 ---------------- */
 function stCharNow() { const c = ctx(); try { if (c.characterId !== undefined && c.characterId !== null && c.characters) return c.characters[c.characterId] || null; } catch (e) { /* ignore */ } return null; }
@@ -5639,7 +5973,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -5720,6 +6054,8 @@ ${memCardHTML()}
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-snd-t').addEventListener('change', e => { s.sound = e.target.checked; saveSettings(); if (s.sound) ppSnd('recv'); });
         pg.querySelector('.pp-look-go').addEventListener('click', openLookPage);
+        pg.querySelector('.pp-tone-go').addEventListener('click', () => openTonePick(null, () => { pg.querySelector('.pp-tone-go .pp-set-v').textContent = toneName(gTone()); }));
+        pg.querySelector('.pp-hs-go').addEventListener('click', () => openHsPick(null, () => { pg.querySelector('.pp-hs-go .pp-set-v').textContent = hsName(gHs()); }));
         pg.querySelector('.pp-pat-sfx').addEventListener('click', async () => {
             const r = await dialog({ title: '拍一拍后缀', text: '别人拍你时显示：「某某」拍了拍你 + 后缀', fields: [{ k: 'v', ph: '如：的小脑袋', val: s.patSuffix || '' }], ok: '保存' });
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');

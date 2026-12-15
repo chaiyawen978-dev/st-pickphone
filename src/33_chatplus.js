@@ -112,21 +112,18 @@ function evtRules(c) {
 
 /* ---------- 提示音（WebAudio，默认开） ---------- */
 let ppAC = null;
-function ppSnd(kind) {
+// kind: send 发送音；recv 收到消息（按 toneFor 选音色：人物单独设置 > 特别关心 > 全局，1.4.2）；c 是发来消息的聊天
+function ppSnd(kind, c) {
     if (S().sound === false) return;
+    if (kind !== 'send') return ppTone(kind === 'care' && !c ? 'star' : toneFor(c));
     try {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         ppAC = ppAC || new AC(); const a = ppAC; if (a.state === 'suspended' && a.resume) a.resume();
         const t0 = a.currentTime + 0.01;
-        const tone = (f1, f2, at, d, v) => {
-            const o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
-            o.frequency.setValueAtTime(f1, t0 + at); o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d);
-            g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
-            o.connect(g); g.connect(a.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.02);
-        };
-        if (kind === 'send') tone(700, 1250, 0, 0.09, 0.12);
-        else if (kind === 'care') { tone(988, 988, 0, 0.12, 0.14); tone(1319, 1319, 0.12, 0.12, 0.13); tone(1760, 1760, 0.24, 0.22, 0.11); }
-        else { tone(880, 880, 0, 0.12, 0.13); tone(1320, 1320, 0.1, 0.18, 0.1); }
+        const o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(700, t0); o.frequency.exponentialRampToValueAtTime(1250, t0 + 0.09);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+        o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + 0.11);
         window.__ppSnd = (window.__ppSnd || 0) + 1;
     } catch (e) { /* ignore */ }
 }

@@ -47,18 +47,21 @@ function notifAv(n) {
     return avatarHTML(c || { name: n.title }, 'pp-av38');
 }
 function notifTag(n) { return (n.care ? '<em class="pp-sh-care">★ 特别关心</em>' : '') + (n.mute ? `<em class="pp-sh-dnd">${BELL_OFF}</em>` : ''); }
-// 顶部横幅（像手机系统的消息通知）
-function headsUp(n, sound) {
+// 顶部横幅（像手机系统的消息通知）；1.4.2 按 hsFor 选样式（人物单独设置 > 全局），hsKey 指定时用它（设置页预览）
+function notifChat(n) { return n && n.cid ? findChat(n.cid) || personById(n.cid) : null; }
+function headsUp(n, sound, hsKey) {
     if (!root || root.classList.contains('pp-hidden')) return;
     const scr = root.querySelector('.pp-screen'); if (!scr) return;
     const old = scr.querySelector('.pp-hu'); if (old) old.remove();
-    const b = el(`<div class="pp-hu ${n.care ? 'pp-hu-care' : ''}" role="button">${notifAv(n)}<div class="pp-hu-m"><div class="pp-hu-t"><b>${esc(n.title)}</b>${notifTag(n)}<time>${esc(n.kind === 'bday' ? '生日提醒' : '现在')}</time></div><p>${esc(n.n > 1 ? `[${n.n}条] ` + n.text : n.text)}</p></div></div>`);
+    const c = notifChat(n);
+    const k = hsKey || hsFor(c);
+    const b = el(huHTML(n, k, true));
     scr.appendChild(b);
     requestAnimationFrame(() => b.classList.add('pp-in'));
     const gone = () => { b.classList.remove('pp-in'); setTimeout(() => b.remove(), 260); };
     const t = setTimeout(gone, n.care ? 5200 : 3600);
-    b.addEventListener('click', () => { clearTimeout(t); gone(); openNotif(n); });
-    if (sound) { ppSnd(n.care ? 'care' : 'recv'); if (n.care) { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) { /* ignore */ } } }
+    b.addEventListener('click', () => { clearTimeout(t); gone(); if (!n.demo) openNotif(n); });
+    if (sound) { ppSnd('recv', c); if (n.care) { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) { /* ignore */ } } }
 }
 function openNotif(n) {
     if (n.kind === 'bday') return openBirthdays();

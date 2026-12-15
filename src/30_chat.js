@@ -224,7 +224,7 @@ function openChat(c) {
             catch (e) { toast(e.message); }
             typing.remove(); draw(); saveData();
             if (r && r.length) {
-                if (!isMuted(c) && viewingChat(c.id)) ppSnd(isCare(c) ? 'care' : 'recv');
+                if (!isMuted(c) && viewingChat(c.id)) ppSnd('recv', c);
                 try { notifyMsgs(c, r); } catch (er) { /* ignore */ }
                 if (r.some(x => atsMe(x, c))) toast('有人@你');
                 if (r.some(x => x.k === 'pat' && !x.to)) { const av = body.querySelectorAll('.pp-msg.pp-r .pp-av'); const a = av[av.length - 1]; if (a) shakeAv(a); else navVib(); }

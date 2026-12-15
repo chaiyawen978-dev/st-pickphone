@@ -183,12 +183,20 @@ function nowHM() { return zHM(); }   // 所选地区的现实时间
 
 /* TA的世界 */
 const WORLD_CARDS = [
-    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"搜索或浏览的内容","time":"时间"}]，8-12 条，像真实的搜索框和网页记录' },
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
     { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
     { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
     { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
+    // 1.4.2 新增
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，100-220字，写真实的想法和当天发生的具体的事"}]，3-5 篇' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间"}]，10-14 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹' },
+    { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
+    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","time":"下单时间"}]，5-8 单' },
+    { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
+    { k: 'steps', name: '运动步数', sub: 'TA最近一周的步数', fmt: '[{"date":"日期，如 12-14","steps":步数数字,"km":"公里数，如 5.6","note":"这天走这么多 / 这么少的原因，一句话"}]，最近 7 天' },
+    { k: 'music', name: '音乐歌单', sub: 'TA最近在听的歌', fmt: '[{"playlist":"所在歌单名","song":"歌名","artist":"歌手","note":"TA听这首歌的原因或写下的评论，一句话"}]，8-12 首，分属 2-3 个歌单；歌曲要符合TA所在世界（现代世界用真实存在的歌，非现代世界就写这个世界里的曲子）' },
 ];
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
@@ -237,16 +245,87 @@ ${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r 
 }
 
 /* 论坛体 */
+// 1.4.2 多种论坛体：一次生成多种类型、多篇；主角、联系人和世界里的 NPC 都可以发帖 / 回帖
+const FORUM_KINDS = [
+    ['帖子', '普通讨论帖，楼主分享或讨论一件事'],
+    ['八卦', '扒一扒 / 爆料帖，楼主以知情人口吻爆料，楼里有人补料、有人质疑'],
+    ['树洞', '匿名倾诉心事，author 写“匿名”，不暴露真名，但字里行间能看出是谁'],
+    ['问答', '标题是一个问题，正文补充背景；回复都是回答，其中一条是被采纳的最佳回答（text 开头写【最佳回答】）'],
+    ['吐槽', '吐槽身边的人和事，语气冲、有梗'],
+    ['CP讨论', '磕这个世界里两个人的CP，列糖点、分析细节，楼里有人嗑有人拆'],
+    ['新闻', '新闻通稿体，发布者是这个世界里的媒体 / 官方账号，正文写清时间地点人物，评论区是网友和相关NPC'],
+    ['热搜', '热搜词条：title 是词条（可带 #），content 是词条导语，heat 写热度（如 128.6万），回复是热评'],
+    ['表白墙', '匿名投稿的表白墙，author 写“表白墙投稿”，正文是投稿内容，楼里有人起哄、有人认领'],
+    ['求助', '求助帖，楼主遇到难题求支招，楼里有人出主意、有人歪楼'],
+];
+function forumNames() {
+    const ch = curChar() || { name: 'TA' };
+    const names = [...(D.contacts || []), ...(D.extra || [])].filter(c => c && c.name && !c.isUser).map(c => c.name);
+    return { ch, names };
+}
+function forumWhoRule() {
+    const { ch, names } = forumNames();
+    return `【谁来发帖 / 回帖】不只主角：发帖人和回帖人可以是「${ch.name}」本人、TA手机里的联系人（${names.join('、') || '无'}），也可以是这个世界里的 NPC——世界书、人设和剧情里出现过的配角、同事、邻居、店主、记者、粉丝、对头等，以及看热闹的匿名网友；每篇的回帖里至少有 2 个已知角色或 NPC 出场，各说各的立场和口吻。回帖用论坛昵称 nick；如果回帖的是已知角色或 NPC 本人，在 who 里写TA的真名（匿名网友 who 写空字符串）。回复之间可以楼中楼（to 写被回复的昵称）。`;
+}
+function forumReply(r) { return { nick: stripNarr((r && r.nick) || '匿名'), who: stripNarr((r && r.who) || ''), to: stripNarr((r && r.to) || ''), text: stripNarr((r && r.text) || '') }; }
+function forumPost(j, kind, opt) {
+    return { id: uid(), kind: FORUM_KINDS.some(k => k[0] === kind) ? kind : '帖子', title: stripNarr((j && j.title) || (opt && opt.title) || '无题'), author: stripNarr((j && j.author) || (opt && opt.author) || '匿名'), content: stripNarr((j && j.content) || (opt && opt.content) || ''), heat: stripNarr((j && j.heat) || ''), replies: ((j && j.replies) || []).map(forumReply).filter(r => r.text), time: nowHM() };
+}
 async function genForum(opt) {
     const ch = curChar() || { name: 'TA' };
     const who = opt && opt.author ? opt.author : ch.name;
     const given = opt && (opt.title || opt.content) ? `帖子标题：${opt.title || '（自拟）'}\n帖子正文：${opt.content || '（根据标题自拟）'}\n` : '';
     const j = await llmJSON(baseSystem(), `生成一篇论坛帖子（像匿名论坛/贴吧的帖子），发帖人是「${who}」${who === ch.name ? '' : '（' + ch.name + '的联系人）'}，内容和${ch.name}的生活、人际关系或最近剧情有关，发帖人可以用匿名口吻。
 ${given}再生成 6-10 条楼层回复（网友口吻，各不相同，可以楼中楼互相回复，可以有知情人爆料）。
-JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","text":"回复"}]}`, 2200);
-    const p = { id: uid(), title: stripNarr(j.title || (opt && opt.title) || '无题'), author: stripNarr(j.author || who), content: stripNarr(j.content || (opt && opt.content) || ''), replies: (j.replies || []).map(r => ({ nick: stripNarr(r.nick || '匿名'), text: stripNarr(r.text || '') })).filter(r => r.text), time: nowHM() };
+${forumWhoRule()}
+${fitRule()}
+JSON：{"title":"标题","author":"${who}","content":"正文","replies":[{"nick":"网友昵称","who":"","to":"","text":"回复"}]}`, 2200);
+    const p = forumPost(j, '帖子', { ...opt, author: who });
     D.forum = [p, ...(D.forum || [])]; saveData();
     return p;
+}
+// 一次生成一批（一批最多 3 篇），kinds 是这一批每篇的类型
+async function genForumBatch(kinds) {
+    const ch = curChar() || { name: 'TA' };
+    const have = (D.forum || []).slice(0, 12).map(f => f.title).join('、');
+    const j = await llmJSON(baseSystem(), `【论坛批量】生成「${ch.name}」所在世界的论坛 / 社交平台上的 ${kinds.length} 篇内容，按顺序类型分别是：${kinds.map((k, i) => `${i + 1}.「${k}」`).join(' ')}。
+各类型的写法：
+${[...new Set(kinds)].map(k => `· ${k}：${(FORUM_KINDS.find(x => x[0] === k) || [k, ''])[1]}`).join('\n')}
+内容都要和「${ch.name}」的生活、身边的人、所在世界或最近剧情有关，篇与篇之间话题不要重复${have ? '，也不要和已有的帖子重复：' + have : ''}。每篇正文 60-220 字，回复 5-9 条，口吻各不相同。
+${forumWhoRule()}
+${fitRule()}
+JSON 数组：[{"type":"类型","title":"标题","author":"发帖人（论坛昵称或真名）","content":"正文","heat":"热度，只有热搜 / 新闻写，其余写空字符串","replies":[{"nick":"昵称","who":"已知角色或NPC的真名，匿名网友写空","to":"被回复的昵称，没有就空","text":"回复"}]}]`, 3600);
+    const arr = Array.isArray(j) ? j : (j && (j.posts || j.items || j.list)) || [];
+    const out = arr.filter(x => x && (x.title || x.content)).slice(0, kinds.length).map((x, i) => forumPost(x, FORUM_KINDS.some(k => k[0] === x.type) ? x.type : kinds[i]));
+    if (!out.length) throw new Error('没有生成出帖子');
+    D.forum = [...out, ...(D.forum || [])]; saveData();
+    return out;
+}
+// 批量：按选的类型轮流分配篇数，分批生成（两批并行），某一批失败不影响其他批
+async function genForumMany(kinds, n, onStep) {
+    const list = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]);
+    const chunks = []; for (let i = 0; i < list.length; i += 3) chunks.push(list.slice(i, i + 3));
+    let done = 0, fail = 0, made = 0; const errs = [];
+    const q = chunks.slice();
+    const worker = async () => { while (q.length) { const c = q.shift(); try { const r = await genForumBatch(c); made += r.length; } catch (e) { fail += c.length; errs.push(e); } done += c.length; if (onStep) onStep(done, n, made); } };
+    await Promise.all([worker(), worker()]);
+    return { made, fail, errs };
+}
+// 帖子下面再来几楼（NPC / 联系人 / 网友回复）
+async function genForumReplies(f) {
+    const j = await llmJSON(baseSystem(), `【论坛加楼】下面这篇论坛${f.kind && f.kind !== '帖子' ? '「' + f.kind + '」' : '帖子'}下面再来 4-6 条新的回复，接着已有的楼层往下聊，可以回应之前的楼层（to 写被回复的昵称），不要重复已有的观点。
+标题：${f.title}
+发帖人：${f.author}
+正文：${f.content}
+已有回复：
+${(f.replies || []).slice(-12).map(r => `${r.nick}${r.who && r.who !== r.nick ? '（' + r.who + '）' : ''}：${r.text}`).join('\n') || '（还没有回复）'}
+${forumWhoRule()}
+${fitRule()}
+JSON 数组：[{"nick":"昵称","who":"","to":"","text":"回复"}]`, 1600);
+    const add = (Array.isArray(j) ? j : (j && j.replies) || []).map(forumReply).filter(r => r.text);
+    if (!add.length) throw new Error('没有生成出回复');
+    f.replies = [...(f.replies || []), ...add]; saveData();
+    return add.length;
 }
 
 /* 空间 */

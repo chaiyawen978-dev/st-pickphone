@@ -17,6 +17,17 @@ const _src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
 Object.defineProperty(HTMLImageElement.prototype,'src',{set(v){ if(String(v).startsWith('/thumbnail')) v=AV; _src.set.call(this,v);}, get(){return _src.get.call(this);}});
 window.__calls=[];
 window.__ppMock=async(sys,u,ov)=>{ __calls.push(u.slice(0,60)); window.__lastOv=ov; window.__lastSys=sys; window.__lastU=u; await new Promise(r=>setTimeout(r,120));
+ { const wm=u.match(/手机里的「(日记|搜索记录|购物车|外卖订单|通话记录|运动步数|音乐歌单|浏览记录)」/); if(wm){ if((window.__wfail||[]).includes(wm[1])) throw new Error('模拟失败：'+wm[1]); const W={
+  '日记':[{date:'12月14日',weather:'阴',title:'又是她',content:'今天在法医中心楼下等了二十分钟，她出来的时候说了句“你怎么还在”。我说路过。'},{date:'12月12日',weather:'雨',title:'',content:'结案了。老周请吃烧烤，我没去，想给她发消息又删了。'}],
+  '搜索记录':[{query:'女生生气了怎么哄',app:'浏览器',time:'02:13'},{query:'法医 下班时间',app:'浏览器',time:'昨天'},{query:'城南老街 馄饨 几点关门',app:'地图',time:'12-11'}],
+  '购物车':[{item:'羊绒围巾 燕麦色',price:'¥399.00',shop:'某某旗舰店',note:'她上次说冷',time:'12-13'},{item:'护眼台灯',price:'¥259.00',shop:'家居馆',note:'她总熬夜看报告',time:'12-10'}],
+  '外卖订单':[{shop:'城南老街馄饨',items:'鲜肉馄饨×2、煎蛋×1',amount:'¥32.00',status:'已送达',note:'一份不要香菜',time:'12-14 23:40'},{shop:'便利店',items:'关东煮×1',amount:'¥18.50',status:'已取消',note:'',time:'12-12 02:10'}],
+  '通话记录':[{name:'老周',type:'呼入',duration:'3分12秒',note:'案子有新线索',time:'21:03'},{name:'妈',type:'未接',duration:'',note:'在审讯室',time:'昨天'},{name:'小夏',type:'呼出',duration:'45秒',note:'问她到家没',time:'12-12'}],
+  '运动步数':[{date:'12-14',steps:12034,km:'8.1',note:'蹲点走了一下午'},{date:'12-13',steps:3021,km:'2.0',note:'一直在队里写报告'},{date:'12-12',steps:8800,km:'6.0',note:'出现场'}],
+  '音乐歌单':[{playlist:'深夜开车',song:'夜空中最亮的星',artist:'逃跑计划',note:'她手机铃声'},{playlist:'深夜开车',song:'晴天',artist:'周杰伦',note:'随机到的'},{playlist:'跑步',song:'Lose Yourself',artist:'Eminem',note:'晨跑用'}],
+  '浏览记录':[{title:'如何哄生气的女朋友 - 知乎',site:'知乎',time:'02:13'},{title:'城南分局年度表彰名单',site:'公众号',time:'12-11'}]}; return JSON.stringify(W[wm[1]]); } }
+ if(/【论坛批量】/.test(u)) { window.__fb=(window.__fb||0)+1; await new Promise(r=>setTimeout(r,500)); if(window.__ffail && window.__fb===window.__ffail) throw new Error('模拟失败：论坛批量'); const ks=[...u.matchAll(/\d+\.「([^」]+)」/g)].map(m=>m[1]); return JSON.stringify(ks.map((k,i)=>({type:k,title:k+'：城南分局那点事'+window.__fb+'-'+i,author:k==='树洞'?'匿名':(k==='新闻'?'城南日报':'吃瓜群众'),content:'听说沈队最近天天往法医中心跑。',heat:k==='热搜'?'128.6万':'',replies:[{nick:'城南老周',who:'老周',to:'',text:'别瞎说，查案呢'},{nick:'馄饨西施',who:'馄饨店老板',to:'',text:'他每晚都来买两份'},{nick:'路人甲',who:'',to:'城南老周',text:'老周你信吗'}]}))); }
+ if(/【论坛加楼】/.test(u)) return JSON.stringify([{nick:'陈法医',who:'陈法医',to:'',text:'我作证，咖啡是他放的'},{nick:'路人乙',who:'',to:'陈法医',text:'实锤了'}]);
  if(/【记忆库】/.test(u)) return JSON.stringify({兴趣爱好:'深夜一个人去城南老街吃馄饨，收集各种打火机',职业:'城南分局刑侦支队队长',特殊经历:'新人时期在一次抓捕中替老周挡过一刀，左肩有疤',性格:'话少嘴硬，护短，认死理',身材外貌:'一米八七，常年黑色冲锋衣，眼下有青黑',有哪些朋友:'副队长老周、法医陈法医、大学室友顾北',我们的共同经历:'在一起凶案现场初遇，林夏是负责尸检的法医',我们的关系:'暧昧中，他给她的备注是“小夏”',特殊技能:'',口头禅:'“嗯。”“别管。”“早点睡。”',喜欢的事:'林夏解剖台旁边那杯没喝完的咖啡',讨厌的事:'被催婚，香菜',害怕的事:'林夏出现场遇到危险',擅长的事:'审讯，一眼看出谁在撒谎',MBTI:'ISTJ，守规矩又一根筋'});
  if(/【单项记忆】/.test(u)) return '散打二级，能徒手拆枪';
  if(/【人物事件】/.test(u)) return JSON.stringify([{title:'解剖室初遇',time:'去年九月',text:'沈砚为了一起碎尸案去法医中心催报告，被林夏怼了回去，从此记住了这个人。'},{title:'深夜加班的咖啡',time:'上周五夜里',text:'林夏加班到三点，沈砚在法医中心楼下放了一杯热咖啡，没留名字。'}]);

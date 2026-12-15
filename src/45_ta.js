@@ -115,7 +115,7 @@ ${giftWallCard(p)}
 }
 
 /* ---------------- TA 的空间：浏览记录 / 消费记录 / 记事本 / 位置 / 信箱 ---------------- */
-const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'] };
+const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'] };
 const EMPTY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M3.5 10h17M9.5 7.8h5"/></svg>';
 function emptyHTML(k, btn) { const [a, b] = WORLD_EMPTY[k] || ['还没有内容', '的生活']; return `<div class="pp-wempty">${EMPTY_IC}<b>${a}</b><span>和 TA 多聊聊天,这里会慢慢出现 TA ${b}</span>${btn ? '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>' : ''}</div>`; }
 function openWorldCard(p, k) { if (k === 'mood') return openMood(p); return openWorld(p, k); }

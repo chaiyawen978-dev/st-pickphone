@@ -40,6 +40,14 @@ const WORLD_ICON = {
     note: '<svg viewBox="0 0 48 48"><rect x="11" y="7" width="27" height="34" rx="5" fill="#ffd07a"/><rect x="15" y="12" width="19" height="25" rx="3" fill="#fff6dc"/><path d="M19 19h11M19 24h11M19 29h7" stroke="#f0b24a" stroke-width="2.4" stroke-linecap="round"/></svg>',
     mail: '<svg viewBox="0 0 48 48"><path d="M30 8a14 14 0 1 0 8 24A12 12 0 0 1 30 8z" fill="#ffd66b"/><circle cx="35" cy="13" r="2" fill="#ffe9a8"/><circle cx="40" cy="20" r="1.5" fill="#ffe9a8"/></svg>',
     mood: '<svg viewBox="0 0 48 48"><path d="M24 40S9 31 9 19.5A8 8 0 0 1 24 15a8 8 0 0 1 15 4.5C39 31 24 40 24 40z" fill="#ff8a9c"/><path d="M17 17c1.5-2 3.5-2.5 5-2" stroke="#ffd0d8" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    // 1.4.2 新卡片
+    diary: '<svg viewBox="0 0 48 48"><rect x="11" y="7" width="26" height="34" rx="5" fill="#c9a8ff"/><rect x="11" y="7" width="7" height="34" rx="3.5" fill="#a987f0"/><path d="M28 28.5s-5.5-3.3-5.5-6.8a2.8 2.8 0 0 1 5.5-1 2.8 2.8 0 0 1 5.5 1c0 3.5-5.5 6.8-5.5 6.8z" fill="#f4ecff"/></svg>',
+    search: '<svg viewBox="0 0 48 48"><circle cx="21" cy="21" r="12" fill="#9fd8ff"/><circle cx="21" cy="21" r="7.5" fill="#e3f4ff"/><path d="M30 30l9 9" stroke="#5aa9f0" stroke-width="5.5" stroke-linecap="round"/><path d="M17 18a5 5 0 0 1 4-3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+    cart: '<svg viewBox="0 0 48 48"><path d="M6 10h5l4.5 20h21l4-14H14" fill="none" stroke="#ff9f5a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 16h25l-4 14H17.3z" fill="#ffc28f"/><circle cx="19" cy="37" r="3.4" fill="#ff9f5a"/><circle cx="33" cy="37" r="3.4" fill="#ff9f5a"/></svg>',
+    takeout: '<svg viewBox="0 0 48 48"><path d="M10 17h28l-2.6 22a3 3 0 0 1-3 2.6H15.6a3 3 0 0 1-3-2.6z" fill="#ffd36b"/><path d="M17 17v-3a7 7 0 0 1 14 0v3" fill="none" stroke="#f0a93a" stroke-width="3" stroke-linecap="round"/><rect x="8" y="15" width="32" height="5" rx="2.5" fill="#f5b83a"/><circle cx="24" cy="29" r="4.5" fill="#ff8a6b"/></svg>',
+    calls: '<svg viewBox="0 0 48 48"><path d="M15.5 8.5l5 1.2 2.6 7.6-3.6 3.2a20 20 0 0 0 8 8l3.2-3.6 7.6 2.6 1.2 5c.4 1.8-.8 3.5-2.6 3.7C24 37.4 10.6 24 11.8 11.1c.2-1.8 1.9-3 3.7-2.6z" fill="#7dd8a0"/><path d="M28 9a11 11 0 0 1 11 11M28 15a5 5 0 0 1 5 5" stroke="#4fbf7c" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
+    steps: '<svg viewBox="0 0 48 48"><ellipse cx="17" cy="17" rx="6" ry="9" fill="#7fe0d4"/><ellipse cx="17" cy="31.5" rx="4.2" ry="3.4" fill="#7fe0d4"/><ellipse cx="31" cy="22" rx="6" ry="9" fill="#4fcabb"/><ellipse cx="31" cy="36.5" rx="4.2" ry="3.4" fill="#4fcabb"/></svg>',
+    music: '<svg viewBox="0 0 48 48"><path d="M19 33V12l20-4v21" fill="none" stroke="#b18cff" stroke-width="3.6" stroke-linejoin="round"/><path d="M19 12l20-4v6l-20 4z" fill="#b18cff"/><ellipse cx="14.5" cy="34" rx="6" ry="4.8" fill="#d2b8ff"/><ellipse cx="34.5" cy="30" rx="6" ry="4.8" fill="#d2b8ff"/></svg>',
 };
 function openPerson(id) {
     const p = personById(id);
@@ -54,8 +62,9 @@ function openPerson(id) {
         const body = pg.querySelector('.pp-pd-body');
         const draw = () => {
             if (tab === 'world') {
-                body.innerHTML = `<div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i></button>`).join('')}</div>`;
+                body.innerHTML = `<div class="pp-wbar"><span>共 ${WORLD_CARDS.length} 项 · 内容按角色生成</span><button type="button" class="pp-ypill pp-wgen-all">一键生成</button></div><div class="pp-wprog pp-hide"><div class="pp-wprog-bar"><i></i></div><span></span></div><div class="pp-wgrid">${WORLD_CARDS.map(w => `<button type="button" class="pp-wc" data-k="${w.k}"><div><b>${w.name}</b><span>${w.sub}</span></div><i class="pp-wc-ic">${WORLD_ICON[w.k]}</i><em class="pp-wc-st"></em></button>`).join('')}</div>`;
                 body.querySelectorAll('.pp-wc').forEach(b => b.addEventListener('click', () => openWorldCard(p, b.dataset.k)));
+                bindWorldAll(p, body);
             } else {
                 drawSettingTab(p, body);
             }
@@ -79,11 +88,12 @@ function openPerson(id) {
 function worldItems(k, arr) {
     arr = arr || [];
     const t = x => `<time>${esc(x.time || '')}</time>`;
-    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b></div>${t(x)}</div>`).join('')}</div>`;
+    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b>${x.site ? `<small>${esc(x.site)}</small>` : ''}</div>${t(x)}</div>`).join('')}</div>`;
     if (k === 'spend') return `<div class="pp-card">${arr.map(x => { const a = String(x.amount || ''); const plus = /^\+/.test(a); return `<div class="pp-wl"><div class="pp-wl-m"><b>${esc(x.item || '')}</b><small>${esc(x.time || '')}</small></div><span class="pp-amt ${plus ? 'pp-plus' : ''}">${esc(a)}</span></div>`; }).join('')}</div>`;
     if (k === 'loc') return `<div class="pp-tl">${arr.map(x => `<div class="pp-tl-i"><i></i><div><b>${esc(x.place || '')}</b><small>${esc([x.time, x.note].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>`;
     if (k === 'note') return arr.map(x => `<div class="pp-card pp-note"><b>${esc(x.title || '')}</b><p>${esc(x.content || '')}</p>${t(x)}</div>`).join('');
     if (k === 'mail') return arr.map(x => `<div class="pp-card pp-mail"><div class="pp-mail-h"><b>${esc(x.from || '')}</b>${t(x)}</div><div class="pp-mail-s">${esc(x.subject || '')}</div><p>${esc(x.content || '')}</p></div>`).join('');
+    const v142 = worldItems142(k, arr); if (v142) return v142;
     if (k === 'mood') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl pp-mood"><div class="pp-wl-m"><b>${esc(x.mood || '')}<em>${esc(String(x.score == null ? '' : x.score))}</em></b><div class="pp-bar"><i style="width:${clamp(+x.score || 0, 0, 100)}%"></i></div><p>${esc(x.text || '')}</p></div>${t(x)}</div>`).join('')}</div>`;
     return '';
 }
@@ -221,7 +231,7 @@ function drawSettingTab(p, body) {
     body.innerHTML = `<div class="pp-st">
 <h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
-<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>`}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
+<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
     body.querySelectorAll('input[data-fl]').forEach(i => i.addEventListener('change', async () => {
         const k = i.dataset.fl, on = i.checked;
@@ -247,6 +257,8 @@ function settingItem(p, k, pg) {
     if (k === 'tmode') return actionSheet([['real', '现实时间（按所在地区的真实时间走）'], ['story', '跟剧情时间（按酒馆剧情里写的时间）']].map(([v, n]) => ({ label: (timeMode() === v ? '✓ ' : '') + n, fn: () => { S().timeMode = v; saveSettings(); reTab(); toast('时间模式：' + (v === 'real' ? '现实时间' : '跟剧情时间')); } })));
     if (k === 'tz') return openTzPage(reTab);
     if (k === 'skin') return openSkinPage(p, reTab);
+    if (k === 'tone') return openTonePick(p, reTab);
+    if (k === 'hs') return openHsPick(p, reTab);
     if (k === 'memsys') return openMemPage(reTab);
     if (k === 'mem') return openMemory(p);
     if (k === 'event') return openEvents(p);
