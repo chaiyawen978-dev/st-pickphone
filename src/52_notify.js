@@ -65,6 +65,7 @@ function headsUp(n, sound, hsKey) {
 }
 function openNotif(n) {
     if (n.kind === 'bday') return openBirthdays();
+    if (n.kind === 'mo') { D.moNew = false; saveData(); return openMoments(); }
     const c = n.cid && findChat(n.cid); if (!c) return;
     if (viewingChat(c.id)) return;
     if (D.contacts && !c.group && !(c.log && c.log.length)) return openPerson(c.id);
@@ -72,28 +73,110 @@ function openNotif(n) {
 }
 
 /* 下拉通知栏 */
+// 1.4.3 像真手机一样：手指从屏幕顶部往下拉，面板跟着手指走；松手时拉过一定距离（或往下甩）就展开，不够就弹回去；
+// 展开后在面板上往上滑，面板跟着手指收回，松手时决定收起还是弹回。触屏用 touch 事件（安卓 WebView 都支持），鼠标用 pointer 事件。
 function shadeDot() { if (!root) return; const p = root.querySelector('.pp-shade-pull'); if (p) p.classList.toggle('pp-on', !!(D && D.notifNew)); }
+const SH_TOP = 28;           // 从屏幕最上沿多少像素内开始下拉
+let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
+function shadeEl() { return root && root.querySelector('.pp-shade'); }
+function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
+// 按 0-1 的进度摆放面板和背后的暗层（拖动时不要动画）
+function shadeSet(sh, p, h, prog) {
+    prog = clamp(prog, 0, 1);
+    p.style.transition = 'none'; sh.style.transition = 'none';
+    p.style.transform = `translateY(${Math.round((prog - 1) * h - (prog < 1 ? 8 * (1 - prog) : 0))}px)`;
+    sh.style.background = `rgba(0, 0, 0, ${(0.35 * prog).toFixed(3)})`;
+    sh.dataset.prog = prog.toFixed(2);
+}
+// 松手：带动画走到展开 / 收起
+function shadeSettle(sh, p, open) {
+    p.style.transition = ''; sh.style.transition = '';
+    void p.offsetHeight;   // 先让动画属性生效，再改位置，才会有过渡
+    p.style.transform = ''; sh.style.background = '';
+    delete sh.dataset.prog;
+    if (open) { sh.classList.add('pp-in'); return; }
+    sh.classList.remove('pp-in');
+    setTimeout(() => { if (!sh.classList.contains('pp-in')) sh.remove(); }, 300);
+}
+function shadeBegin(y, mode) {
+    let sh = shadeEl();
+    if (mode === 'open') { if (sh) return false; sh = openShade({ drag: true }); if (!sh) return false; }
+    else if (!sh || !sh.classList.contains('pp-in')) return false;
+    const p = sh.querySelector('.pp-sh-p');
+    shDrag = { sh, p, h: shadeH(p), y0: y, last: y, t: Date.now(), v: 0, mode, moved: false, pts: [[y, Date.now()]] };
+    if (mode === 'open') shadeSet(sh, p, shDrag.h, 0);
+    return true;
+}
+function shadeMove(y) {
+    const d = shDrag; if (!d) return;
+    const now = Date.now();
+    d.pts.push([y, now]); while (d.pts.length > 2 && now - d.pts[0][1] > 100) d.pts.shift();   // 最近 0.1 秒的手指轨迹，用来算松手时的速度
+    d.last = y; d.t = now;
+    const dy = y - d.y0;
+    if (Math.abs(dy) > 4) d.moved = true;
+    d.cur = y;
+    if (d.mode === 'open') shadeSet(d.sh, d.p, d.h, dy / d.h);
+    else shadeSet(d.sh, d.p, d.h, 1 + Math.min(0, dy) / d.h);
+}
+function shadeEnd() {
+    const d = shDrag; shDrag = null; if (!d) return false;
+    const a = d.pts[0], b = d.pts[d.pts.length - 1];
+    d.v = a && b && b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) : 0;   // 像素/毫秒，往下为正
+    if (Date.now() - d.t > 120) d.v = 0;   // 停住一会儿再松手：不算甩
+    const dy = (d.cur == null ? d.last : d.cur) - d.y0;
+    if (d.mode === 'open') {
+        const open = d.v > 0.45 || (d.v > -0.3 && dy > Math.min(90, d.h * 0.3));
+        shadeSettle(d.sh, d.p, open);
+        if (open) shadeOpened();
+    } else {
+        if (!d.moved) { shadeSettle(d.sh, d.p, true); return false; }
+        const close = d.v < -0.45 || (d.v < 0.3 && -dy > Math.min(80, d.h * 0.25));
+        shadeSettle(d.sh, d.p, !close);
+    }
+    return d.moved;
+}
 function mountShade() {
     if (!root || root.querySelector('.pp-shade-pull')) return;
     const scr = root.querySelector('.pp-screen');
     const pull = el('<div class="pp-shade-pull" role="button" aria-label="下拉查看通知"><i></i></div>');
     scr.appendChild(pull);
-    let sy = null, moved = false;
-    pull.addEventListener('pointerdown', e => { if (root.classList.contains('pp-mini')) return; sy = e.clientY; moved = false; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-    pull.addEventListener('pointermove', e => { if (sy == null) return; if (e.clientY - sy > 36 && !moved) { moved = true; sy = null; openShade(); } });
-    const end = () => { sy = null; };
-    pull.addEventListener('pointerup', end); pull.addEventListener('pointercancel', end);
-    pull.addEventListener('click', () => { if (!moved) openShade(); moved = false; });
-    // 触摸：从屏幕最上沿往下拉（部分 WebView 不发 pointer 事件）
-    let ty = null;
-    scr.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length !== 1 || root.classList.contains('pp-mini')) { ty = null; return; } const r = scr.getBoundingClientRect(); ty = t.clientY - r.top < 26 ? t.clientY : null; }, { passive: true });
-    scr.addEventListener('touchmove', e => { if (ty == null) return; const t = e.touches[0]; if (t && t.clientY - ty > 50) { ty = null; openShade(); } }, { passive: true });
+    const mini = () => root.classList.contains('pp-mini');
+    let lastTouch = 0, swallow = false;
+    // 触摸：从顶部（或下拉把手）按下，手指往下走面板就跟着出来
+    let ty = null, armed = false;
+    scr.addEventListener('touchstart', e => {
+        lastTouch = Date.now(); armed = false; ty = null;
+        if (e.touches.length !== 1 || mini() || shadeEl()) return;
+        const t = e.touches[0]; const r = scr.getBoundingClientRect();
+        if (t.clientY - r.top < SH_TOP || pull.contains(e.target)) { ty = t.clientY; }
+    }, { passive: true });
+    scr.addEventListener('touchmove', e => {
+        lastTouch = Date.now();
+        const t = e.touches[0]; if (!t) return;
+        if (shDrag && shDrag.mode === 'open') { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); return; }
+        if (ty == null || armed) return;
+        if (t.clientY - ty > 6) { armed = true; if (shadeBegin(ty, 'open')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
+        else if (ty - t.clientY > 10) ty = null;   // 往上划：不是下拉
+    }, { passive: false });
+    const tEnd = () => { lastTouch = Date.now(); ty = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
+    scr.addEventListener('touchend', tEnd, { passive: true });
+    scr.addEventListener('touchcancel', tEnd, { passive: true });
+    // 鼠标（电脑上）：按住下拉把手往下拖
+    let my = null;
+    pull.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || mini() || shadeEl()) return; my = e.clientY; try { pull.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+    pull.addEventListener('pointermove', e => { if (my == null) return; if (!shDrag) { if (e.clientY - my > 4) shadeBegin(my, 'open'); else return; } shadeMove(e.clientY); });
+    const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
+    pull.addEventListener('pointerup', pEnd); pull.addEventListener('pointercancel', pEnd);
+    // 轻点把手：直接展开
+    pull.addEventListener('click', () => { if (swallow || shadeEl()) { swallow = false; return; } openShade(); });
     shadeDot();
 }
-function openShade() {
-    if (!root || !D) return;
-    const scr = root.querySelector('.pp-screen'); if (scr.querySelector('.pp-shade')) return;
-    D.notifNew = false; saveData(); shadeDot();
+// 展开以后：小红点清掉
+function shadeOpened() { if (!D) return; D.notifNew = false; saveData(); shadeDot(); }
+function openShade(opt) {
+    opt = opt || {};
+    if (!root || !D) return null;
+    const scr = root.querySelector('.pp-screen'); if (scr.querySelector('.pp-shade')) return null;
     const d = zParts();
     const sh = el(`<div class="pp-shade"><div class="pp-sh-p"><div class="pp-sh-top"><b class="pp-sh-clock">${nowHM()}</b><span>${d.mo}月${d.d}日 星期${'日一二三四五六'[d.wd] || ''}</span></div><div class="pp-sh-hd"><span>通知</span><button type="button" class="pp-sh-clr">清除</button></div><div class="pp-sh-list"></div><button type="button" class="pp-sh-grip" aria-label="收起"><i></i></button></div></div>`);
     scr.appendChild(sh);
@@ -103,17 +186,36 @@ function openShade() {
         list.innerHTML = L.length ? L.map((n, i) => `<button type="button" class="pp-sh-i ${n.care ? 'pp-sh-ci' : ''} ${n.mute ? 'pp-sh-mi' : ''}" data-i="${i}">${notifAv(n)}<div class="pp-sh-m"><div class="pp-sh-t"><b>${esc(n.title)}</b>${notifTag(n)}<time>${esc(n.tm || '')}</time></div><p>${esc(n.n > 1 ? `[${n.n}条] ` + n.text : n.text)}</p></div></button>`).join('') : `<div class="pp-sh-empty">${BELL}<span>没有新通知</span></div>`;
     };
     draw();
-    const shut = () => { sh.classList.remove('pp-in'); setTimeout(() => sh.remove(), 280); };
+    const p = sh.querySelector('.pp-sh-p');
+    const shut = () => { if (shDrag) return; shadeSettle(sh, p, false); };
+    let swallow = false;
     sh.addEventListener('click', e => {
+        if (swallow) { swallow = false; return; }
         if (e.target === sh || e.target.closest('.pp-sh-grip')) return shut();
         if (e.target.closest('.pp-sh-clr')) { D.notifs = []; saveData(); draw(); toast('通知已清除'); return; }
         const b = e.target.closest('.pp-sh-i'); if (!b) return;
         const n = notifsOf()[+b.dataset.i]; shut(); if (n) setTimeout(() => openNotif(n), 200);
     });
-    // 在面板上往上滑收起
-    let sy = null;
-    const p = sh.querySelector('.pp-sh-p');
-    p.addEventListener('touchstart', e => { sy = list.scrollTop <= 0 || !list.contains(e.target) ? e.touches[0].clientY : null; }, { passive: true });
-    p.addEventListener('touchmove', e => { if (sy != null && sy - e.touches[0].clientY > 60) { sy = null; shut(); } }, { passive: true });
-    requestAnimationFrame(() => sh.classList.add('pp-in'));
+    // 面板上往上滑：面板跟着手指收回去（列表能往下滚时先滚列表，滚到底再收）
+    let sy = null, armed = false, lastTouch = 0;
+    const canClose = tg => { if (!list.contains(tg)) return true; return list.scrollHeight - list.clientHeight - list.scrollTop <= 1; };
+    sh.addEventListener('touchstart', e => { lastTouch = Date.now(); armed = false; sy = e.touches.length === 1 && sh.classList.contains('pp-in') && canClose(e.target) ? e.touches[0].clientY : null; }, { passive: true });
+    sh.addEventListener('touchmove', e => {
+        lastTouch = Date.now(); const t = e.touches[0]; if (!t) return;
+        if (shDrag && shDrag.mode === 'close') { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); return; }
+        if (sy == null || armed) return;
+        if (sy - t.clientY > 6) { armed = true; if (shadeBegin(sy, 'close')) { if (e.cancelable) e.preventDefault(); shadeMove(t.clientY); } }
+        else if (t.clientY - sy > 10) sy = null;
+    }, { passive: false });
+    const tEnd = () => { lastTouch = Date.now(); sy = null; if (shDrag && shDrag.mode === 'close') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
+    sh.addEventListener('touchend', tEnd, { passive: true });
+    sh.addEventListener('touchcancel', tEnd, { passive: true });
+    // 鼠标：按住面板往上拖
+    let my = null;
+    p.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || !canClose(e.target) || !sh.classList.contains('pp-in')) return; my = e.clientY; });
+    p.addEventListener('pointermove', e => { if (my == null) return; if (!shDrag) { if (my - e.clientY > 6) { shadeBegin(my, 'close'); try { p.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } } else return; } shadeMove(e.clientY); });
+    const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'close') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
+    p.addEventListener('pointerup', pEnd); p.addEventListener('pointercancel', pEnd);
+    if (!opt.drag) { requestAnimationFrame(() => sh.classList.add('pp-in')); shadeOpened(); }
+    return sh;
 }

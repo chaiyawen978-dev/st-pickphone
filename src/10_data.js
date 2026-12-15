@@ -71,7 +71,14 @@ JSON 格式：
         id: uid(), group: true, name: clip(stripNarr(x.name), 16), members: (Array.isArray(x.members) ? x.members : []).map(m => clip(stripNarr(m), 10)).filter(Boolean).slice(0, 12),
         last: stripNarr(x.last || ''), time: normTime(x.time), log: null,
     })).map(g => gFromGen(g, j.groups.find(x => x && clip(stripNarr(x.name), 16) === g.name), ch));
-    D.contacts = cs; D.groups = gs; saveData();
+    // 1.4.3 重新生成联系人时保留下来的（有聊天记录的）人和群放在最前面，新生成的同名的不要
+    const keep = D.keepChats; delete D.keepChats;
+    if (keep && (keep.c.length || keep.g.length)) {
+        const kn = new Set(keep.c.map(c => c.name)), gn = new Set(keep.g.map(g => g.name));
+        const kUser = keep.c.some(c => c.isUser);
+        D.contacts = [...keep.c, ...cs.filter(c => !kn.has(c.name) && !(kUser && c.isUser))]; D.groups = [...keep.g, ...gs.filter(g => !gn.has(g.name))];
+    } else { D.contacts = cs; D.groups = gs; }
+    saveData();
     return D;
 }
 async function genOneGroup() {
@@ -115,6 +122,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
     if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
+    { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     if (!more) { delete c.memCut; delete c.sums; delete c.sumUpto; delete c.tsrc; }
@@ -222,11 +230,14 @@ async function genMoments() {
     const ch = curChar() || { name: 'TA' };
     const names = (D.contacts || []).map(c => c.name).join('、');
     const j = await llmJSON(baseSystem(), `生成「${ch.name}」手机里朋友圈能看到的 6 条动态：其中 2-3 条是「${ch.name}」自己发的，其余是联系人（${names}）发的。每条带点赞的人和评论（评论是线上文字，可以互相回复）。
+${MO_REAL}
 ${(() => { const r = natJSONRule([ch.name, ...(D.contacts || []).map(c => c.name)].map(n => n === ch.name ? '我' : n)).replace(/「我」/g, `「${ch.name}」`); return r ? r + '\n' : ''; })()}JSON 数组：[{"author":"发布者名字（${ch.name}本人写“${ch.name}”）","text":"正文","image":"配图内容描述，没有配图就写空字符串","time":"MM-DD HH:mm","likes":["点赞人"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}]`, 2600);
     const own = a => (a === ch.name ? '我' : a);
     const arr = (Array.isArray(j) ? j : []).filter(x => x && x.author).map(x => natFixTr({ id: uid(), author: stripNarr(x.author), text: natNorm(x.text), tr: x.tr, image: stripNarr(x.image || ''), time: clip(String(x.time || ''), 16).replace(/…$/, ''), likes: (x.likes || []).map(stripNarr).filter(Boolean), comments: (x.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, own(stripNarr(c.from)))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text) }, own(stripNarr(x.author)))).map(x => ({ ...x, text: stripNarr(x.text) }));
     if (!arr.length) throw new Error('没有生成出朋友圈');
-    D.moments = arr; saveData();
+    // 1.4.3 重新生成朋友圈时，你自己发的和人物主动发的动态保留
+    const keep = Array.isArray(D.moKeep) ? D.moKeep : []; delete D.moKeep;
+    D.moments = [...keep, ...arr]; saveData();
     return arr;
 }
 async function genMomentReplies(post) {
@@ -234,14 +245,20 @@ async function genMomentReplies(post) {
     const allow = visNames(post); if (!allow.length) { post.likes = []; post.comments = []; saveData(); return; }
     const names = allow.join('、');
     const vNote = visNorm(post.vis).m !== 'all' ? `这条朋友圈设置了可见范围（${visText(post.vis)}），只有这些人能看到：${names}。其他人看不到，绝对不要写其他人点赞或评论。\n` : '';
+    const me = ownerName();
+    // 1.4.3 一次生成全部互动（带出现时间），之后按时间陆续显示；不替动态的主人回复（你自己点评论回复）
     const j = await llmJSON(baseSystem(), `${vNote}${ch.isMe ? `「${ch.name}」发了一条朋友圈：` : `${userName()}用「${ch.name}」的手机发了一条朋友圈（大家以为是${ch.name}发的）：`}
 “${post.text}”${post.image ? '（配图：' + post.image + '）' : ''}
-请生成联系人（${names}）在下面的点赞和评论，评论 3-6 条，符合各自的身份和与${ch.name}的关系。
-${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r ? r + '\n' : ''; })()}JSON：{"likes":["名字"],"comments":[{"from":"评论人","to":"","text":"评论"}]}`, 1200);
-    const okN = new Set([...allow, ch.name, ownerName()]);
-    post.likes = (j.likes || []).map(stripNarr).filter(x => x && okN.has(x));
-    post.comments = (j.comments || []).map(c => natFixTr({ from: stripNarr(c.from), to: stripNarr(c.to || ''), text: natNorm(c.text), tr: c.tr }, stripNarr(c.from) === ch.name ? '我' : stripNarr(c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text && okN.has(c.from));
-    saveData();
+写出联系人（只能从这些人里选：${names}）看到后的点赞和评论（评论 2-5 条）。
+${MO_REAL}
+- 不要写「${ch.name}」/「${me}」本人的回复（TA会自己回）。
+- 每个点赞和评论写上它在发布后第几分钟出现（min：0-180 的数字，大多数在 30 分钟内，越亲近越快；回复别人的评论要比那条晚）。
+${(() => { const r = natJSONRule((D.contacts || []).map(c => c.name)); return r ? r + '\n' : ''; })()}JSON：{"likes":[{"name":"名字","min":2}],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论","min":5}]}`, 1200);
+    const okSet = new Set(allow);
+    const fx = moFx(post, j, n => okSet.has(n) && n !== me && n !== ch.name, { t0: post.at || Date.now() });
+    post.likes = fx.likes; post.likeAt = fx.likeAt;
+    post.comments = [...(post.comments || []).filter(c => c.from === me), ...fx.comments];
+    saveData(); moSchedule();
 }
 
 /* 论坛体 */

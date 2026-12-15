@@ -502,6 +502,7 @@
 #pp-root .pp-mo-likes { display: flex; gap: 6px; align-items: flex-start; color: #5b6b8c; padding: 2px 0 4px; }
 #pp-root .pp-mo-likes svg { width: 16px; height: 16px; margin-top: 2px; }
 #pp-root .pp-mo-c { padding: 3px 0; color: #333; line-height: 1.5; border-top: 1px solid #efefef; }
+#pp-root .pp-mo-c[role=button] { cursor: pointer; }
 #pp-root .pp-mo-likes + .pp-mo-c { margin-top: 2px; }
 #pp-root .pp-mo-c:first-child { border-top: 0; }
 #pp-root .pp-mo-c b { color: #5b6b8c; font-weight: 500; }
@@ -1381,6 +1382,11 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-mini .pp-shade-pull { display: none; }
 #pp-root .pp-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; background: rgba(0, 0, 0, 0); transition: background .25s; }
 #pp-root .pp-shade.pp-in { background: rgba(0, 0, 0, .35); }
+/* 1.4.3 下拉跟手：拖动时由脚本逐帧摆放；不让浏览器把下拉当成刷新页面 / 滚动 */
+#pp-root, #pp-root .pp-screen { overscroll-behavior: none; }
+#pp-root .pp-shade { touch-action: none; }
+#pp-root .pp-sh-list { touch-action: pan-y; overscroll-behavior: contain; }
+#pp-root .pp-sh-p { will-change: transform; }
 #pp-root .pp-sh-p { position: absolute; left: 0; right: 0; top: 0; max-height: 82%; display: flex; flex-direction: column; background: #f6f6f8; border-radius: 0 0 24px 24px; padding: 16px 14px 4px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); transform: translateY(-105%); transition: transform .28s cubic-bezier(.3, .7, .3, 1); box-shadow: 0 10px 30px rgba(0, 0, 0, .15); }
 #pp-root .pp-shade.pp-in .pp-sh-p { transform: none; }
 #pp-root .pp-sh-top { display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 10px; }

@@ -12,9 +12,14 @@ function tabChat(page) {
     lazy(box, () => !!D.contacts, () => once('contacts', genContacts), () => drawChatList(box), 'list');
 }
 async function regenContacts() {
-    const ok = await dialog({ title: '重新生成？', text: '会清空现在的联系人、群聊和所有聊天记录，换一批新的。', ok: '重新生成' });
+    const ok = await dialog({ title: '重新生成？', text: '会换一批新的联系人和群聊。已经有聊天记录的人和群会连同聊天记录一起保留，不会删除。', ok: '重新生成' });
     if (!ok) return;
-    D.contacts = null; D.groups = null; D.world = {}; saveData();
+    // 1.4.3 不删聊天记录：聊过的人 / 群原样留下，只换掉没聊过的
+    const has = c => !!(c && Array.isArray(c.log) && c.log.some(x => x && x.t === 'msg'));
+    const kc = (D.contacts || []).filter(has), kg = (D.groups || []).filter(has);
+    const ids = new Set(kc.map(c => c.id)); const w = {}; Object.keys(D.world || {}).forEach(k => { if (ids.has(k) || k === 'owner') w[k] = D.world[k]; });
+    D.keepChats = { c: kc, g: kg };
+    D.contacts = null; D.groups = null; D.world = w; saveData();
     switchTab('chat');
 }
 function drawChatList(box) {
@@ -155,13 +160,28 @@ function openChat(c) {
         load();
         body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
+        // 1.4.3 重新生成聊天记录：绝不删聊天记录。只把最后一段「自动生成的记录」换成新的，
+        // 你发过的消息、对方的回复、之前的记录都保留；最后一段已经有你聊过的内容时，改成接着往后生成
         const regen = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
-            if (!more) { c.log = null; }
-            const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成…'}</div>`);
-            if (more) body.appendChild(tip); else body.innerHTML = intro() + skeleton('chat');
+            let cut = -1;
+            if (!more) {
+                cut = regenFrom(c);
+                if (cut < 0) {
+                    const ok = await dialog({ title: '重新生成聊天记录', text: '最后一段聊天里有你亲自发过的消息，为了不删掉聊天记录，不会覆盖。要接着往后生成一段新的吗？', ok: '接着生成' });
+                    if (!ok) return;
+                    more = true;
+                }
+            }
+            const keep = c.log;
+            if (!more) c.log = keep.slice(0, cut);
+            const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成最后一段…'}</div>`);
+            if (more || c.log.length) { if (!more) draw(); body.appendChild(tip); } else body.innerHTML = intro() + skeleton('chat');
             scroller.scrollTop = scroller.scrollHeight;
-            try { await genChat(c, more); } catch (e) { toast(e.message); }
+            try {
+                if (!more && c.log.length) await genChat(c, true); else await genChat(c, more);
+                if (!more) toast(cut > 0 ? '已重新生成最后一段，之前的聊天记录都保留着' : '已重新生成');
+            } catch (e) { if (!more) c.log = keep; toast(e.message); }
             tip.remove(); draw(); refreshTab();
         });
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
@@ -193,7 +213,7 @@ function openChat(c) {
             delete c.rr;
             const tm = phoneStamp(c);   // 酒馆剧情往前走了会先插一个新的日期/时间条
             if (manual()) {
-                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm, ...item } : { t: 'msg', me: true, from: '我', tm, ...item });
+                c.log.push(asThem ? { t: 'msg', me: false, from: c.name, tm, ...item, u: 1 } : { t: 'msg', me: true, from: '我', tm, ...item, u: 1 });
                 if (!asThem) { bumpIntim(c.id, 'chat'); touchChat(c); }
                 c.last = previewOf(item); c.time = tm; saveData(); draw(); maybeSummarize(c); return;
             }
@@ -238,7 +258,7 @@ function openChat(c) {
             if (c.group && gIsMuted(c, GME)) { toast('你已被禁言'); return; }
             const to = m.me ? '@self' : (c.group ? m.from : c.name);
             const tm = phoneStamp(c);
-            (c.log = c.log || []).push({ t: 'msg', me: true, from: '我', k: 'pat', to, tm });
+            (c.log = c.log || []).push({ t: 'msg', me: true, from: '我', k: 'pat', to, tm, u: 1 });
             delete c.rr; c.last = to === '@self' ? '你拍了拍自己' : `你拍了拍「${dnName(to)}」`; c.time = tm; saveData(); draw();
             const i = c.log.length - 1; const nb = body.querySelectorAll(`.pp-msg.${m.me ? 'pp-r' : 'pp-l'} .pp-av`);
             // 抖动被拍的那个头像（找到最后一个同一人的）

@@ -1,7 +1,13 @@
 /* ---------------- 亲密度解锁的 AI 技能：主动打招呼 / 主动发朋友圈 / 入驻空间 ---------------- */
 const HI_GAP = 3 * 3600e3;      // 多久没聊算「好久没聊」（真实时间）
-const MO_GAP = 12 * 3600e3;     // 同一个人两条自动朋友圈至少隔多久
-const MO_ANY_GAP = 2 * 3600e3;  // 所有人加起来，两条自动朋友圈至少隔多久（偶尔发，不刷屏）
+const MO_GAP = 24 * 3600e3;     // 同一个人两条自动朋友圈至少隔多久（1.4.3：12 小时 → 24 小时）
+const MO_ANY_GAP = 6 * 3600e3;  // 所有人加起来，两条自动朋友圈至少隔多久（1.4.3：2 小时 → 6 小时，省额度）
+// 1.4.3 省额度：TA 主动做的事（主动打招呼、主动发朋友圈）合起来每天最多 BG_DAY 次，两次之间至少隔 BG_GAP；手机没打开时不会自己生成
+const BG_DAY = 6;
+const BG_GAP = 20 * 60e3;
+function bgUse() { const d = D.bgUse; if (d && d.day === dayStart()) return d; return (D.bgUse = { day: dayStart(), n: 0, at: (d && d.at) || 0 }); }
+function bgAllow() { if (!root || root.classList.contains('pp-hidden')) return false; const u = bgUse(); return u.n < BG_DAY && Date.now() - u.at >= BG_GAP; }
+function bgUsed() { const u = bgUse(); u.n++; u.at = Date.now(); saveData(); }
 const RETRY_GAP = 30 * 60e3;    // 生成失败后多久再试
 const SKILL_DESC = { hi: '好久没聊时，TA会主动发消息给你', moment: 'TA会不定时发新的朋友圈', space: 'TA的空间每天自动更新，不用点生成' };
 function skillNeed(k) { const s = SKILLS.find(x => x[0] === k); return s ? s[2] : Infinity; }
@@ -60,8 +66,9 @@ let hiRunning = false;
 async function runGreetings(after) {
     if (hiRunning || !D || !Array.isArray(D.contacts)) return 0;
     const now = Date.now();
-    const due = D.contacts.filter(c => hiDue(c, now)).slice(0, 3);
-    if (!due.length) return 0;
+    const due = D.contacts.filter(c => hiDue(c, now)).sort((a, b) => lastAtOf(a) - lastAtOf(b)).slice(0, 1);   // 1.4.3 一次只一个人（以前一次最多 3 个）
+    if (!due.length || !bgAllow()) return 0;
+    bgUsed();
     hiRunning = true; const key = DKEY; let n = 0;
     try {
         for (const c of due) {
@@ -93,7 +100,9 @@ async function genAutoMoment(p) {
 ${pc ? pc + '\n' : ''}${fitRule()}
 写出这条朋友圈：是TA此刻真的会发的——TA自己的生活、正在忙的事、心情或见闻，口吻完全是TA的；可以隐约和「${ch.name}」或最近剧情有关，但别直白；正文 10-80 字；可以有一张配图（写配图里是什么），没有就写空字符串。
 再写看到这条动态的人的点赞和 0-4 条评论${others.length ? `（点赞、评论的人只能从这些人里选：${others.join('、')}）` : '（没有其他人就都留空）'}；评论是线上文字，可以互相回复，「${p.name}」也可以回复评论。不要替「${ch.name}」点赞或评论。
-${(() => { const r = natJSONRule([p.name, ...others]); return r ? r + '\n' : ''; })()}JSON：{"text":"正文","image":"","likes":["名字"],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论"}]}`, 1200, modelOf(p));
+${MO_REAL}
+- 每个点赞和评论写上它在发布后第几分钟出现（min：0-180，大多数在 30 分钟内；回复要比被回复的那条晚）。
+${(() => { const r = natJSONRule([p.name, ...others]); return r ? r + '\n' : ''; })()}JSON：{"text":"正文","image":"","likes":[{"name":"名字","min":3}],"comments":[{"from":"评论人","to":"被回复的人，没有就空字符串","text":"评论","min":6}]}`, 1200, modelOf(p));
     const o = Array.isArray(j) ? j[0] : j;
     const fx = natFixTr({ text: natNorm((o && o.text) || ''), tr: o && o.tr }, p.name);
     const text = stripNarr(fx.text);
@@ -101,14 +110,16 @@ ${(() => { const r = natJSONRule([p.name, ...others]); return r ? r + '\n' : '';
     const ok = new Set([...others, p.name]);
     const post = {
         id: uid(), author: p.name, text, ...(fx.tr ? { tr: fx.tr } : {}), image: stripNarr((o && o.image) || ''), time: momentTime(timeMode() === 'story' ? storyDate() : null), at: Date.now(), auto: true,
-        likes: ((o && o.likes) || []).map(stripNarr).filter(x => x && ok.has(x) && x !== p.name),
-        comments: ((o && o.comments) || []).map(c => natFixTr({ from: stripNarr(c && c.from), to: stripNarr((c && c.to) || ''), text: natNorm(c && c.text), tr: c && c.tr }, stripNarr(c && c.from))).map(c => ({ ...c, text: stripNarr(c.text) })).filter(c => c.from && c.text && ok.has(c.from)),
+        likes: [], comments: [],
     };
+    // 1.4.3 互动按时间陆续出现
+    const mf = moFx(post, o, n => ok.has(n), { t0: post.at });
+    post.likes = mf.likes.filter(x => x !== p.name); post.likeAt = mf.likeAt; post.comments = mf.comments;
     D.moments = [post, ...(D.moments || [])];
     D.moLast = D.moLast || {}; D.moLast[p.id] = post.at;
     if (D.moFail) delete D.moFail[p.id];
     D.moNew = true; D.moAutoAt = post.at;
-    saveData();
+    saveData(); moSchedule();
     return post;
 }
 // 每次最多一个人发一条：挑最久没发的那位
@@ -117,7 +128,8 @@ async function runAutoMoments(after) {
     const now = Date.now();
     if (now - (D.moAutoAt || 0) < MO_ANY_GAP) return null;
     const p = D.contacts.filter(x => moDue(x, now)).sort((a, b) => lastPostAt(a) - lastPostAt(b))[0];
-    if (!p) return null;
+    if (!p || !bgAllow()) return null;
+    bgUsed();
     const key = DKEY;
     try { const post = await once('automo', () => genAutoMoment(p)); if (after && DKEY === key) after(post); return post; }
     catch (e) { console.warn('[捡手机] 自动朋友圈', e); D.moFail = D.moFail || {}; D.moFail[p.id] = Date.now(); saveData(); return null; }

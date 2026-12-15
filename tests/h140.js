@@ -9,6 +9,7 @@ const setup = () => {
   __ES.st_pickphone = Object.assign(__ES.st_pickphone || {}, { lock: false, splash: false, sound: true });
   // 固定 context（这样测试里可以往酒馆聊天追加消息）
   const c0 = window.SillyTavern.getContext(); window.SillyTavern.getContext = () => c0; window.__c0 = c0;
+  window.__ppMoSpeed = window.__ppMoSpeed || 60;   // 1.4.3 朋友圈互动按时间陆续出现：测试里加速 60 倍
   const m = window.__ppMock; window.__replies = []; window.__R = []; window.__mo = [];
   window.__ppMock = async (sys, u, ov) => {
     if (/【母语识别】/.test(u)) return '{"native":"中文","sure":true}';

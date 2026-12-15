@@ -7,7 +7,7 @@ const { launch, ok } = require('./h140');
   await p.evaluate(() => { const c0 = window.SillyTavern.getContext(); window.SillyTavern.getContext = () => c0; });
   await p.$eval('#pp-wand', e => e.click()); await p.waitForSelector('.pp-layer .pp-dlg'); await p.waitForTimeout(300);
   const cl = await p.$eval('.pp-layer .pp-dlg', e => e.textContent);
-  ok(/v1\.4\.2/.test(cl) && /一键生成/.test(cl) && /论坛/.test(cl) && /弹窗样式/.test(cl) && /提示音/.test(cl), '打开后弹出当前版本（1.4.2）更新说明');
+  ok(/v1\.4\.3/.test(cl) && /亲密度/.test(cl) && /朋友圈/.test(cl) && /通知栏/.test(cl) && /自动同步/.test(cl) && /不再删聊天记录/.test(cl) && /省额度/.test(cl) && /背景/.test(cl), '打开后弹出当前版本（1.4.3）更新说明');
   await H.shot('t140-changelog');
   await p.tap('.pp-layer .pp-dlg-ok'); await p.waitForSelector('.pp-ci[data-id]'); await p.waitForTimeout(300);
   // 夜间模式

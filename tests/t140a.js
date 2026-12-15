@@ -124,6 +124,7 @@ const { launch, ok } = require('./h140');
   ok(/部分可见（老周）/.test(await p.$eval(top + ' .pp-vis-v', e => e.textContent)), '回到发圈页显示「部分可见（老周）」');
   await p.tap(top + ' .pp-pub'); await p.waitForFunction(() => window.__mo.length >= 1); await p.waitForTimeout(700);
   ok(await p.evaluate(() => /只有这些人能看到：老周/.test(window.__mo[0])), '生成互动时只让能看到的人参与');
+  await p.waitForFunction(t => /沈队威武/.test((document.querySelector(t + ' .pp-mo') || {}).textContent || ''), top, { timeout: 5000 }).catch(() => {});   // 1.4.3 互动陆续出现
   const mo = await p.$eval(top + ' .pp-mo', e => ({ t: e.textContent, vis: (e.querySelector('.pp-mo-vis') || {}).textContent || '' }));
   ok(/部分可见/.test(mo.vis), '动态上显示可见范围 ' + mo.vis);
   ok(/沈队威武/.test(mo.t) && !/早点回家/.test(mo.t) && !/妈/.test(mo.t.replace(/结案了.*?奶茶/, '')), '看不到的人（妈）不会点赞评论');

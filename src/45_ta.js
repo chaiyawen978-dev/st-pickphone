@@ -92,7 +92,8 @@ function openIntimacy(p) {
     if (!p) return;
     push(pg => {
         pg.classList.add('pp-gray');
-        const me = isOwnerP(p) || p.isUser ? { isUser: true, name: userName() } : { owner: true, name: ownerName() };
+        // 1.4.3 一边是TA，另一边是你：看机主时另一边是「你」（酒馆里的用户），其余联系人另一边都是机主（登自己的号时机主就是你）
+        const me = isOwnerP(p) ? { isUser: true, name: userName() } : { owner: true, name: ownerName() };
         const left = isOwnerP(p) ? { owner: true, name: pName(p) } : p;
         const task = (n, sub, x, max) => `<div class="pp-it-task"><b>${n}</b><small>${sub}</small><div class="pp-it-row"><div class="pp-it-bar"><i style="width:${Math.min(100, x / max * 100)}%"></i></div><em>${Math.min(x, max)} / ${max}</em></div></div>`;
         const draw = () => {

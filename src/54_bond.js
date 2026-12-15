@@ -27,6 +27,8 @@ function applyChatBg(pg, c) {
     if (k) { pg.style.removeProperty('--pp-chatbg'); pg.classList.add('pp-dyn', 'pp-dyn-' + k); }
     else if (v) pg.style.setProperty('--pp-chatbg', v);
     else pg.style.removeProperty('--pp-chatbg');
+    // 1.4.3 设了背景：日间、夜间都显示（夜间只加一层暗色）；没设背景：夜间用纯深色底
+    pg.classList.toggle('pp-hasbg', !!v);
 }
 function reBg(id) { stack.forEach(e => { if (e.el._chatId && (!id || e.el._chatId === id)) { const c = findChat(e.el._chatId); if (c) applyChatBg(e.el, c); } }); }
 function bgThumb(v, extra) { const k = dynKey(v); return k ? `class="pp-bg-i pp-dyn pp-dyn-${k} ${extra || ''}"` : `class="pp-bg-i ${extra || ''}" style="background:${v}"`; }
@@ -119,7 +121,7 @@ function openAlbum(p) {
         const who = x => x.by === 'me' ? ownerName() : dn(p);
         const draw = () => {
             const a = albumSync(p).slice().reverse();
-            pg.innerHTML = `${header('共同相册', { right: `<button type="button" class="pp-ib pp-alb-add" aria-label="添加照片">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-alb-hd">${avatarHTML({ owner: true, name: ownerName() }, 'pp-av38')}<i>${I.heartF}</i>${avatarHTML(p, 'pp-av38')}<span>和「${esc(dn(p))}」的共同相册 · ${a.length} 张</span></div>${a.length ? `<div class="pp-alb-grid">${a.map(x => `<button type="button" class="pp-alb-i" data-id="${esc(x.id)}">${photoHTML(x, 'pp-alb-ph')}</button>`).join('')}</div>` : `<div class="pp-wempty">${EMPTY_IC}<b>相册还是空的</b><span>聊天里互发的照片会自动收进来，也可以点右上角 + 上传</span></div>`}<input type="file" accept="image/*" class="pp-alb-file" hidden></div>`;
+            pg.innerHTML = `${header('共同相册', { right: `<button type="button" class="pp-ib pp-alb-add" aria-label="添加照片">${I.plus}</button>` })}<div class="pp-scroll"><div class="pp-alb-hd">${avatarHTML({ owner: true, name: ownerName() }, 'pp-av38')}<i>${I.heartF}</i>${avatarHTML(isOwnerP(p) ? { isUser: true, name: userName() } : p, 'pp-av38')}<span>和「${esc(dn(p))}」的共同相册 · ${a.length} 张</span></div>${a.length ? `<div class="pp-alb-grid">${a.map(x => `<button type="button" class="pp-alb-i" data-id="${esc(x.id)}">${photoHTML(x, 'pp-alb-ph')}</button>`).join('')}</div>` : `<div class="pp-wempty">${EMPTY_IC}<b>相册还是空的</b><span>聊天里互发的照片会自动收进来，也可以点右上角 + 上传</span></div>`}<input type="file" accept="image/*" class="pp-alb-file" hidden></div>`;
             bindBack(pg);
             const fi = pg.querySelector('.pp-alb-file');
             const add = (src, cap) => { albumOf(p.id).push({ id: uid(), src: src || '', cap: cap || '照片', by: 'me', at: Date.now(), date: tlDate(), from: 'up' }); tlAdd(p.id, 'album', '在共同相册里放了一张照片', cap || ''); saveData(); draw(); toast('已放进共同相册'); };

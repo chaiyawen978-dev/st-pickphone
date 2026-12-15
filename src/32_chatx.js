@@ -6,6 +6,20 @@ function rrOk(c) {
     if (!r || !Array.isArray(r.vers) || !r.vers.length || !(r.at > 0) || r.at >= log.length) return false;
     return log.slice(r.at).every(x => x.t === 'msg' && !x.me);
 }
+// 1.4.3 「重新生成聊天记录」能换掉的部分：最后一批自动生成的记录（每次生成一批，g = 批次号）的起点；
+// 最后面是你发的消息 / 对方的回复 / 带入的剧情等（没有 g）就返回 -1，不覆盖。
+// 没有标记的旧记录：整段里你一条都没发过（全是自动生成的）才能整段换，否则 -1
+function regenFrom(c) {
+    const log = c.log || []; if (!log.length) return 0;
+    if (log.some(x => x.g)) {
+        const last = log[log.length - 1].g; if (!last) return -1;
+        let i = log.length; while (i > 0 && log[i - 1].g === last) i--;
+        return log.slice(i).some(x => x.t === 'msg') ? i : -1;
+    }
+    if (personEdit(c).kind === 'manual') return -1;
+    const mine = log.some(x => x.t === 'msg' && (x.u || x.st || x.hi || x.k === 'gift' || x.k === 'call' || (x.me && TAGK.indexOf(x.k) >= 0)));
+    return mine ? -1 : 0;
+}
 function rrSet(c, batch) { c.rr = { at: c.log.length - batch.length, vers: [jclone(batch)], i: 0 }; }
 function chatLast(c) {
     const m = [...(c.log || [])].reverse().find(x => x.t === 'msg');

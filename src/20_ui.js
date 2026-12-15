@@ -128,7 +128,7 @@ function mount() {
     bindTapFallback();
     try { mountShade(); } catch (e) { /* ignore */ }
     try { bindDarkGesture(); applyLook(); } catch (e) { /* ignore */ }
-    const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
+    const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); try { if (D && !root.classList.contains('pp-hidden') && moTick()) stack.forEach(e => { if (e.el._moDraw) e.el._moDraw(true); }); } catch (e) { /* ignore */ } };   // 1.4.3 到点的朋友圈互动进通知栏（不调用 API）
     tick(); setInterval(tick, 20000);
     window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
     return root;
@@ -234,6 +234,7 @@ async function open(opt) {
     const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
     const ch = curChar();
     await loadData();
+    try { syncSoon('open'); moTick(); moSchedule(); } catch (e) { /* ignore */ }   // 1.4.3 打开手机时补上没同步的酒馆剧情
     try { await wiPreload(); } catch (e) { /* ignore */ }
     try { await stWarm(); } catch (e) { /* ignore */ }
     natBoot();   // 第一次打开：识别机主是不是外国人（双语翻译）

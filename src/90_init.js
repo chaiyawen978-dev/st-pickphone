@@ -32,6 +32,8 @@ function hookST() {
             ppHooked = true;
             if (E.APP_READY) eventSource.on(E.APP_READY, ppUI);
             if (E.CHAT_CHANGED) eventSource.on(E.CHAT_CHANGED, () => { try { onCharChanged(); } catch (e) { ppErr('切换角色', e); } });
+            // 1.4.3 酒馆剧情往前走（收到 / 发出 / 重新生成 / 切换 / 编辑 / 删除）：自动同步进手机，不调用 API
+            try { hookSync(eventSource, E); } catch (e) { console.warn('[捡手机] 剧情同步', e); }
         }
     } catch (e) { /* 酒馆还没就绪，稍后再试 */ }
 }
@@ -52,7 +54,7 @@ function addFab() {
 }
 // 拿不到酒馆事件（部分改版酒馆）时：每 3 秒看一下是不是换了角色
 let pollT = 0;
-function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); } catch (e) { /* ignore */ } }, 3000); }
+function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
     window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr };

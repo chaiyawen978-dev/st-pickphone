@@ -25,10 +25,11 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成${visTag(m)}</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成${visTag(m)}</span><button type="button" class="pp-mo-dots">··</button></div>${(() => { const lk = moLikes(m), cs = moComments(m); return lk.length || cs.length ? `<div class="pp-mo-fb">${lk.length ? `<div class="pp-mo-likes">${I.heart}<span>${lk.map(esc).join('，')}</span></div>` : ''}${cs.map(c => `<div class="pp-mo-c" role="button" data-ci="${(m.comments || []).indexOf(c)}"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''; })()}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
-        pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
+        pg._moDraw = quiet => { if (!quiet) { D.moNew = false; saveData(); } draw(); };
+        try { moTick(); } catch (e) { /* ignore */ } moSchedule();
         const auto = () => runAutoMoments(() => { if (box.isConnected) pg._moDraw(); });
         const run = () => lazy(box, () => !!D.moments, () => once('moments', genMoments), () => { draw(); auto(); }, 'list');
         if (D.moNew) { D.moNew = false; saveData(); }
@@ -46,10 +47,24 @@ function openMoments() {
             actionSheet([
                 ...(mine ? [{ label: '修改可见范围（' + visText(m.vis) + '）', fn: () => openVisPick(m.vis, v => { m.vis = v; saveData(); draw(); toast('可见范围：' + visText(v)); }) }] : []),
                 { label: liked ? '取消赞' : '赞', fn: () => { if (liked) m.likes = m.likes.filter(x => x !== me); else { m.likes.push(me); bump(); } saveData(); draw(); } },
-                { label: '评论', fn: async () => { const r = await dialog({ title: '评论', fields: [{ k: 'v', ph: '说点什么' }], ok: '发送' }); if (!r || !r.v) return; m.comments.push({ from: me, to: '', text: r.v }); bump(); saveData(); draw(); } },
+                { label: '评论', fn: async () => { const r = await dialog({ title: '评论', fields: [{ k: 'v', ph: '说点什么' }], ok: '发送' }); if (!r || !r.v) return; const mc = { from: me, to: '', text: r.v, at: Date.now() }; m.comments.push(mc); bump(); saveData(); draw(); moReplyBack(m, mc); } },
             ]);
         });
-        pg.querySelector('.pp-m-re').addEventListener('click', () => { D.moments = null; run(); });
+        // 1.4.3 点别人的评论：回复TA，TA过一会儿会回你
+        const moReplyBack = (m, mc) => {
+            const p = moReplyTarget(m, mc); if (!p) return;
+            once('moreply:' + m.id, () => genMoReply(m, mc, p)).then(() => { if (box.isConnected) draw(); }).catch(e => console.warn('[捡手机] 朋友圈回复', e));
+        };
+        box.addEventListener('click', async e => {
+            const cEl = e.target.closest('.pp-mo-c'); if (!cEl) return;
+            const m = (D.moments || []).find(x => x.id === cEl.closest('.pp-mo').dataset.id); if (!m) return;
+            const c = (m.comments || [])[+cEl.dataset.ci]; const me = ownerName(); if (!c || c.from === me) return;
+            const r = await dialog({ title: '回复' + dnName(c.from), fields: [{ k: 'v', ph: '回复' + dnName(c.from) }], ok: '发送' }); if (!r || !r.v) return;
+            const mc = { from: me, to: c.from, text: r.v, at: Date.now() }; m.comments.push(mc);
+            const au = m.author === (curChar() || {}).name || m.author === '我' ? personById('owner') : personByName(m.author); if (au && au.id) bumpIntim(au.id, 'mo');
+            saveData(); draw(); moReplyBack(m, mc);
+        });
+        pg.querySelector('.pp-m-re').addEventListener('click', () => { D.moKeep = (D.moments || []).filter(m => m && (m.mine || m.vis || m.auto)); D.moments = null; run(); });
         pg.querySelector('.pp-m-add').addEventListener('click', () => openPostMoment(draw));
     });
 }
@@ -71,7 +86,7 @@ function openPostMoment(after) {
         pg.querySelector('.pp-pub').addEventListener('click', async () => {
             const text = pg.querySelector('.pp-big-ta').value.trim();
             if (!text && !img) return toast('说些什么吧');
-            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: msgHM(), likes: [], comments: [], vis };
+            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: msgHM(), likes: [], comments: [], vis, mine: 1, at: Date.now() };
             D.moments = [post, ...(D.moments || [])]; saveData();
             pop(); after && after(); toast('发布成功', true);
             if (type === 'ai' && !visNames(post).length) { toast(vis.m === 'self' ? '仅自己可见，不会有人看到和互动' : '没有能看到这条动态的人'); return; }

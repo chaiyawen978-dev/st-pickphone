@@ -28,6 +28,11 @@ def gen(css):
         res = []
         bgw = bg.split()[0] if bg else ''
         yellow = any(y in bg for y in ('#fbe14b', '#fde55b', '#ffe', '#fbe', '#fde', '#f7d', '#ffd', '#fce'))
+        # 1.4.3 浅色的彩色底（淡黄 / 淡粉 / 淡蓝……）上保持深色字，不然夜间会变成白字配浅底看不清
+        if not yellow and re.fullmatch(r'#[0-9a-f]{6}|#[0-9a-f]{3}', bgw or '') and bgw not in LIGHT_BG:
+            h = bgw[1:]; h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+            r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+            if 0.2126 * r + 0.7152 * g + 0.0722 * b > 190 and max(r, g, b) - min(r, g, b) > 8: yellow = True
         if bgw in LIGHT_BG:
             res.append('background-color: ' + ('#2a2a2c' if bgw not in ('#fff', '#ffffff', 'white') else '#1c1c1e') + ' !important; background-image: none')
         if bgw in ('#1b1b1b', '#111', '#222', '#1a1a1a'):
@@ -62,10 +67,37 @@ EXTRA = '''
 #pp-root.pp-dark .pp-homebar, #pp-root.pp-dark .pp-home-ind { background-color: #555 !important; }
 #pp-root.pp-dark .pp-st-r .pp-chev svg, #pp-root.pp-dark .pp-ml-i svg { color: #ddd; }
 #pp-root.pp-dark .pp-bb, #pp-root.pp-dark .pp-mgift { color: #222; }
-#pp-root.pp-dark .pp-chatpage { --pp-chatbg: #1c1c1e !important; }
+#pp-root.pp-dark .pp-chatpage:not(.pp-hasbg) { --pp-chatbg: #1c1c1e !important; }
+#pp-root.pp-dark .pp-chatpage.pp-hasbg, #pp-root.pp-dark .pp-chatpage.pp-dyn { box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, .45); }
+#pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-hd, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-hd { background: rgba(28, 28, 30, .55) !important; }
+#pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-mn, #pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-mrow time, #pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-recall, #pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-gen-tip, #pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-typing, #pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-rd,
+#pp-root.pp-dark .pp-chatpage.pp-dyn .pp-mn, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-mrow time, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-recall, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-gen-tip, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-typing, #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-rd { color: rgba(255, 255, 255, .82) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+#pp-root.pp-dark .pp-rd, #pp-root.pp-dark .pp-rd.pp-rd-y { color: #8e8e93; }
+#pp-root.pp-dark .pp-chip:not(.pp-on) { border-color: #4a4a4e !important; }
+#pp-root.pp-dark .pp-chip.pp-on:not(.pp-dark) { color: #222 !important; }
+#pp-root.pp-dark .pp-ep .pp-chip.pp-on.pp-dark, #pp-root.pp-dark .pp-chip.pp-on.pp-dark { background-color: rgba(255, 255, 255, .12) !important; border-color: #f2f2f2 !important; color: #fff !important; }
+#pp-root.pp-dark .pp-tab span { color: #9a9a9f; } #pp-root.pp-dark .pp-tab.pp-on span { color: #f2f2f2; }
+#pp-root.pp-dark .pp-mo-n, #pp-root.pp-dark .pp-mo-dots, #pp-root.pp-dark .pp-mo-likes, #pp-root.pp-dark .pp-mo-c b { color: #9fb3dc !important; }
+#pp-root.pp-dark .pp-chatpage .pp-tsep { color: #c7c7cc !important; }
+#pp-root.pp-dark .pp-chatpage.pp-hasbg .pp-tsep:not(.pp-recall), #pp-root.pp-dark .pp-chatpage.pp-dyn .pp-tsep:not(.pp-recall) { color: rgba(255, 255, 255, .92) !important; background: rgba(0, 0, 0, .3); }
+#pp-root.pp-dark textarea, #pp-root.pp-dark .pp-f-ta, #pp-root.pp-dark .pp-in { background-color: #2a2a2c !important; }
 #pp-root.pp-dark .pp-chatpage .pp-mn, #pp-root.pp-dark .pp-mrow time, #pp-root.pp-dark .pp-tsep, #pp-root.pp-dark .pp-recall, #pp-root.pp-dark .pp-gen-tip, #pp-root.pp-dark .pp-typing { color: #8e8e93 !important; }
 #pp-root.pp-dark .pp-intro { background: #3a3a3c !important; color: #d0d0d0 !important; }
 #pp-root.pp-dark .pp-mode-pill { background: #3a3a3c !important; color: #d0d0d0 !important; }
 #pp-root.pp-dark .pp-gf-ic { background-color: #2c2c2e; }
 '''
-def dark_css(css): return '\n/* ===== 夜间模式（build 自动生成） ===== */\n' + gen(css) + EXTRA
+# 1.4.3 设了聊天背景（图片 / 纯色 / 渐变 / 动态壁纸）：夜间照样显示，只在上面盖一层暗色
+def keep_bg(css):
+    out = ['#pp-root.pp-dark .pp-chatpage.pp-hasbg { background: var(--pp-chatbg) !important; }']
+    for m in re.finditer(r'#pp-root \.pp-dyn\.(pp-dyn-[a-z]+)\s*\{([^}]*)\}', strip_comments(css)):
+        ds = []
+        for d in m.group(2).split(';'):
+            d = d.strip()
+            if not d.startswith('background'): continue
+            k, v = d.split(':', 1)
+            if k.strip() == 'background': k = 'background-image'   # 只用分开的属性，不盖住动画里的 background-position
+            ds.append(f'{k.strip()}: {v.strip()} !important')
+        body = '; '.join(ds)
+        if body: out.append(f'#pp-root.pp-dark .pp-chatpage.pp-dyn.{m.group(1)} {{ {body}; }}')
+    return '\n'.join(out) + '\n'
+def dark_css(css): return '\n/* ===== 夜间模式（build 自动生成） ===== */\n' + gen(css) + EXTRA + keep_bg(css)
