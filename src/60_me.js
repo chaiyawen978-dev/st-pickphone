@@ -55,7 +55,7 @@ function openTeen() {
         pg => pg.querySelector('.pp-btn2').addEventListener('click', () => { D.teen = !D.teen; saveData(); toast(D.teen ? '已开启青少年模式' : '已关闭青少年模式', true); pop(); }), 'pp-gray');
 }
 function openFeedback() {
-    simplePage('问题反馈', `<div class="pp-fb"><button type="button" class="pp-fb-faq"><span>常见问题</span><em>点击查看</em><span class="pp-chev">${I.chevR}</span></button><textarea class="pp-fb-ta" placeholder="写下你想说的话" maxlength="500"></textarea><input class="pp-fb-in" placeholder="联系方式（可选）"><button type="button" class="pp-btn2 pp-fb-sub">提交</button></div>`,
+    simplePage('问题反馈', `<div class="pp-fb"><button type="button" class="pp-fb-faq"><span>常见问题</span><em>点击查看</em><span class="pp-chev">${I.chevR}</span></button><textarea class="pp-fb-ta" placeholder="写下你想说的话"></textarea><input class="pp-fb-in" placeholder="联系方式（可选）"><button type="button" class="pp-btn2 pp-fb-sub">提交</button></div>`,
         pg => {
             const ta = pg.querySelector('.pp-fb-ta'), b = pg.querySelector('.pp-fb-sub');
             ta.addEventListener('input', () => b.classList.toggle('pp-black', !!ta.value.trim()));
@@ -142,13 +142,13 @@ function openEditProfile() {
         let av = pf.avatar || '', gender = pf.gender || '无';
         pg.innerHTML = `${header('编辑资料', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form">
 <div class="pp-f-av pp-f-av2"><label class="pp-ep-av">${avatarHTML({ owner: true, name: ownerName() }, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="15" value="${esc(ownerName())}"><em class="pp-cnt">${ownerName().length}/15</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" value="${esc(ownerName())}"><em class="pp-cnt">${ownerName().length}字</em></div>
 <div class="pp-f-row"><span>性别</span><div class="pp-chips pp-chips-in">${['男', '女', '无'].map(g => `<button type="button" class="pp-chip ${g === gender ? 'pp-on pp-dark' : ''}" data-g="${g}">${g}</button>`).join('')}</div></div>
-<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-ep-i" maxlength="100" placeholder="简单介绍一下自己吧">${esc(pf.intro || '')}</textarea><em class="pp-cnt pp-cnt-b">${(pf.intro || '').length}/100</em></div></div>`;
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-ep-i" placeholder="简单介绍一下自己吧">${esc(pf.intro || '')}</textarea><em class="pp-cnt pp-cnt-b">${(pf.intro || '').length}字</em></div></div>`;
         bindBack(pg);
         const n = pg.querySelector('.pp-ep-n'), it = pg.querySelector('.pp-ep-i');
-        n.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${n.value.length}/15`; });
-        it.addEventListener('input', () => { pg.querySelector('.pp-cnt-b').textContent = `${it.value.length}/100`; });
+        n.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${n.value.length}字`; });
+        it.addEventListener('input', () => { pg.querySelector('.pp-cnt-b').textContent = `${it.value.length}字`; });
         pg.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { gender = b.dataset.g; pg.querySelectorAll('[data-g]').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); }); }));
         const fi = pg.querySelector('input[type=file]');
         pg.querySelector('.pp-f-up').addEventListener('click', () => fi.click());

@@ -127,7 +127,7 @@ function openCall(c, dir) {
 <div class="pp-call-top"><span class="pp-call-tm"></span><button type="button" class="pp-call-x pp-call-bell" aria-label="铃声"></button></div>
 <div class="pp-call-who">${avatarHTML(c, 'pp-call-av')}<b>${esc(dn(c))}</b><span class="pp-call-st">${dir === 'out' ? '正在呼叫…' : '邀请你语音通话…'}</span></div>
 <div class="pp-call-tr"></div>
-<div class="pp-call-in"><div class="pp-call-bar"><input type="text" class="pp-call-txt" maxlength="200" placeholder="打字说话…"><button type="button" class="pp-call-send">发送</button></div></div>
+<div class="pp-call-in"><div class="pp-call-bar"><input type="text" class="pp-call-txt" placeholder="打字说话…"><button type="button" class="pp-call-send">发送</button></div></div>
 <div class="pp-call-btns"></div></div>`);
     scr.appendChild(ov); st.el = ov;
     requestAnimationFrame(() => ov.classList.add('pp-in'));

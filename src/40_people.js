@@ -142,13 +142,13 @@ function openCreateCard() {
         let avatar = '';
         pg.innerHTML = `${header('创建扩列卡片', { right: '<button type="button" class="pp-hd-txt pp-done">+完成</button>' })}<div class="pp-scroll pp-form">
 <div class="pp-f-av"><label class="pp-f-avbox"><span class="pp-f-avimg">${TABI.people}</span><input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-kl-name" maxlength="15" placeholder="请输入昵称"><em class="pp-cnt">0/15</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-kl-name" placeholder="请输入昵称"><em class="pp-cnt">0字</em></div>
 <div class="pp-f-row pp-f-rowc"><span>点击选择剧组</span><span class="pp-chev">${I.chevR}</span></div>
 <div class="pp-f-row pp-f-col"><span>扩列标签</span><div class="pp-chips">${KL_TAGS.map(t => `<button type="button" class="pp-chip" data-t="${t}">${t}</button>`).join('')}</div></div>
-<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-kl-intro" maxlength="100" placeholder="简单介绍一下TA吧"></textarea></div></div>`;
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-kl-intro" placeholder="简单介绍一下TA吧"></textarea></div></div>`;
         bindBack(pg);
         const nm = pg.querySelector('.pp-kl-name');
-        nm.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${nm.value.length}/15`; });
+        nm.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${nm.value.length}字`; });
         pg.querySelectorAll('.pp-chip').forEach(b => b.addEventListener('click', () => { if (sel.has(b.dataset.t)) sel.delete(b.dataset.t); else if (sel.size < 4) sel.add(b.dataset.t); b.classList.toggle('pp-on', sel.has(b.dataset.t)); }));
         pg.querySelector('.pp-f-rowc').addEventListener('click', () => toast('剧组就是当前这部手机的主人'));
         const fi = pg.querySelector('input[type=file]');

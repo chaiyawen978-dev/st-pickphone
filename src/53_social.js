@@ -49,7 +49,7 @@ async function editNotice(g, after) {
     }
     const r = await dialog({ title: '群公告', text: '发布后群成员进群时都会看到', fields: [{ k: 'v', type: 'textarea', ph: '填写群公告（留空 = 删除公告）', val: cur ? cur.text : '' }], ok: '发布' });
     if (!r) return;
-    const v = String(r.v || '').trim().slice(0, 500);
+    const v = String(r.v || '').trim();
     if (!v) { if (cur) { delete g.notice; delete g.noticeSeen; (g.log = g.log || []).push({ t: 'sys', text: '你删除了群公告' }); saveData(); toast('已删除群公告'); } if (after) after(); return; }
     if (cur && cur.text === v) { if (after) after(); return; }
     g.notice = { text: v, by: ownerName(), at: Date.now() };

@@ -335,7 +335,7 @@ async function genStyle(p, tag) {
 从口头禅、常用词、句子长短、标点和语气词习惯、对不同人的态度、会不会用表情这些角度写，最好举一两句${nm}会发的原话。
 ${fitRule()}
 只输出说明正文，不要标题。`, 600);
-    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 200);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n');
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -347,12 +347,12 @@ function openChatMode(p, after) {
         pg.innerHTML = `${header('聊天模式')}<div class="pp-scroll pp-cm">
 <h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
 <h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
-<div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
+<div class="pp-cm-ta"><textarea placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}字</em></div>
 <h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}${sw('read', '已读回执', '开启后你发出的消息下面显示「未读 / 已读」', cs.read)}</div>`;
         bindBack(pg);
         const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
         let st = 0;
-        ta.addEventListener('input', () => { cnt.textContent = `${ta.value.length}/200`; clearTimeout(st); st = setTimeout(() => { cs.style = ta.value.trim(); saveData(); }, 300); });
+        ta.addEventListener('input', () => { cnt.textContent = `${ta.value.length}字`; clearTimeout(st); st = setTimeout(() => { cs.style = ta.value.trim(); saveData(); }, 300); });
         ta.addEventListener('change', () => { cs.style = ta.value.trim(); saveData(); });
         pg.querySelectorAll('input[data-s]').forEach(i => i.addEventListener('change', () => {
             const k = i.dataset.s;
@@ -370,7 +370,7 @@ function openChatMode(p, after) {
             const old = ta.value; ta.value = ''; ta.placeholder = '正在根据人设生成语言风格…'; ta.disabled = true;
             try { const v = await once('style:' + p.id, () => genStyle(p, b.dataset.t)); ta.value = v; cs.style = v; saveData(); }
             catch (e) { ta.value = old; toast(e.message); }
-            ta.disabled = false; ta.placeholder = '1.输入或点击人设标签自动生成语言风格\n2.可从口头禅、人物性格,如高傲、谦逊等角度入手'; cnt.textContent = `${ta.value.length}/200`;
+            ta.disabled = false; ta.placeholder = '1.输入或点击人设标签自动生成语言风格\n2.可从口头禅、人物性格,如高傲、谦逊等角度入手'; cnt.textContent = `${ta.value.length}字`;
         }));
     });
     entry.onPop = () => { const t = entry.el.querySelector('textarea'); if (t && !t.disabled) { csOf(p).style = t.value.trim(); saveData(); } if (after) after(); stack.forEach(e => { if (e.el._refresh && e !== entry) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
@@ -470,7 +470,7 @@ ${fitRule()}
     let v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean)[0] || '';
     v = v.replace(/^[^：:（(]{1,12}[：:]\s*/, '').replace(/^["“「](.*)["”」]$/, '$1');
     if (!story) v = stripNarr(v);
-    v = v.slice(0, 50);
+
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -488,12 +488,12 @@ function openEditPerson(p, after) {
         const chips = (k, list, cur) => `<div class="pp-chips-in pp-ep-ch" data-c="${k}">${list.map(([v, n, sub]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''} ${sub ? 'pp-chip2' : ''}" data-v="${v}">${n}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
         pg.innerHTML = `${header('编辑人物', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form pp-ep">
 <div class="pp-f-av"><label class="pp-ep-av">${avatarHTML(own ? { owner: true, name: name0 } : p, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="12" value="${esc(name0)}"><em class="pp-cnt">${Array.from(name0).length}/12</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" value="${esc(name0)}"><em class="pp-cnt">${Array.from(name0).length}字</em></div>
 <div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
 <div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
-<div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
+<div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}字</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
-<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
 ${natIsUser(p) ? '' : natRowHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);

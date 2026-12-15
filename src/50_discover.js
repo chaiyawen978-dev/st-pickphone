@@ -190,7 +190,7 @@ function openForumWrite(after) {
     push((pg) => {
         pg.classList.add('pp-white');
         let who = (curChar() || {}).name || 'TA';
-        pg.innerHTML = `${header('论坛体', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><input class="pp-f-title" placeholder="输入标题" maxlength="40"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button>
+        pg.innerHTML = `${header('论坛体', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><input class="pp-f-title" placeholder="输入标题"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button>
 <div class="pp-f-row pp-f-rowc"><span class="pp-f-ic">${I.edit}</span><span>指定发布人物</span><span class="pp-who-v">${esc(who)}</span></div></div>`;
         bindBack(pg);
         pg.querySelector('.pp-addimg').addEventListener('click', () => toast('论坛体暂时只支持文字'));

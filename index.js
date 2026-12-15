@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.4';
+const VERSION = '1.6.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.5', d: '2026-12-16', items: ['所有输入框去掉字数上限：昵称、出处、开场白、简介、语言风格、聊天输入、通话输入、论坛标题等，计数改为只显示已写字数', '语言风格保存不再截到 200 字，开场白 AI 生成不再截到 50 字，社交编辑不再截到 500 字'] },
     { v: '1.6.4', d: '2026-12-16', items: ['剧情线页在手机上完全没样式（文字贴左边、「主线当前」挤在一起、✎ ✕ 乱飘）：样式没加 #pp-root 前缀被全局重置清掉了；现在重做成和设置页一样：卡片列表、名字 + 「当前」小标、下面一行是描述（没填显示「未填写」）、编辑 / 删除图标按钮（主线不能删）、底部整宽的「新建剧情线」按钮，夜间模式也正常', '新建剧情线现在是完全空白的新线：名字和描述都可以不填（自动叫「支线1」「支线2」…）；没有聊天记录、记忆、事件、时间线、备注、TA的世界、运势，亲密度为 0；主线的数据原样保留。以前新线一打开聊天就会自动生成一大段聊天记录，看起来像接着主线；建完也只是退回资料页。现在建好 / 点一条线会直接进入这条线的聊天，空白线不再自动生成', '空白剧情线的聊天里（和右上角 ≡ 菜单）有「根据酒馆生成聊天记录」：按酒馆当前聊天剧情为这条线生成聊天记录；也可以直接发消息从头开始', '人物资料页：「剧情线」条原来浮在「TA的世界 / TA的设定」上方、靠左没对齐；现在放进「TA的设定 → 基础设定」里（人物设定下面一行，显示当前线名，点开就是剧情线页），聊天右上角 ≡ 里的入口照旧', '编辑人物 →「从酒馆同步」只拉到一百来字（「我自己的号」里角色本人被当成普通联系人，只挑了描述里含名字的几句）：现在角色本人同步整张角色卡——描述全文 + 性格 + 场景（带标签），不截断、不按关键词筛；生成时用的角色卡描述 / 性格 / 场景也去掉了字数上限', 'TA的世界视角：所有卡片（一键生成 / 单项 / 刷新 / 情绪日历 / 今日运势）都明确是「这个人物自己的手机」，用TA本人的第一人称口吻写；备忘录、日记、搜索等是TA记下的，提到你时用名字或TA对你的称呼，不再混成你写的；「你」那条联系人的TA的世界对象也修正了。旧的内容需要点右上角刷新才会按新规则重写'] },
     { v: '1.6.3', d: '2026-12-16', items: ['切换角色或账号时，正在生成的内容（TA的世界、联系人、朋友圈、线下剧情同步等）会被写进新角色的手机：现在生成途中切换了，结果直接丢弃，不会串到别的角色', '剧情线：「你」的 TA的世界一键生成 / 情绪 / 运势 / 记忆 / 事件还在生成时也能切换剧情线，生成结果会落到切过去的那条线：现在会提示「等生成完再切换」', '刚打开一个页面不到 0.6 秒就在新页面里点下一项（如「更多」→「常见问题」）时没反应：防重复点击误把它当成重复，现在新页面里的点击照常打开', '关掉手机再打开 / 切换账号时，没点返回的页面不会收尾：语言风格里刚打的字丢失、陪伴模式的计时器在后台一直跑；现在会先保存、停掉计时器', '夜间模式：今日运势卡片在夜间是浅色底配白字（标题和运势一句话看不见）；搜索结果页标题深蓝色看不清；TA的世界详情 / 设置 / 列表里的分隔线、物流时间线在夜间是刺眼的白线；成就页未解锁说明文字太暗'] },
     { v: '1.6.2', d: '2026-12-16', items: ['TA的世界每一项都能点开：所有卡片（浏览记录、消费记录、位置、备忘录、信箱、情绪、日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单、快递、闹钟/日程、草稿箱）列表里的每一条都能点开独立详情页（网页、账单、足迹、备忘录正文、信件、日记全文、搜索结果页、商品页、订单详情、通话详情、播放页、物流时间线等）；情绪日历的日期和最近记录也能点开', '新增 3 张卡片：快递（物流列表，点开看状态时间线，有的是 TA 偷偷买给你的礼物）、闹钟/日程（闹钟列表 + 课表 / 加班 / 约会等日程）、草稿箱（TA 打了没发、发了又撤回的话，点开看全文和时间）', '「记事本」改名「备忘录」（同一张卡片，旧数据保留），内容偏向 TA 记下的关于你的事：喜好、生日、要给你买的东西；日记改为从今天往前每天一篇，写 TA 对你没说出口的真实想法；搜索记录点开是仿真的搜索结果页；消费记录就是账单（带分类、支付方式、备注）', '一键生成合批：每 3 张卡片合成一次请求（情绪日历单独一次），16 项只需约 6 次调用，比原来更少；合批里没生成出来的卡片自动单独补一次。内容仍按人物、按剧情线分开缓存，打开才生成，右上角可重新生成'] },
@@ -2176,7 +2177,7 @@ function openChat(c) {
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -3761,13 +3762,13 @@ function openCreateCard() {
         let avatar = '';
         pg.innerHTML = `${header('创建扩列卡片', { right: '<button type="button" class="pp-hd-txt pp-done">+完成</button>' })}<div class="pp-scroll pp-form">
 <div class="pp-f-av"><label class="pp-f-avbox"><span class="pp-f-avimg">${TABI.people}</span><input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-kl-name" maxlength="15" placeholder="请输入昵称"><em class="pp-cnt">0/15</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-kl-name" placeholder="请输入昵称"><em class="pp-cnt">0字</em></div>
 <div class="pp-f-row pp-f-rowc"><span>点击选择剧组</span><span class="pp-chev">${I.chevR}</span></div>
 <div class="pp-f-row pp-f-col"><span>扩列标签</span><div class="pp-chips">${KL_TAGS.map(t => `<button type="button" class="pp-chip" data-t="${t}">${t}</button>`).join('')}</div></div>
-<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-kl-intro" maxlength="100" placeholder="简单介绍一下TA吧"></textarea></div></div>`;
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-kl-intro" placeholder="简单介绍一下TA吧"></textarea></div></div>`;
         bindBack(pg);
         const nm = pg.querySelector('.pp-kl-name');
-        nm.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${nm.value.length}/15`; });
+        nm.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${nm.value.length}字`; });
         pg.querySelectorAll('.pp-chip').forEach(b => b.addEventListener('click', () => { if (sel.has(b.dataset.t)) sel.delete(b.dataset.t); else if (sel.size < 4) sel.add(b.dataset.t); b.classList.toggle('pp-on', sel.has(b.dataset.t)); }));
         pg.querySelector('.pp-f-rowc').addEventListener('click', () => toast('剧组就是当前这部手机的主人'));
         const fi = pg.querySelector('input[type=file]');
@@ -4395,7 +4396,7 @@ async function genStyle(p, tag) {
 从口头禅、常用词、句子长短、标点和语气词习惯、对不同人的态度、会不会用表情这些角度写，最好举一两句${nm}会发的原话。
 ${fitRule()}
 只输出说明正文，不要标题。`, 600);
-    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 200);
+    const v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n');
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -4407,12 +4408,12 @@ function openChatMode(p, after) {
         pg.innerHTML = `${header('聊天模式')}<div class="pp-scroll pp-cm">
 <h3><span>模式选择</span></h3>${sw('story', '剧情模式', '消息里会带简短的（）动作、表情,适合剧情推进', cs.mode === 'story')}${sw('simple', '简洁模式', '活人感MAX,没有()动作、表情说明', cs.mode !== 'story')}
 <h3><span>语言风格</span></h3><div class="pp-cm-tags">${STYLE_TAGS.map(t => `<button type="button" class="pp-cm-tag" data-t="${t}">${t}</button>`).join('')}</div>
-<div class="pp-cm-ta"><textarea maxlength="200" placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}/200</em></div>
+<div class="pp-cm-ta"><textarea placeholder="1.输入或点击人设标签自动生成语言风格&#10;2.可从口头禅、人物性格,如高傲、谦逊等角度入手">${esc(cs.style)}</textarea><em class="pp-cnt">${cs.style.length}字</em></div>
 <h3><span>聊天功能</span></h3>${sw('emoji', '表情回复', '开启后人物有一定几率回复表情包', cs.emoji)}${sw('timeAware', '时间感知', '开启后人物能感知当前的真实时间(按设置里的所在地区)', cs.timeAware)}${sw('typing', '输入状态', '开启后会展示人物的正在输入...的状态', cs.typing)}${sw('read', '已读回执', '开启后你发出的消息下面显示「未读 / 已读」', cs.read)}</div>`;
         bindBack(pg);
         const ta = pg.querySelector('textarea'), cnt = pg.querySelector('.pp-cm-ta .pp-cnt');
         let st = 0;
-        ta.addEventListener('input', () => { cnt.textContent = `${ta.value.length}/200`; clearTimeout(st); st = setTimeout(() => { cs.style = ta.value.trim(); saveData(); }, 300); });
+        ta.addEventListener('input', () => { cnt.textContent = `${ta.value.length}字`; clearTimeout(st); st = setTimeout(() => { cs.style = ta.value.trim(); saveData(); }, 300); });
         ta.addEventListener('change', () => { cs.style = ta.value.trim(); saveData(); });
         pg.querySelectorAll('input[data-s]').forEach(i => i.addEventListener('change', () => {
             const k = i.dataset.s;
@@ -4430,7 +4431,7 @@ function openChatMode(p, after) {
             const old = ta.value; ta.value = ''; ta.placeholder = '正在根据人设生成语言风格…'; ta.disabled = true;
             try { const v = await once('style:' + p.id, () => genStyle(p, b.dataset.t)); ta.value = v; cs.style = v; saveData(); }
             catch (e) { ta.value = old; toast(e.message); }
-            ta.disabled = false; ta.placeholder = '1.输入或点击人设标签自动生成语言风格\n2.可从口头禅、人物性格,如高傲、谦逊等角度入手'; cnt.textContent = `${ta.value.length}/200`;
+            ta.disabled = false; ta.placeholder = '1.输入或点击人设标签自动生成语言风格\n2.可从口头禅、人物性格,如高傲、谦逊等角度入手'; cnt.textContent = `${ta.value.length}字`;
         }));
     });
     entry.onPop = () => { const t = entry.el.querySelector('textarea'); if (t && !t.disabled) { csOf(p).style = t.value.trim(); saveData(); } if (after) after(); stack.forEach(e => { if (e.el._refresh && e !== entry) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
@@ -4530,7 +4531,7 @@ ${fitRule()}
     let v = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean)[0] || '';
     v = v.replace(/^[^：:（(]{1,12}[：:]\s*/, '').replace(/^["“「](.*)["”」]$/, '$1');
     if (!story) v = stripNarr(v);
-    v = v.slice(0, 50);
+
     if (!v) throw new Error('没有生成出内容');
     return v;
 }
@@ -4548,12 +4549,12 @@ function openEditPerson(p, after) {
         const chips = (k, list, cur) => `<div class="pp-chips-in pp-ep-ch" data-c="${k}">${list.map(([v, n, sub]) => `<button type="button" class="pp-chip ${v === cur ? 'pp-on pp-dark' : ''} ${sub ? 'pp-chip2' : ''}" data-v="${v}">${n}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
         pg.innerHTML = `${header('编辑人物', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form pp-ep">
 <div class="pp-f-av"><label class="pp-ep-av">${avatarHTML(own ? { owner: true, name: name0 } : p, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="12" value="${esc(name0)}"><em class="pp-cnt">${Array.from(name0).length}/12</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" value="${esc(name0)}"><em class="pp-cnt">${Array.from(name0).length}字</em></div>
 <div class="pp-f-row"><span>性别</span>${chips('g', [['男', '男'], ['女', '女'], ['无', '无']], gender)}</div>
 <div class="pp-f-row"><span>类型</span>${chips('k', [['ai', 'AI互动', '智能回复'], ['manual', '做饭', '自定义回复']], kind)}</div>
-<div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" maxlength="12" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}/12</em></div>
+<div class="pp-f-row"><span>出处</span><input class="pp-f-in pp-ep-o" placeholder="输入人物出处,没有则不用输入" value="${esc(pe.origin || '')}"><em class="pp-cnt">${(pe.origin || '').length}字</em></div>
 <div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>人物设定</span><button type="button" class="pp-ep-ai" data-g="set">${I.wand}AI生成</button><button type="button" class="pp-ep-ai pp-ep-sync">从酒馆同步</button></div><textarea class="pp-f-ta pp-ep-s" placeholder="介绍一下TA的身份、性格、说话方式">${esc(pe.setting || defSet)}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
-<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" maxlength="50" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0/50</em></div>
+<div class="pp-f-row pp-f-col"><div class="pp-ep-lh"><span>开场白</span><button type="button" class="pp-ep-ai" data-g="greet">${I.wand}AI生成</button></div><textarea class="pp-f-ta pp-ep-g" placeholder="TA开口说的第一句话">${esc(pe.greet || '')}</textarea><em class="pp-cnt pp-cnt-b">0字</em></div>
 ${natIsUser(p) ? '' : natRowHTML(p)}
 <div class="pp-f-row"><span>人物状态</span>${chips('pub', [['0', '私密'], ['1', '公开']], pub ? '1' : '0')}</div></div>`;
         bindBack(pg);
@@ -5215,7 +5216,7 @@ function openCall(c, dir) {
 <div class="pp-call-top"><span class="pp-call-tm"></span><button type="button" class="pp-call-x pp-call-bell" aria-label="铃声"></button></div>
 <div class="pp-call-who">${avatarHTML(c, 'pp-call-av')}<b>${esc(dn(c))}</b><span class="pp-call-st">${dir === 'out' ? '正在呼叫…' : '邀请你语音通话…'}</span></div>
 <div class="pp-call-tr"></div>
-<div class="pp-call-in"><div class="pp-call-bar"><input type="text" class="pp-call-txt" maxlength="200" placeholder="打字说话…"><button type="button" class="pp-call-send">发送</button></div></div>
+<div class="pp-call-in"><div class="pp-call-bar"><input type="text" class="pp-call-txt" placeholder="打字说话…"><button type="button" class="pp-call-send">发送</button></div></div>
 <div class="pp-call-btns"></div></div>`);
     scr.appendChild(ov); st.el = ov;
     requestAnimationFrame(() => ov.classList.add('pp-in'));
@@ -5572,7 +5573,7 @@ function openForumWrite(after) {
     push((pg) => {
         pg.classList.add('pp-white');
         let who = (curChar() || {}).name || 'TA';
-        pg.innerHTML = `${header('论坛体', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><input class="pp-f-title" placeholder="输入标题" maxlength="40"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button>
+        pg.innerHTML = `${header('论坛体', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><input class="pp-f-title" placeholder="输入标题"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button>
 <div class="pp-f-row pp-f-rowc"><span class="pp-f-ic">${I.edit}</span><span>指定发布人物</span><span class="pp-who-v">${esc(who)}</span></div></div>`;
         bindBack(pg);
         pg.querySelector('.pp-addimg').addEventListener('click', () => toast('论坛体暂时只支持文字'));
@@ -6074,7 +6075,7 @@ async function editNotice(g, after) {
     }
     const r = await dialog({ title: '群公告', text: '发布后群成员进群时都会看到', fields: [{ k: 'v', type: 'textarea', ph: '填写群公告（留空 = 删除公告）', val: cur ? cur.text : '' }], ok: '发布' });
     if (!r) return;
-    const v = String(r.v || '').trim().slice(0, 500);
+    const v = String(r.v || '').trim();
     if (!v) { if (cur) { delete g.notice; delete g.noticeSeen; (g.log = g.log || []).push({ t: 'sys', text: '你删除了群公告' }); saveData(); toast('已删除群公告'); } if (after) after(); return; }
     if (cur && cur.text === v) { if (after) after(); return; }
     g.notice = { text: v, by: ownerName(), at: Date.now() };
@@ -6853,7 +6854,7 @@ function openTeen() {
         pg => pg.querySelector('.pp-btn2').addEventListener('click', () => { D.teen = !D.teen; saveData(); toast(D.teen ? '已开启青少年模式' : '已关闭青少年模式', true); pop(); }), 'pp-gray');
 }
 function openFeedback() {
-    simplePage('问题反馈', `<div class="pp-fb"><button type="button" class="pp-fb-faq"><span>常见问题</span><em>点击查看</em><span class="pp-chev">${I.chevR}</span></button><textarea class="pp-fb-ta" placeholder="写下你想说的话" maxlength="500"></textarea><input class="pp-fb-in" placeholder="联系方式（可选）"><button type="button" class="pp-btn2 pp-fb-sub">提交</button></div>`,
+    simplePage('问题反馈', `<div class="pp-fb"><button type="button" class="pp-fb-faq"><span>常见问题</span><em>点击查看</em><span class="pp-chev">${I.chevR}</span></button><textarea class="pp-fb-ta" placeholder="写下你想说的话"></textarea><input class="pp-fb-in" placeholder="联系方式（可选）"><button type="button" class="pp-btn2 pp-fb-sub">提交</button></div>`,
         pg => {
             const ta = pg.querySelector('.pp-fb-ta'), b = pg.querySelector('.pp-fb-sub');
             ta.addEventListener('input', () => b.classList.toggle('pp-black', !!ta.value.trim()));
@@ -6940,13 +6941,13 @@ function openEditProfile() {
         let av = pf.avatar || '', gender = pf.gender || '无';
         pg.innerHTML = `${header('编辑资料', { right: '<button type="button" class="pp-hd-txt pp-done">完成</button>' })}<div class="pp-scroll pp-form">
 <div class="pp-f-av pp-f-av2"><label class="pp-ep-av">${avatarHTML({ owner: true, name: ownerName() }, 'pp-av96 pp-round')}<input type="file" accept="image/*" hidden></label><span class="pp-f-up">上传照片</span></div>
-<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" maxlength="15" value="${esc(ownerName())}"><em class="pp-cnt">${ownerName().length}/15</em></div>
+<div class="pp-f-row"><span>昵称</span><input class="pp-f-in pp-ep-n" value="${esc(ownerName())}"><em class="pp-cnt">${ownerName().length}字</em></div>
 <div class="pp-f-row"><span>性别</span><div class="pp-chips pp-chips-in">${['男', '女', '无'].map(g => `<button type="button" class="pp-chip ${g === gender ? 'pp-on pp-dark' : ''}" data-g="${g}">${g}</button>`).join('')}</div></div>
-<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-ep-i" maxlength="100" placeholder="简单介绍一下自己吧">${esc(pf.intro || '')}</textarea><em class="pp-cnt pp-cnt-b">${(pf.intro || '').length}/100</em></div></div>`;
+<div class="pp-f-row pp-f-col"><span>简介</span><textarea class="pp-f-ta pp-ep-i" placeholder="简单介绍一下自己吧">${esc(pf.intro || '')}</textarea><em class="pp-cnt pp-cnt-b">${(pf.intro || '').length}字</em></div></div>`;
         bindBack(pg);
         const n = pg.querySelector('.pp-ep-n'), it = pg.querySelector('.pp-ep-i');
-        n.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${n.value.length}/15`; });
-        it.addEventListener('input', () => { pg.querySelector('.pp-cnt-b').textContent = `${it.value.length}/100`; });
+        n.addEventListener('input', () => { pg.querySelector('.pp-cnt').textContent = `${n.value.length}字`; });
+        it.addEventListener('input', () => { pg.querySelector('.pp-cnt-b').textContent = `${it.value.length}字`; });
         pg.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { gender = b.dataset.g; pg.querySelectorAll('[data-g]').forEach(x => { x.classList.toggle('pp-on', x === b); x.classList.toggle('pp-dark', x === b); }); }));
         const fi = pg.querySelector('input[type=file]');
         pg.querySelector('.pp-f-up').addEventListener('click', () => fi.click());
