@@ -140,13 +140,16 @@ function bindTapFallback() {
     root.addEventListener('touchmove', e => { const t = e.touches[0]; if (tap && t && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) > 10) tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchcancel', () => { tap = null; }, { passive: true, capture: true });
     root.addEventListener('touchend', () => {
-        const tg = tap && Date.now() - tap.t < 450 && tap.el; tap = null; if (!tg || !tg.closest) return;   // 长按不补发
+        const tg = tap && Date.now() - tap.t < 450 && tap.el; const tp = tap; tap = null; if (!tg || !tg.closest) return;   // 长按不补发
         const b = tg.closest('button, [role="button"], .pp-tab, .pp-ci, .pp-pi'); if (!b || !root.contains(b) || b.disabled) return;
         let got = false; const on = () => { got = true; };
         root.addEventListener('click', on, true);
-        setTimeout(() => { root.removeEventListener('click', on, true); if (!got && document.body.contains(b) && !root.classList.contains('pp-hidden')) { try { b.click(); } catch (e) { /* ignore */ } } }, 400);
+        setTimeout(() => { root.removeEventListener('click', on, true); if (!got && document.body.contains(b) && !root.classList.contains('pp-hidden')) { tapSent = { t: Date.now(), x: tp.x, y: tp.y }; try { b.click(); } catch (e) { /* ignore */ } } }, 400);
     }, { passive: true, capture: true });
+    // 1.5.6 手机忙时原生点击会晚于 400ms 才到：补发过一次后，迟到的真点击要吞掉，否则同一下点击执行两次（页面推两遍/落到新页面上又点开一页 → 连续闪几秒）
+    root.addEventListener('click', e => { if (e.isTrusted && tapSent && Date.now() - tapSent.t < 1500 && Math.abs(e.clientX - tapSent.x) + Math.abs(e.clientY - tapSent.y) < 30) { tapSent = null; e.stopPropagation(); e.preventDefault(); } }, true);
 }
+let tapSent = null;
 function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
@@ -317,13 +320,18 @@ function switchTab(k) {
 function refreshTab() { if (root && !root.classList.contains('pp-hidden')) { const page = root.querySelector('.pp-tabpage'); if (page) { const st = page.scrollTop; switchTab(curTab); page.scrollTop = st; } } }
 
 // 推入一个新页面
+let lastPush = { k: '', t: 0, e: null };
 function push(build, cls = '') {
+    // 1.5.6 同一个页面 600ms 内只推一次（连点/重复点击不再叠两层页面来回闪）
+    const pk = String(build) + '|' + cls, now = Date.now();
+    if (lastPush.k === pk && now - lastPush.t < 600 && lastPush.e && stack.includes(lastPush.e)) return lastPush.e;
     const pg = el(`<div class="pp-page pp-push ${cls}"></div>`);
     stackEl.appendChild(pg);
     const entry = { el: pg, onPop: null };
     stack.push(entry);
     build(pg, entry);
     requestAnimationFrame(() => pg.classList.add('pp-in'));
+    lastPush = { k: pk, t: now, e: entry };
     return entry;
 }
 function pop() {
