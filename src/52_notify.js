@@ -89,6 +89,9 @@ function shadeDot() { if (!root) return; const p = root.querySelector('.pp-shade
 const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态栏）内按下才算下拉
 const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
+// 1.5.1 设置 → 聊天 →「通知栏」隐藏时：完全不能打开（无下拉、无点击、无顶部小横条）
+function shadeOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
+function shadeApply() { if (!root) return; root.classList.toggle('pp-noshade', shadeOff()); if (shadeOff()) { const sh = root.querySelector('.pp-shade'); if (sh) sh.remove(); shDrag = null; } }
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
 // 按 0-1 的进度摆放面板和背后的暗层（拖动时不要动画）
@@ -111,6 +114,7 @@ function shadeSettle(sh, p, open) {
 }
 function shadeBegin(y, mode) {
     let sh = shadeEl();
+    if (mode === 'open' && shadeOff()) return false;
     if (mode === 'open') { if (sh) return false; sh = openShade({ drag: true }); if (!sh) return false; }
     else if (!sh || !sh.classList.contains('pp-in')) return false;
     const p = sh.querySelector('.pp-sh-p');
@@ -157,7 +161,7 @@ function mountShade() {
     let ty = null, tx = 0, armed = false;
     scr.addEventListener('touchstart', e => {
         lastTouch = Date.now(); armed = false; ty = null;
-        if (e.touches.length !== 1 || mini() || shadeEl()) return;
+        if (e.touches.length !== 1 || mini() || shadeEl() || shadeOff()) return;
         const t = e.touches[0]; const r = scr.getBoundingClientRect();
         if (e.target.closest && e.target.closest('input, textarea, .pp-hu')) return;
         if (t.clientY - r.top < SH_TOP || (pull.contains(e.target) && t.clientY - r.top < SH_TOP + 16)) { ty = t.clientY; tx = t.clientX; }
@@ -182,14 +186,14 @@ function mountShade() {
     const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     pull.addEventListener('pointerup', pEnd); pull.addEventListener('pointercancel', pEnd);
     // 轻点把手：直接展开
-    pull.addEventListener('click', () => { if (swallow || shadeEl()) { swallow = false; return; } openShade(); });
-    shadeDot();
+    pull.addEventListener('click', () => { if (shadeOff()) return; if (swallow || shadeEl()) { swallow = false; return; } openShade(); });
+    shadeDot(); shadeApply();
 }
 // 展开以后：小红点清掉
 function shadeOpened() { if (!D) return; D.notifNew = false; saveData(); shadeDot(); }
 function openShade(opt) {
     opt = opt || {};
-    if (!root || !D) return null;
+    if (!root || !D || shadeOff()) return null;
     const scr = root.querySelector('.pp-screen'); if (scr.querySelector('.pp-shade')) return null;
     const d = zParts();
     const sh = el(`<div class="pp-shade"><div class="pp-sh-p"><div class="pp-sh-top"><b class="pp-sh-clock">${nowHM()}</b><span>${d.mo}月${d.d}日 星期${'日一二三四五六'[d.wd] || ''}</span></div><div class="pp-sh-hd"><span>通知</span><button type="button" class="pp-sh-clr">清除</button></div><div class="pp-sh-list"></div><button type="button" class="pp-sh-grip" aria-label="收起"><i></i></button></div></div>`);

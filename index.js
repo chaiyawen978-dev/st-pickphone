@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.1', d: '2026-12-15', items: ['设置 → 聊天 新增「通知栏」开关（默认开启）：关掉后通知栏完全隐藏——不能下拉、不能点开，顶部小横条也不显示；顶部横幅通知照常弹出。打开开关恢复原样'] },
     { v: '1.5.0', d: '2026-12-15', items: ['发送和回复分开：点「发送」只发出你的消息，对方不会自动回。想让对方回复时，点输入栏右边黄色的「回复」按钮（输入框空着、最后一条是你发的消息时才出现）。可以先连发几条，再点一次「回复」，对方会把这几条一起回应。私聊、群聊都一样。', '修复消息引用：引用块改到气泡下面（微信样式），不再在翻译里露出 [引用:…] 字样；对方引用的内容对不上时引用你最近的一条，不再显示错的原文；连发几条带引用的消息，对方都会针对回应。'] },
     { v: '1.4.9', d: '2026-12-15', items: ['聊天输入框恢复成 1.4.4 以前的单行胶囊样子（去掉框里多出来的浅色方块，日间夜间都正常）；回车仍然只换行，点「发送」才发出去，字多了会自动变高'] },
     { v: '1.4.8', d: '2026-12-15', items: ['论坛帖子里外语角色的标题、正文、每条回帖下面都显示中文翻译（原文在上、中文在下，每个角色用自己的母语）；修复正文下面显示的其实是标题翻译、正文没翻译的问题；模型漏翻的行会自动一次性补译并保存'] },
@@ -5516,6 +5517,9 @@ function shadeDot() { if (!root) return; const p = root.querySelector('.pp-shade
 const SH_TOP = 24;           // 1.4.4：只有从屏幕最上沿 24px（状态栏）内按下才算下拉
 const SH_TH = 18;            // 竖直往下拉超过这么多像素、且明显是竖直方向，才开始拉出通知栏
 let shDrag = null;           // 正在拖动：{ sh, p, h, y0, last, t, v, mode: 'open' | 'close', moved }
+// 1.5.1 设置 → 聊天 →「通知栏」隐藏时：完全不能打开（无下拉、无点击、无顶部小横条）
+function shadeOff() { try { return S().shadeOff === true; } catch (e) { return false; } }
+function shadeApply() { if (!root) return; root.classList.toggle('pp-noshade', shadeOff()); if (shadeOff()) { const sh = root.querySelector('.pp-shade'); if (sh) sh.remove(); shDrag = null; } }
 function shadeEl() { return root && root.querySelector('.pp-shade'); }
 function shadeH(p) { return Math.max(120, p.getBoundingClientRect().height || p.offsetHeight || 300); }
 // 按 0-1 的进度摆放面板和背后的暗层（拖动时不要动画）
@@ -5538,6 +5542,7 @@ function shadeSettle(sh, p, open) {
 }
 function shadeBegin(y, mode) {
     let sh = shadeEl();
+    if (mode === 'open' && shadeOff()) return false;
     if (mode === 'open') { if (sh) return false; sh = openShade({ drag: true }); if (!sh) return false; }
     else if (!sh || !sh.classList.contains('pp-in')) return false;
     const p = sh.querySelector('.pp-sh-p');
@@ -5584,7 +5589,7 @@ function mountShade() {
     let ty = null, tx = 0, armed = false;
     scr.addEventListener('touchstart', e => {
         lastTouch = Date.now(); armed = false; ty = null;
-        if (e.touches.length !== 1 || mini() || shadeEl()) return;
+        if (e.touches.length !== 1 || mini() || shadeEl() || shadeOff()) return;
         const t = e.touches[0]; const r = scr.getBoundingClientRect();
         if (e.target.closest && e.target.closest('input, textarea, .pp-hu')) return;
         if (t.clientY - r.top < SH_TOP || (pull.contains(e.target) && t.clientY - r.top < SH_TOP + 16)) { ty = t.clientY; tx = t.clientX; }
@@ -5609,14 +5614,14 @@ function mountShade() {
     const pEnd = () => { if (my == null) return; my = null; if (shDrag && shDrag.mode === 'open') { swallow = shadeEnd(); setTimeout(() => { swallow = false; }, 400); } };
     pull.addEventListener('pointerup', pEnd); pull.addEventListener('pointercancel', pEnd);
     // 轻点把手：直接展开
-    pull.addEventListener('click', () => { if (swallow || shadeEl()) { swallow = false; return; } openShade(); });
-    shadeDot();
+    pull.addEventListener('click', () => { if (shadeOff()) return; if (swallow || shadeEl()) { swallow = false; return; } openShade(); });
+    shadeDot(); shadeApply();
 }
 // 展开以后：小红点清掉
 function shadeOpened() { if (!D) return; D.notifNew = false; saveData(); shadeDot(); }
 function openShade(opt) {
     opt = opt || {};
-    if (!root || !D) return null;
+    if (!root || !D || shadeOff()) return null;
     const scr = root.querySelector('.pp-screen'); if (scr.querySelector('.pp-shade')) return null;
     const d = zParts();
     const sh = el(`<div class="pp-shade"><div class="pp-sh-p"><div class="pp-sh-top"><b class="pp-sh-clock">${nowHM()}</b><span>${d.mo}月${d.d}日 星期${'日一二三四五六'[d.wd] || ''}</span></div><div class="pp-sh-hd"><span>通知</span><button type="button" class="pp-sh-clr">清除</button></div><div class="pp-sh-list"></div><button type="button" class="pp-sh-grip" aria-label="收起"><i></i></button></div></div>`);
@@ -6525,7 +6530,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${s.shadeOff === true ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -6624,6 +6629,7 @@ ${memCardHTML()}
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');
         });
         pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
+        pg.querySelector('.pp-shade-t').addEventListener('change', e => { s.shadeOff = !e.target.checked; saveSettings(); try { shadeApply(); } catch (er) { /* ignore */ } toast(s.shadeOff ? '通知栏已隐藏，无法下拉打开' : '通知栏已开启'); });
         pg.querySelector('.pp-ngrp-t').addEventListener('change', e => { s.notifGroup = e.target.checked; saveSettings(); toast(s.notifGroup ? '同一个人连发的消息会合并成一条通知' : '每条消息单独一条通知'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
         pg.querySelector('.pp-lock-t').addEventListener('change', e => { s.lock = e.target.checked; saveSettings(); });
