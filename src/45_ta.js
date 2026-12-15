@@ -52,6 +52,7 @@ function personCtx(c) {
     if (pe.origin) out.push(`出处：${pe.origin}`);
     const mem = litMem(c); if (mem.length) out.push('记忆库（已点亮的记忆，必须保持一致）：\n' + mem.map(([k, v]) => `· ${k}：${v}`).join('\n'));
     const ev = (D.events || {})[c.id] || []; if (ev.length) out.push('共同经历过的重要事件：\n' + ev.slice(0, 15).map(e => `· ${e.time ? e.time + ' ' : ''}${e.title}${e.text ? '：' + e.text : ''}`).join('\n'));
+    try { const tl = tlPrompt(c); if (tl) out.push(tl); const al = albumPrompt(c); if (al) out.push(al); const bd = bdayPromptNote(c); if (bd) out.push(bd); } catch (e) { /* ignore */ }
     const cs = csOf(c); if (cs.style) out.push(`「${nm}」的语言风格：${cs.style}`);
     if (pe.greet) out.push(`「${nm}」常用的开场白：${pe.greet}`);
     return out.length ? `【关于「${nm}」（必须遵守）】\n${out.join('\n')}` : '';
@@ -73,12 +74,13 @@ function dailyOf(id) { const t = today(); if (!D.daily || D.daily.d !== t) D.dai
 function bumpIntim(id, k, n = 1) {
     if (!id) return false;
     const d = dailyOf(id); D.intim = D.intim || {};
-    if (k === 'gift') { d.gift += n; D.intim[id] = (D.intim[id] || 0) + n; saveData(); return true; }
+    const b0 = D.intim[id] || 0;
+    if (k === 'gift') { d.gift += n; D.intim[id] = b0 + n; tlIntim(id, b0, D.intim[id]); saveData(); return true; }
     if (d[k] >= DAY_CAP[k]) return false;
-    d[k] += 1; D.intim[id] = (D.intim[id] || 0) + 1; saveData(); return true;
+    d[k] += 1; D.intim[id] = b0 + 1; tlIntim(id, b0, D.intim[id]); saveData(); return true;
 }
 function intimOf(id) { return (D.intim || {})[id] || 0; }
-function markMet(id) { D.met = D.met || {}; if (id && !D.met[id]) { D.met[id] = Date.now(); saveData(); } }
+function markMet(id) { D.met = D.met || {}; if (id && !D.met[id]) { D.met[id] = Date.now(); tlAdd(id, 'met', '第一次在手机上聊天', '从这一天开始，你们的聊天都记在这里', 'met'); saveData(); } }
 function metDays(id) { const t = (D.met || {})[id]; return t ? Math.max(1, Math.floor((Date.now() - t) / 864e5) + 1) : 0; }
 const SKI = {
     hi: '<svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H12l-4 3.5V16h-.5A2.5 2.5 0 0 1 5 13.5z" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8v5M9 10.5h3M12 8v5M15 9.5v3.5" stroke="#222" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="7.6" r=".9" fill="#222"/></svg>',

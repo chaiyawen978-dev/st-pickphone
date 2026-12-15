@@ -25,7 +25,7 @@ function openMoments() {
         const draw = () => {
             box.innerHTML = (D.moments || []).map(m => {
                 const p = m.author === (curChar() || {}).name || m.author === '我' ? { owner: true, name: ownerName() } : personForName(m.author);
-                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`;
+                return `<div class="pp-mo" data-id="${m.id}">${avatarHTML(p, 'pp-av44')}<div class="pp-mo-m"><b class="pp-mo-n">${esc(p.owner ? ownerName() : m.author)}</b>${m.text ? `<p>${esc(m.text)}</p>${m.tr && biOn() ? `<p class="pp-mo-tr">${esc(m.tr)}</p>` : ''}` : ''}${m.image ? `<div class="pp-mo-img">${I.photo}<span>${esc(m.image)}</span></div>` : ''}<div class="pp-mo-meta"><span>${esc(m.time || '')} 回复由AI生成${visTag(m)}</span><button type="button" class="pp-mo-dots">··</button></div>${(m.likes && m.likes.length) || (m.comments && m.comments.length) ? `<div class="pp-mo-fb">${m.likes && m.likes.length ? `<div class="pp-mo-likes">${I.heart}<span>${m.likes.map(esc).join('，')}</span></div>` : ''}${(m.comments || []).map(c => `<div class="pp-mo-c"><b>${esc(c.from)}</b>${c.to ? `回复<b>${esc(c.to)}</b>` : ''}：${esc(c.text)}${c.tr && biOn() ? `<span class="pp-mo-ctr">${esc(c.tr)}</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`;
             }).join('') || '<div class="pp-empty">还没有动态</div>';
         };
         pg._moDraw = () => { D.moNew = false; saveData(); draw(); };
@@ -42,7 +42,9 @@ function openMoments() {
             const bump = () => { if (au && au.id) bumpIntim(au.id, 'mo'); };
             m.likes = m.likes || []; m.comments = m.comments || [];
             const liked = m.likes.includes(me);
+            const mine = m.author === ch.name || m.author === '我';
             actionSheet([
+                ...(mine ? [{ label: '修改可见范围（' + visText(m.vis) + '）', fn: () => openVisPick(m.vis, v => { m.vis = v; saveData(); draw(); toast('可见范围：' + visText(v)); }) }] : []),
                 { label: liked ? '取消赞' : '赞', fn: () => { if (liked) m.likes = m.likes.filter(x => x !== me); else { m.likes.push(me); bump(); } saveData(); draw(); } },
                 { label: '评论', fn: async () => { const r = await dialog({ title: '评论', fields: [{ k: 'v', ph: '说点什么' }], ok: '发送' }); if (!r || !r.v) return; m.comments.push({ from: me, to: '', text: r.v }); bump(); saveData(); draw(); } },
             ]);
@@ -57,19 +59,22 @@ function openPostMoment(after) {
         let type = 'ai';
         pg.innerHTML = `${header('发圈', { right: '<button type="button" class="pp-hd-txt pp-pub">发布</button>' })}<div class="pp-scroll pp-form"><textarea class="pp-f-ta pp-big-ta" placeholder="说些什么..."></textarea><button type="button" class="pp-addimg">${I.plus}</button><div class="pp-addimg-desc"></div>
 <div class="pp-f-row"><span>类型</span><div class="pp-chips pp-chips-in"><button type="button" class="pp-chip pp-on pp-dark" data-t="ai">AI回复</button><button type="button" class="pp-chip" data-t="custom">自定义</button></div></div>
+<div class="pp-f-row pp-f-vis" role="button"><span class="pp-f-ic">${LOCK_IC}</span><span>谁可以看</span><span class="pp-who-v pp-vis-v">公开</span><span class="pp-chev">${I.chevR}</span></div>
 <div class="pp-f-row pp-f-rowc"><span class="pp-f-ic">${I.edit}</span><span>指定互动人物</span><span class="pp-who-v"></span></div>
 <div class="pp-f-row"><span class="pp-f-ic">${I.photo}</span><span>图像识别(10金币)</span><label class="pp-switch"><input type="checkbox" disabled><i></i></label></div></div>`;
         bindBack(pg);
-        let img = '';
+        let img = '', vis = { m: 'all', names: [] };
+        pg.querySelector('.pp-f-vis').addEventListener('click', () => openVisPick(vis, v => { vis = v; pg.querySelector('.pp-vis-v').textContent = visText(v); }));
         pg.querySelector('.pp-addimg').addEventListener('click', async () => { const r = await dialog({ title: '添加配图', fields: [{ k: 'v', ph: '配图里是什么', val: img }], ok: '好' }); if (r) { img = r.v; pg.querySelector('.pp-addimg-desc').textContent = img ? '配图：' + img : ''; } });
         pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(b => b.addEventListener('click', () => { type = b.dataset.t; pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(x => x.classList.toggle('pp-on', x === b)); pg.querySelectorAll('.pp-chips-in .pp-chip').forEach(x => x.classList.toggle('pp-dark', x === b)); }));
         pg.querySelector('.pp-f-rowc').addEventListener('click', () => toast('评论会来自这部手机里的联系人'));
         pg.querySelector('.pp-pub').addEventListener('click', async () => {
             const text = pg.querySelector('.pp-big-ta').value.trim();
             if (!text && !img) return toast('说些什么吧');
-            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: msgHM(), likes: [], comments: [] };
+            const post = { id: uid(), author: (curChar() || {}).name || '我', text, image: img, time: msgHM(), likes: [], comments: [], vis };
             D.moments = [post, ...(D.moments || [])]; saveData();
             pop(); after && after(); toast('发布成功', true);
+            if (type === 'ai' && !visNames(post).length) { toast(vis.m === 'self' ? '仅自己可见，不会有人看到和互动' : '没有能看到这条动态的人'); return; }
             if (type === 'ai') { try { await once('mreply', () => genMomentReplies(post)); after && after(); } catch (e) { toast(e.message); } }
         });
     });

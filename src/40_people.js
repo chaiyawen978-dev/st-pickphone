@@ -217,11 +217,20 @@ function openPost(p) {
 function drawSettingTab(p, body) {
     D.longMem = D.longMem || {};
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
+    const sw = (k, n, sub, on) => `<div class="pp-st-r pp-st-sw"><span>${n}<small>${sub}</small></span><em></em><label class="pp-switch"><input type="checkbox" data-fl="${k}" ${on ? 'checked' : ''}><i></i></label></div>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
-<h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${row('self', '自设', '你是谁')}</div>
-<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>`}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${row('bg', '聊天背景', '')}</div></div>`;
+<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
+<h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
+<h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>`}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
+    body.querySelectorAll('input[data-fl]').forEach(i => i.addEventListener('change', async () => {
+        const k = i.dataset.fl, on = i.checked;
+        if (k === 'block' && on) { const ok = await dialog({ title: '加入黑名单', text: `加入黑名单后，你将不再收到「${dn(p)}」的消息和来电。`, ok: '加入' }); if (!ok) { i.checked = false; return; } }
+        setFlag(k, p, on);
+        if (k === 'care' && on) tlAdd(p.id, 'care', '设为特别关心', '', 'care');
+        toast({ care: on ? '已设为特别关心' : '已取消特别关心', dnd: on ? '已开启消息免打扰' : '已关闭消息免打扰', block: on ? '已加入黑名单' : '已移出黑名单' }[k]);
+        refreshTab(); stack.forEach(e => { if (e.el._chatId === p.id && e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } });
+    }));
     const ci = body.querySelector('.pp-callin'); if (ci) ci.addEventListener('change', () => { csOf(p).callIn = ci.checked; saveData(); toast(ci.checked ? '已开启主动来电：TA偶尔会给你打语音电话' : '已关闭主动来电'); });
     body.querySelectorAll('button.pp-st-r').forEach(b => b.addEventListener('click', () => settingItem(p, b.dataset.k, body.closest('.pp-page'))));
 }
@@ -243,7 +252,10 @@ function settingItem(p, k, pg) {
     if (k === 'event') return openEvents(p);
     if (k === 'self') return show('自设', `${u.name}\n\n${u.desc || '（无）'}`);
     if (k === 'model') return openModelSwitch(p);
-    if (k === 'bg') return pickBg();
+    if (k === 'bg') return p.group || isOwnerP(p) ? pickBg() : openIntimBg(p, reTab);
+    if (k === 'bday') return editBday(p, reTab);
+    if (k === 'tl') return openTimeline(p);
+    if (k === 'album') return openAlbum(p);
     if (k === 'reset') return (async () => {
         const ok = await dialog({ title: '重启AI', text: '重启后,将遗忘之前的聊天记忆。如果AI对话不符合预期,可尝试重启。', ok: '重启' });
         if (!ok) return;

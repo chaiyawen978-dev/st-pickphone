@@ -201,7 +201,8 @@ function callRecord(c, r) {
     const x = { t: 'msg', me: !!r.me, from: r.me ? '我' : c.name, k: 'call', st: r.st, dur: r.dur || 0, lines: (r.lines || []).map(l => ({ me: !!l.me, text: l.text, tr: l.tr || '' })), tm, id: uid() };
     c.log.push(x);
     c.last = '[语音通话]'; c.time = tm; touchChat(c);
-    if (r.st === 'done' && r.dur > 0) bumpIntim(c.id, 'chat');
+    if (r.st === 'done' && r.dur > 0) { bumpIntim(c.id, 'chat'); tlAdd(c.id, 'call', `语音通话 ${mmss(r.dur)}`, r.me ? '你打给TA' : 'TA打给你'); }
+    if (!r.me && r.st === 'miss') { try { ppNotify({ cid: c.id, kind: 'call', title: dn(c), text: '[未接来电] 语音通话', care: isCare(c), mute: isMuted(c) }); } catch (e) { /* ignore */ } }
     saveData();
     let shown = false;
     stack.forEach(e => { if (e.el._chatId === c.id && e.el._refresh) { shown = true; try { e.el._refresh(); } catch (er) { /* ignore */ } } });
@@ -210,7 +211,7 @@ function callRecord(c, r) {
 }
 // 对方回复之后：小几率主动来电（亲密度越高越容易）；模型写了 [语音通话] 就一定来电
 function maybeIncomingCall(c, want) {
-    if (!callOn(c) || callCur) return false;
+    if (!callOn(c) || callCur || isBlocked(c)) return false;
     const p = Math.min(0.08, 0.015 + intimOf(c.id) / 4000);
     if (!want && Math.random() >= p) return false;
     setTimeout(() => { if (!callCur && root && !root.classList.contains('pp-hidden')) openCall(c, 'in'); }, 1400);

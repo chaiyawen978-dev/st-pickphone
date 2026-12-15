@@ -54,6 +54,7 @@ function gPromptNote(g) {
     const muted = (g.members || []).filter(m => gIsMuted(g, m));
     if (g.muteAll) out.push('现在开启了全员禁言，只有群主和管理员能发言');
     if (muted.length) out.push(`以下成员正在被禁言，不能发任何消息，绝对不要写他们说话：${muted.join('、')}`);
+    try { const nt = gNoticeNote(g); if (nt) out.push(nt); } catch (e) { /* ignore */ }
     if ((g.kicked || []).length) out.push(`已被移出群聊、不在群里的人（不要写他们说话）：${g.kicked.filter(x => x !== GME).join('、')}`);
     return out.join('；') + '。';
 }
@@ -74,13 +75,15 @@ function openGroupSettings(g, onChange) {
             const roleTxt = { owner: '你是群主：可以设置管理员、踢人、禁言', admin: '你是管理员：可以禁言、踢出普通成员', member: '你是普通成员' }[mine];
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list">${keys.map(k => { const p = k === GME ? { owner: true, name: ownerName() } : personForName(k); const mu = gMutedUntil(g, k); const muteTxt = mu ? `禁言中 · ${muteLeft(mu)}` : (gIsMuted(g, k) ? '全员禁言中' : ''); return `<button type="button" class="pp-gs-m" data-k="${esc(k)}">${avatarHTML(p, 'pp-av38')}<span class="pp-gs-n"><b>${esc(gName(k))}${k === GME ? '（我）' : ''}</b>${gBadge(g, k)}</span>${muteTxt ? `<small class="pp-gs-mu">${esc(muteTxt)}</small>` : ''}</button>`; }).join('')}</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
-<div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
             pg.querySelector('.pp-gs-all').addEventListener('change', e => { if (!gCan(g, GME, null, 'muteAll')) { e.target.checked = !!g.muteAll; return toast('只有群主和管理员可以全员禁言'); } gMuteAll(g, e.target.checked); after(); });
             pg.querySelector('.pp-gs-read').addEventListener('change', e => { csOf(g).read = e.target.checked; saveData(); toast(e.target.checked ? '已开启已读回执' : '已关闭已读回执'); if (onChange) onChange(); });
             pg.querySelectorAll('.pp-gs-m').forEach(b => b.addEventListener('click', () => memberSheet(b.dataset.k)));
+            pg.querySelector('.pp-gs-dnd').addEventListener('change', e => { setFlag('dnd', g, e.target.checked); toast(e.target.checked ? '已开启消息免打扰' : '已关闭消息免打扰'); refreshTab(); });
+            pg.querySelector('.pp-gs-notice').addEventListener('click', () => editNotice(g, after));
         };
         const after = () => { draw(); refreshTab(); if (onChange) onChange(); };
         const memberSheet = k => {

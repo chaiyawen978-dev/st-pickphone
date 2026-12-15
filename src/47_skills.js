@@ -19,7 +19,7 @@ function dayStart() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.get
 
 /* 主动打招呼 */
 function hiDue(c, now) {
-    if (!aiSpeaker(c) || !skillOn(c.id, 'hi') || !(c.log && c.log.length)) return false;
+    if (!aiSpeaker(c) || !skillOn(c.id, 'hi') || !(c.log && c.log.length) || isBlocked(c)) return false;
     if (busy.has('chat:' + c.id) || busy.has('reply:' + c.id)) return false;
     const last = lastAtOf(c);
     if (now - last < HI_GAP) return false;
@@ -66,7 +66,7 @@ async function runGreetings(after) {
     try {
         for (const c of due) {
             if (DKEY !== key) break;
-            try { await once('hi:' + c.id, () => genGreet(c)); n++; if (after) after(c); }
+            try { const lg = await once('hi:' + c.id, () => genGreet(c)); n++; try { notifyMsgs(c, lg || []); } catch (er) { /* ignore */ } if (after) after(c); }
             catch (e) { console.warn('[捡手机] 主动打招呼', e); c.hiFail = Date.now(); saveData(); }
         }
     } finally { hiRunning = false; }
@@ -141,7 +141,7 @@ function giftsOf(id) {
     }
     return D.gifts[id];
 }
-function recordGift(id, n) { if (!id || !GIFTS[n]) return; const o = giftsOf(id); o[n] = (o[n] || 0) + 1; saveData(); }
+function recordGift(id, n) { if (!id || !GIFTS[n]) return; const o = giftsOf(id); o[n] = (o[n] || 0) + 1; if (o[n] === 1) tlAdd(id, 'gift', `第一次送TA「${GIFTS[n].n}」`, '', 'gift:' + n); saveData(); }
 function giftList(id) { return Object.entries(giftsOf(id)).map(([n, cnt]) => ({ n: +n, cnt: +cnt || 0, g: GIFTS[+n] })).filter(x => x.g && x.cnt > 0).sort((a, b) => b.cnt - a.cnt || b.g.p - a.g.p || a.n - b.n); }
 function giftItemHTML(x) { return `<div class="pp-gw-i"><span class="pp-gf-ic" style="${giftStyle(x.n)}"></span><b>${esc(x.g.n)}</b><small>×${x.cnt}</small></div>`; }
 function giftWallCard(p) {

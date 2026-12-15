@@ -9,8 +9,9 @@ function addWandItem() {
 function addSettingsPanel() {
     if (document.getElementById('pp-settings')) return;
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings'); if (!host) return;
-    const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div></div></div>`);
+    const box = el(`<div id="pp-settings" class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>捡手机</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p style="margin:6px 0">捡到当前角色的手机，翻看 TA 的线上聊天记录。API、条数、文风在手机里「我的 → 更多」设置。</p><div class="menu_button pp-st-open" style="display:inline-flex">打开手机</div> <div class="menu_button pp-st-imp" style="display:inline-flex" title="把酒馆当前聊天里最近的对话带进手机">一键带进手机</div></div></div>`);
     box.querySelector('.pp-st-open').addEventListener('click', () => safeOpen({ lock: true }));
+    const imp = box.querySelector('.pp-st-imp'); if (imp) imp.addEventListener('click', importSTOpen);
     host.appendChild(box);
 }
 // 切换聊天时不再关闭手机；只有换了角色才换手机
@@ -40,13 +41,30 @@ function ppUI() {
     try { addSettingsPanel(); } catch (e) { console.warn('[捡手机] 设置面板', e); }
     hookST();
 }
+// 没有魔棒菜单时的浮动入口（可拖到别处，长按隐藏）
+function addFab() {
+    if (document.getElementById('pp-fab') || document.getElementById('pp-wand')) return;
+    const b = el('<button type="button" id="pp-fab" title="捡手机" aria-label="捡手机">📱</button>');
+    b.addEventListener('click', () => safeOpen({ lock: true }));
+    let ht = 0; b.addEventListener('touchstart', () => { ht = setTimeout(() => { b.remove(); }, 1200); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(k => b.addEventListener(k, () => clearTimeout(ht), { passive: true }));
+    document.body.appendChild(b);
+}
+// 拿不到酒馆事件（部分改版酒馆）时：每 3 秒看一下是不是换了角色
+let pollT = 0;
+function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); } catch (e) { /* ignore */ } }, 3000); }
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, _parse: parseLog, _strip: stripNarr };
+    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr };
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;
-    const t = setInterval(() => { ppUI(); if ((document.getElementById('pp-wand') && document.getElementById('pp-settings') && ppHooked) || ++tries > 60) clearInterval(t); }, 1000);
+    const t = setInterval(() => {
+        ppUI(); tries++;
+        // 1.4.0 TT酒馆 / 精简版酒馆：没有扩展菜单（魔棒）时，8 秒后放一个小浮动按钮当入口
+        if (tries === 8 && !document.getElementById('pp-wand')) { try { addFab(); } catch (e) { /* ignore */ } }
+        if ((document.getElementById('pp-wand') && document.getElementById('pp-settings') && ppHooked) || tries > 60) { clearInterval(t); if (!ppHooked) pollChar(); }
+    }, 1000);
     try { if (window.jQuery) window.jQuery(ppUI); } catch (e) { /* ignore */ }
 }
 try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); } catch (e) { ppErr('初始化', e); }

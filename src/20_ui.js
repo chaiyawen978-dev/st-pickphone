@@ -126,6 +126,7 @@ function mount() {
     // 触摸/点击只在手机里处理，不冒泡到酒馆（防止误触重新生成 / 侧边栏滑动等）；pointermove / pointerup 要给拖动用，不拦
     ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'keydown', 'wheel'].forEach(t => root.addEventListener(t, e => e.stopPropagation(), t.indexOf('touch') === 0 || t === 'wheel' ? { passive: true } : false));
     bindTapFallback();
+    try { mountShade(); } catch (e) { /* ignore */ }
     try { bindDarkGesture(); applyLook(); } catch (e) { /* ignore */ }
     const tick = () => { const c = root.querySelector('.pp-clock'); if (c) c.textContent = nowHM(); };
     tick(); setInterval(tick, 20000);
@@ -241,6 +242,8 @@ async function open(opt) {
     if (S().splash) await splash();
     showTabs();
     switchTab('chat');
+    try { acctRemember(); shadeDot(); } catch (e) { /* ignore */ }
+    setTimeout(() => { try { bdayCheck(); } catch (e) { console.warn('[捡手机] 生日提醒', e); } }, 2600);
     setTimeout(showChangelog, 200);
 }
 function close() { if (root) root.classList.add('pp-hidden'); try { document.documentElement.classList.remove('pp-open-full'); } catch (e) { /* ignore */ } closeLayer(); if (histArmed) { histArmed = false; try { history.back(); } catch (e) { /* ignore */ } } }
@@ -251,6 +254,7 @@ window.addEventListener('popstate', () => {
     if (!histArmed) return; histArmed = false;
     if (!root || root.classList.contains('pp-hidden') || S().mini) return;
     const l = layer(); if (l && l.firstElementChild) { closeLayer(); armBack(); return; }
+    const sh = root.querySelector('.pp-shade'); if (sh) { sh.classList.remove('pp-in'); setTimeout(() => sh.remove(), 280); armBack(); return; }
     if (stack.length) { pop(); armBack(); return; }
     setMini(true);
 });

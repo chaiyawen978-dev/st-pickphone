@@ -125,6 +125,7 @@ function ppSnd(kind) {
             o.connect(g); g.connect(a.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.02);
         };
         if (kind === 'send') tone(700, 1250, 0, 0.09, 0.12);
+        else if (kind === 'care') { tone(988, 988, 0, 0.12, 0.14); tone(1319, 1319, 0.12, 0.12, 0.13); tone(1760, 1760, 0.24, 0.22, 0.11); }
         else { tone(880, 880, 0, 0.12, 0.13); tone(1320, 1320, 0.1, 0.18, 0.1); }
         window.__ppSnd = (window.__ppSnd || 0) + 1;
     } catch (e) { /* ignore */ }
