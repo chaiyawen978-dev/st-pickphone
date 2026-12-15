@@ -116,7 +116,7 @@ ${giftWallCard(p)}
 }
 
 /* ---------------- TA 的空间：浏览记录 / 消费记录 / 记事本 / 位置 / 信箱 ---------------- */
-const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'] };
+const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['备忘录是空的', '记下的关于你的小事'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'], express: ['还没有快递', '的包裹'], alarm: ['还没有闹钟和日程', '的作息和安排'], draft: ['草稿箱是空的', '没发出去的话'] };
 const EMPTY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M3.5 10h17M9.5 7.8h5"/></svg>';
 function emptyHTML(k, btn) { const [a, b] = WORLD_EMPTY[k] || ['还没有内容', '的生活']; return `<div class="pp-wempty">${EMPTY_IC}<b>${a}</b><span>和 TA 多聊聊天,这里会慢慢出现 TA ${b}</span>${btn ? '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>' : ''}</div>`; }
 function openWorldCard(p, k) { if (k === 'mood') return openMood(p); return openWorld(p, k); }
@@ -127,6 +127,7 @@ function openWorld(p, k) {
         pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-list"></div></div>`;
         bindBack(pg);
         const box = pg.querySelector('.pp-w-list');
+        box.addEventListener('click', ev => { const it = ev.target.closest('[data-i]'); const arr = get(); if (it && arr) openWorldDetail(p, k, arr[+it.dataset.i]); });   // 1.6.2 每项可点开
         const auto = spaceAuto(p);   // 亲密度 400「人物入驻空间」：每天自动更新，不用点生成
         const get = () => { const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length ? v : null; };
         let upd = false;
@@ -178,8 +179,8 @@ function openMood(p) {
             const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
             box.innerHTML = `<div class="pp-md-cal"><div class="pp-md-ym">${y}年${mo + 1}月</div><div class="pp-md-wk">${'一二三四五六日'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="pp-md-grid">${cells}</div></div>
 <section class="pp-md-card"><h3>本月情绪</h3>${m ? `${top.length ? `<div class="pp-md-top">${top.map(([k, v]) => `<span>${esc(k)}<em>×${v}</em></span>`).join('')}</div>` : ''}<p>${esc(m.sum || '')}</p>` : '<p class="pp-md-none">本月还没有记录</p>'}</section>
-<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
-            box.querySelectorAll('.pp-md-d[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) dialog({ title: `${mo + 1}月${b.dataset.d}日 ${x.e} ${x.m}`, text: x.t, ok: '好', cancel: false }); }));
+<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 8).map(d => `<div class="pp-md-rec pp-wtap" data-d="${d}"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
+            box.querySelectorAll('.pp-md-d[data-d], .pp-md-rec[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) openMoodDay(p, `${mo + 1}月${b.dataset.d}日`, x); }));
             const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run);
         };
         const run = () => {
@@ -191,6 +192,10 @@ function openMood(p) {
         if (spaceAuto(p)) { const m = moodOf(p); if (!m || !m.at || m.at < dayStart()) run(); }
         pg.querySelector('.pp-w-re').addEventListener('click', run);
     });
+}
+
+function openMoodDay(p, date, x) {
+    push(pg => { pg.classList.add('pp-gray'); pg.innerHTML = `${header('情绪日记')}<div class="pp-scroll pp-wd"><div class="pp-wd-bill pp-wd-mood" style="background:${esc(x.c)}"><small>${esc(date)}</small><b>${esc(x.e)}</b><span>${esc(x.m)}</span></div><div class="pp-card"><p class="pp-wd-p">${esc(x.t).replace(/\n/g, '<br>')}</p></div></div>`; bindBack(pg); });
 }
 
 /* ---------------- 记忆库 ---------------- */

@@ -200,38 +200,55 @@ function nowHM() { return zHM(); }   // 所选地区的现实时间
 
 /* TA的世界 */
 const WORLD_CARDS = [
-    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
-    { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
-    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
-    { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","summary":"这个页面上写了什么，40-80字","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
+    { k: 'spend', name: '消费记录', sub: 'TA的账单流水', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","category":"分类，如 餐饮 / 交通 / 购物 / 转账 / 收入","method":"支付方式，如 零钱 / 银行卡","note":"账单备注或一句话，说明这笔钱的来龙去脉","time":"时间"}]，8-12 条，金额带正负号' },
+    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内","stay":"停留时长，如 2小时","detail":"TA去那里做了什么，一两句"}]，6-10 条' },
+    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，像手机备忘录随手记的样子，可以分行、带清单","time":"时间"}]，5-7 条，至少一半是TA记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
     // 1.4.2 新增
-    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，100-220字，写真实的想法和当天发生的具体的事"}]，3-5 篇' },
-    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间"}]，10-14 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹' },
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，120-260字"}]，从今天往前连续 5-7 天、每天一篇；写TA当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
     { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
-    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","time":"下单时间"}]，5-8 单' },
+    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","addr":"送到哪里，如 公司前台 / 家","time":"下单时间"}]，5-8 单，可以有一两单是点给{U}的' },
     { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
     { k: 'steps', name: '运动步数', sub: 'TA最近一周的步数', fmt: '[{"date":"日期，如 12-14","steps":步数数字,"km":"公里数，如 5.6","note":"这天走这么多 / 这么少的原因，一句话"}]，最近 7 天' },
     { k: 'music', name: '音乐歌单', sub: 'TA最近在听的歌', fmt: '[{"playlist":"所在歌单名","song":"歌名","artist":"歌手","note":"TA听这首歌的原因或写下的评论，一句话"}]，8-12 首，分属 2-3 个歌单；歌曲要符合TA所在世界（现代世界用真实存在的歌，非现代世界就写这个世界里的曲子）' },
+    // 1.6.2 新增
+    { k: 'express', name: '快递', sub: 'TA的快递和包裹', fmt: '[{"item":"包裹里是什么","company":"快递公司","no":"运单号","from":"寄件方 / 店铺","status":"已下单 / 运输中 / 派送中 / 待取件 / 已签收","gift":是否是买给{U}的礼物 true/false,"note":"一句话，TA为什么买 / 打算怎么送","time":"最新状态时间","track":[{"time":"时间","text":"物流节点描述"}]}]，5-7 个，其中 1-2 个是给{U}的礼物；track 3-5 个节点，最新的在最前' },
+    { k: 'alarm', name: '闹钟/日程', sub: 'TA的闹钟和日程安排', fmt: '[{"type":"闹钟 或 日程","time":"闹钟写 07:30；日程写 日期+时间段，如 12月18日 19:00-21:00","label":"闹钟标签 / 日程标题（课表、加班、和{U}约会等）","repeat":"闹钟的重复，如 工作日 / 每天 / 仅一次；日程写空","on":闹钟是否开着 true/false,"place":"日程地点，闹钟写空","note":"备注，一句话"}]，闹钟 4-6 个，日程 4-6 个' },
+    { k: 'draft', name: '草稿箱', sub: 'TA打了没发 / 撤回的话', fmt: '[{"kind":"草稿 或 已撤回","to":"本来要发给谁","text":"完整内容，TA真正想说的话","time":"打字 / 撤回的时间，如 12月14日 23:47","why":"为什么没发出去 / 为什么撤回，一句话"}]，5-7 条，大部分是想发给{U}却没发出去或发了又撤回的话' },
 ];
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
     return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
+function worldTgt(p) { return p && (p.owner || p.isUser) ? userName() : (curChar() || {}).name || 'TA'; }
+function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)); }
+function worldClean(j) { return (Array.isArray(j) ? j : ((j && (j.items || j.list)) || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; }); }
+function worldIntro(p) { const pc = personCtx(p); return `内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const pc = personCtx(p);
-    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${p.owner || p.isUser ? userName() : (curChar() || {}).name || 'TA'}）的关系，最好藏一些耐人寻味的细节。
-${pc ? pc + '\n' : ''}${fitRule()}
-时间按从近到远排列。
-JSON 数组：${def.fmt}`, 2200, modelOf(p));
-    const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。${worldIntro(p)}
+JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
+    const arr = worldClean(j);
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};
     D.world[p.id][card] = arr; stampWorld(p, card); saveData();
     return arr;
+}
+// 1.6.2 一键生成：几张卡片合成一次请求（少调用 API），返回成功的卡片
+async function genWorldBatch(p, ks) {
+    const defs = ks.map(k => WORLD_CARDS.find(x => x.k === k)).filter(Boolean);
+    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}手机里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
+各项格式：
+${defs.map(d => `"${d.k}"（${d.name}）：${worldFmt(p, d)}`).join('\n')}
+JSON 对象：{${defs.map(d => `"${d.k}":[…]`).join(',')}}`, Math.min(7000, defs.reduce((a, d) => a + (d.max || 2000), 0)), modelOf(p));
+    const okk = [];
+    defs.forEach(d => { const arr = worldClean(j && !Array.isArray(j) ? j[d.k] : null); if (!arr.length) return; if (!D.world[p.id]) D.world[p.id] = {}; D.world[p.id][d.k] = arr; stampWorld(p, d.k); okk.push(d.k); });
+    if (okk.length) saveData();
+    return okk;
 }
 
 /* 朋友圈 */

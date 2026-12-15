@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.2', d: '2026-12-16', items: ['TA的世界每一项都能点开：所有卡片（浏览记录、消费记录、位置、备忘录、信箱、情绪、日记、搜索记录、购物车、外卖订单、通话记录、运动步数、音乐歌单、快递、闹钟/日程、草稿箱）列表里的每一条都能点开独立详情页（网页、账单、足迹、备忘录正文、信件、日记全文、搜索结果页、商品页、订单详情、通话详情、播放页、物流时间线等）；情绪日历的日期和最近记录也能点开', '新增 3 张卡片：快递（物流列表，点开看状态时间线，有的是 TA 偷偷买给你的礼物）、闹钟/日程（闹钟列表 + 课表 / 加班 / 约会等日程）、草稿箱（TA 打了没发、发了又撤回的话，点开看全文和时间）', '「记事本」改名「备忘录」（同一张卡片，旧数据保留），内容偏向 TA 记下的关于你的事：喜好、生日、要给你买的东西；日记改为从今天往前每天一篇，写 TA 对你没说出口的真实想法；搜索记录点开是仿真的搜索结果页；消费记录就是账单（带分类、支付方式、备注）', '一键生成合批：每 3 张卡片合成一次请求（情绪日历单独一次），16 项只需约 6 次调用，比原来更少；合批里没生成出来的卡片自动单独补一次。内容仍按人物、按剧情线分开缓存，打开才生成，右上角可重新生成'] },
     { v: '1.6.1', d: '2026-12-16', items: ['剧情线：聊天右上角 ≡ →「剧情线」，或人物资料页顶部「剧情线」条，可为同一个人新建多条完全分开的剧情线（名字 + 关系设定 / 身份，如 养父线·养父、恋爱线·恋人），可改名、删除（确认一次）、点一下切换；每条线各有自己的聊天记录、关系设定、亲密度、备注、记忆库 / 事件 / 时间线 / 相册、TA的世界和今日运势，你本人那条聊天还分开机主的空间和朋友圈；表情包、气泡、聊天背景等设置共用。原来的数据自动成为默认的「主线」，不丢任何数据', '生成时只用当前线的关系设定和这条线的聊天记录（线下酒馆剧情背景照旧带上）；聊天列表和聊天标题在名字后显示当前线（如「哥哥 · 养父线」，只有一条线时不显示）；通知、主动消息、线下同步都进当前线'] },
     { v: '1.6.0', d: '2026-12-16', items: ["收藏夹：聊天里长按气泡 →「收藏」，在 我的 →「收藏夹」（设置里也有入口）查看，可按 全部 / 消息 / 图片 筛选，点一条跳回原聊天并闪烁那条，✕ 移除", "长按气泡菜单新增「翻译」「朗读」「收藏」（引用、复制、转发、置顶、撤回、编辑等照旧）：翻译把外语译成中文、把中文译成角色母语，译文缓存在这条消息下面；朗读用浏览器自带语音，按说话人的母语选发音", "主题商店：我的 →「主题商店」（设置里也有），樱花粉 / 海盐蓝 / 薄荷绿 / 焦糖奶茶 / 薰衣草 / 墨夜 6 套整机配色（页面、标签栏、聊天底色、自己的气泡、按钮），每套都有夜间版；用金币买，薰衣草、墨夜也可在任一人物亲密度达到 100 / 200 时免费兑换；已拥有的随时切换。联系人单独的气泡皮肤和聊天背景优先", "成就：我的 →「成就」，第一次发消息 / 语音通话 / 拆红包 / 送礼物 / 建群 / 收藏 / 翻译 / 朗读 / 换主题 / 看运势 / 翻通讯录 / 收到节日祝福、亲密度 100 / 520 / 1000（满分）等 15 个；解锁时弹出提示并奖励 5 金币", "今日运势：人物资料页「TA 的世界」顶部的小卡片，每人每天一张；默认按模板显示（不调用 API），点「✨ 专属解读」才按TA的人设生成一次，当天缓存", "在线状态：在线 / 忙碌 / 离开 / 隐身，聊天列表头像右下角小圆点、聊天标题旁小字，点一下看原因；按时间、刚刚是否在聊、线下剧情是否出现自动变化，不调用 API；忙碌 / 离开时回复稍慢一点", "推荐群聊：聊天页右上角 + →「推荐群聊」，按联系人的人设和关系推荐 3-4 个群（点开才生成，缓存，右上角换一批），点「一键创建」直接建群（用 1.5.9 的建群，可由角色当群主）", "TA的通讯录：我的 →「TA的通讯录」，显示TA在自己手机里给每个人存的备注（第一次打开生成一次并缓存，点人可改备注），按 特殊 / 家人 / 同事 / 同学 / 朋友 分组（可移动）；没生成前按关系自动分组", "骚扰拦截：TA的通讯录 顶部「骚扰拦截」，TA手机拦截的骚扰电话和垃圾短信，第一次点开才生成、缓存；生成失败显示示例", "季节 / 节日限定：春节、除夕、元宵、情人节、520、七夕、中秋、国庆、平安夜、圣诞、元旦、跨年等（农历自动换算），以及你 / 机主 / 联系人的生日，所有生成都带上季节和节日提示；节日或生日当天打开手机时，最多 3 个联系人各发来一条特别问候（一次 API 调用，每人每天一次，不在后台生成）。没有天气数据，下雨天这一项没做"] },
     { v: '1.5.9', d: '2026-12-16', items: ["发起群聊：聊天页右上角 + →「发起群聊」，填群名、勾选成员，再选谁创建——「我创建」你是群主，或「由某个角色创建」那个角色当群主，群里显示「XX 创建了群聊」", "角色也会自己建群：私聊里角色决定拉群时会真的建一个群（TA是群主），不会自己乱刷群", "群管理：群主在 群聊设置 →「群管理 · 设置管理员」里勾选成员设为 / 取消管理员（成员菜单里也能设）；群主 / 管理员标签显示在聊天名字旁和成员列表", "角色当群主时，只有TA能设管理员：TA在群聊里可能把某人设为 / 取消管理员，群里出现「XX 将 YY 设为管理员」；群成员回复时都知道谁是群主 / 管理员", "以前的群照旧，你仍是群主"] },
@@ -1244,38 +1245,55 @@ function nowHM() { return zHM(); }   // 所选地区的现实时间
 
 /* TA的世界 */
 const WORLD_CARDS = [
-    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
-    { k: 'spend', name: '消费记录', sub: 'TA的消费记录', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","time":"时间"}]，8-12 条，金额带正负号' },
-    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内"}]，6-10 条' },
-    { k: 'note', name: '记事本', sub: '看看TA记录了什么', fmt: '[{"title":"备忘录标题","content":"备忘录正文，像手机备忘录随手记的样子","time":"时间"}]，4-6 条' },
+    { k: 'browse', name: '浏览记录', sub: 'TA的浏览记录', fmt: '[{"title":"看过的网页 / 帖子 / 视频 / App页面的标题","site":"所在的网站或App","summary":"这个页面上写了什么，40-80字","time":"时间"}]，8-12 条，像手机浏览器和各个App里的浏览历史（只写点开看过的内容，搜索词放在「搜索记录」里）' },
+    { k: 'spend', name: '消费记录', sub: 'TA的账单流水', fmt: '[{"item":"买了什么/付给谁","amount":"-38.00","category":"分类，如 餐饮 / 交通 / 购物 / 转账 / 收入","method":"支付方式，如 零钱 / 银行卡","note":"账单备注或一句话，说明这笔钱的来龙去脉","time":"时间"}]，8-12 条，金额带正负号' },
+    { k: 'loc', name: '位置', sub: 'TA最近的足迹', fmt: '[{"place":"地点","time":"时间","note":"手机定位备注，10字内","stay":"停留时长，如 2小时","detail":"TA去那里做了什么，一两句"}]，6-10 条' },
+    { k: 'note', name: '备忘录', sub: 'TA偷偷记下的关于你', fmt: '[{"title":"备忘录标题","tag":"关于{U} / 生活 / 工作","content":"备忘录正文，像手机备忘录随手记的样子，可以分行、带清单","time":"时间"}]，5-7 条，至少一半是TA记下的关于{U}的事：{U}的喜好和忌口、生日和纪念日、要给{U}买的东西、{U}随口说过的话' },
     { k: 'mail', name: '信箱', sub: 'TA收到的信件', fmt: '[{"from":"发件人","subject":"标题","content":"正文","time":"时间"}]，4-6 封，可以是邮件、短信、通知' },
     { k: 'mood', name: '情绪', sub: 'TA的情绪记录', fmt: '[{"mood":"情绪词","score":0到100的数字,"text":"手机情绪App里记下的一句话","time":"时间"}]，6-8 条' },
     // 1.4.2 新增
-    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，100-220字，写真实的想法和当天发生的具体的事"}]，3-5 篇' },
-    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间"}]，10-14 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹' },
+    { k: 'diary', name: '日记', sub: 'TA偷偷写下的心事', fmt: '[{"date":"日期，如 12月14日","weather":"天气","title":"这篇日记的标题，可以为空","content":"日记正文，第一人称，120-260字"}]，从今天往前连续 5-7 天、每天一篇；写TA当天对{U}的真实想法和心情，尤其是聊天里没说出口的话、嘴硬背后的在意，结合当天发生的具体的事' },
+    { k: 'search', name: '搜索记录', sub: 'TA都搜过些什么', max: 3400, fmt: '[{"query":"搜索框里输入的原话","app":"在哪搜的（浏览器 / 某个App / 地图等）","time":"时间","results":[{"title":"搜索结果标题","site":"来源网站","snippet":"摘要，30-50字"}]}]，10-12 条，像真实的搜索历史，口语化、可以有错别字和连续改搜的痕迹，其中几条和{U}有关（如 怎么哄生气的人 / 送什么礼物）；每条带 2-3 个搜索结果' },
     { k: 'cart', name: '购物车', sub: '想买还没下单的', fmt: '[{"item":"商品名（带规格）","price":"¥199.00","shop":"店铺名","note":"一句话：为什么加购 / 犹豫什么 / 打算送谁","time":"加入时间"}]，5-8 件' },
-    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","time":"下单时间"}]，5-8 单' },
+    { k: 'takeout', name: '外卖订单', sub: 'TA最近点的外卖', fmt: '[{"shop":"店名","items":"菜品×数量，用顿号隔开","amount":"¥38.50","status":"已送达 / 已取消 / 配送中","note":"订单备注，如 不要香菜，没有就空","addr":"送到哪里，如 公司前台 / 家","time":"下单时间"}]，5-8 单，可以有一两单是点给{U}的' },
     { k: 'calls', name: '通话记录', sub: 'TA和谁打过电话', fmt: '[{"name":"联系人备注名（陌生号码就写号码）","type":"呼入 / 呼出 / 未接","duration":"通话时长，如 3分12秒，未接写空","note":"一句话：大概聊了什么 / 为什么没接","time":"时间"}]，8-12 条' },
     { k: 'steps', name: '运动步数', sub: 'TA最近一周的步数', fmt: '[{"date":"日期，如 12-14","steps":步数数字,"km":"公里数，如 5.6","note":"这天走这么多 / 这么少的原因，一句话"}]，最近 7 天' },
     { k: 'music', name: '音乐歌单', sub: 'TA最近在听的歌', fmt: '[{"playlist":"所在歌单名","song":"歌名","artist":"歌手","note":"TA听这首歌的原因或写下的评论，一句话"}]，8-12 首，分属 2-3 个歌单；歌曲要符合TA所在世界（现代世界用真实存在的歌，非现代世界就写这个世界里的曲子）' },
+    // 1.6.2 新增
+    { k: 'express', name: '快递', sub: 'TA的快递和包裹', fmt: '[{"item":"包裹里是什么","company":"快递公司","no":"运单号","from":"寄件方 / 店铺","status":"已下单 / 运输中 / 派送中 / 待取件 / 已签收","gift":是否是买给{U}的礼物 true/false,"note":"一句话，TA为什么买 / 打算怎么送","time":"最新状态时间","track":[{"time":"时间","text":"物流节点描述"}]}]，5-7 个，其中 1-2 个是给{U}的礼物；track 3-5 个节点，最新的在最前' },
+    { k: 'alarm', name: '闹钟/日程', sub: 'TA的闹钟和日程安排', fmt: '[{"type":"闹钟 或 日程","time":"闹钟写 07:30；日程写 日期+时间段，如 12月18日 19:00-21:00","label":"闹钟标签 / 日程标题（课表、加班、和{U}约会等）","repeat":"闹钟的重复，如 工作日 / 每天 / 仅一次；日程写空","on":闹钟是否开着 true/false,"place":"日程地点，闹钟写空","note":"备注，一句话"}]，闹钟 4-6 个，日程 4-6 个' },
+    { k: 'draft', name: '草稿箱', sub: 'TA打了没发 / 撤回的话', fmt: '[{"kind":"草稿 或 已撤回","to":"本来要发给谁","text":"完整内容，TA真正想说的话","time":"打字 / 撤回的时间，如 12月14日 23:47","why":"为什么没发出去 / 为什么撤回，一句话"}]，5-7 条，大部分是想发给{U}却没发出去或发了又撤回的话' },
 ];
 function personBrief(p) {
     const ch = curChar() || { name: 'TA' };
     if (!p || p.owner) return `「${ch.name}」本人`;
     return `「${p.name}」（${ch.name}的联系人：${p.relation || ''}${p.intro ? '，' + p.intro : ''}${p.isUser ? '，就是' + userName() + '本人' : ''}${(() => { const t = settingOf(p); return t ? '。设定：' + t : ''; })()}）`;
 }
+function worldTgt(p) { return p && (p.owner || p.isUser) ? userName() : (curChar() || {}).name || 'TA'; }
+function worldFmt(p, def) { return def.fmt.replace(/\{U\}/g, worldTgt(p)); }
+function worldClean(j) { return (Array.isArray(j) ? j : ((j && (j.items || j.list)) || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; }); }
+function worldIntro(p) { const pc = personCtx(p); return `内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${worldTgt(p)}）的关系，最好藏一些耐人寻味的细节。\n${pc ? pc + '\n' : ''}${fitRule()}\n时间按从近到远排列。`; }
 async function genWorld(p, card) {
     const def = WORLD_CARDS.find(x => x.k === card);
-    const pc = personCtx(p);
-    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。内容要具体、生活化，能从中看出TA的性格、身份、处境、最近在忙什么、和身边人（尤其是${p.owner || p.isUser ? userName() : (curChar() || {}).name || 'TA'}）的关系，最好藏一些耐人寻味的细节。
-${pc ? pc + '\n' : ''}${fitRule()}
-时间按从近到远排列。
-JSON 数组：${def.fmt}`, 2200, modelOf(p));
-    const arr = (Array.isArray(j) ? j : (j.items || j.list || [])).filter(x => x && typeof x === 'object').map(x => { const o = {}; for (const k in x) o[k] = typeof x[k] === 'string' ? stripNarr(x[k]) : x[k]; return o; });
+    const j = await llmJSON(baseSystem(p), `生成${personBrief(p)}手机里的「${def.name}」。${worldIntro(p)}
+JSON 数组：${worldFmt(p, def)}`, def.max || 2200, modelOf(p));
+    const arr = worldClean(j);
     if (!arr.length) throw new Error('没有生成出内容');
     if (!D.world[p.id]) D.world[p.id] = {};
     D.world[p.id][card] = arr; stampWorld(p, card); saveData();
     return arr;
+}
+// 1.6.2 一键生成：几张卡片合成一次请求（少调用 API），返回成功的卡片
+async function genWorldBatch(p, ks) {
+    const defs = ks.map(k => WORLD_CARDS.find(x => x.k === k)).filter(Boolean);
+    const j = await llmJSON(baseSystem(p), `一次生成${personBrief(p)}手机里的 ${defs.length} 个App内容：${defs.map(d => '「' + d.name + '」').join('、')}。${worldIntro(p)}
+各项格式：
+${defs.map(d => `"${d.k}"（${d.name}）：${worldFmt(p, d)}`).join('\n')}
+JSON 对象：{${defs.map(d => `"${d.k}":[…]`).join(',')}}`, Math.min(7000, defs.reduce((a, d) => a + (d.max || 2000), 0)), modelOf(p));
+    const okk = [];
+    defs.forEach(d => { const arr = worldClean(j && !Array.isArray(j) ? j[d.k] : null); if (!arr.length) return; if (!D.world[p.id]) D.world[p.id] = {}; D.world[p.id][d.k] = arr; stampWorld(p, d.k); okk.push(d.k); });
+    if (okk.length) saveData();
+    return okk;
 }
 
 /* 朋友圈 */
@@ -3620,6 +3638,9 @@ const WORLD_ICON = {
     takeout: '<svg viewBox="0 0 48 48"><path d="M10 17h28l-2.6 22a3 3 0 0 1-3 2.6H15.6a3 3 0 0 1-3-2.6z" fill="#ffd36b"/><path d="M17 17v-3a7 7 0 0 1 14 0v3" fill="none" stroke="#f0a93a" stroke-width="3" stroke-linecap="round"/><rect x="8" y="15" width="32" height="5" rx="2.5" fill="#f5b83a"/><circle cx="24" cy="29" r="4.5" fill="#ff8a6b"/></svg>',
     calls: '<svg viewBox="0 0 48 48"><path d="M15.5 8.5l5 1.2 2.6 7.6-3.6 3.2a20 20 0 0 0 8 8l3.2-3.6 7.6 2.6 1.2 5c.4 1.8-.8 3.5-2.6 3.7C24 37.4 10.6 24 11.8 11.1c.2-1.8 1.9-3 3.7-2.6z" fill="#7dd8a0"/><path d="M28 9a11 11 0 0 1 11 11M28 15a5 5 0 0 1 5 5" stroke="#4fbf7c" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>',
     steps: '<svg viewBox="0 0 48 48"><ellipse cx="17" cy="17" rx="6" ry="9" fill="#7fe0d4"/><ellipse cx="17" cy="31.5" rx="4.2" ry="3.4" fill="#7fe0d4"/><ellipse cx="31" cy="22" rx="6" ry="9" fill="#4fcabb"/><ellipse cx="31" cy="36.5" rx="4.2" ry="3.4" fill="#4fcabb"/></svg>',
+    express: '<svg viewBox="0 0 48 48"><path d="M24 6l16 8v20l-16 8-16-8V14z" fill="#f5c27a"/><path d="M8 14l16 8 16-8M24 22v20" stroke="#d99a45" stroke-width="2.4" fill="none" stroke-linejoin="round"/><path d="M15 10.5l16 8" stroke="#fff3df" stroke-width="3" stroke-linecap="round"/></svg>',
+    alarm: '<svg viewBox="0 0 48 48"><circle cx="24" cy="26" r="14" fill="#ff9e8a"/><circle cx="24" cy="26" r="10" fill="#fff1ec"/><path d="M24 20v6.5l4 2.5" stroke="#ff7a62" stroke-width="2.8" stroke-linecap="round" fill="none"/><path d="M9 13l6-5M39 13l-6-5" stroke="#ff7a62" stroke-width="3.4" stroke-linecap="round"/></svg>',
+    draft: '<svg viewBox="0 0 48 48"><path d="M9 11.5A3.5 3.5 0 0 1 12.5 8h23A3.5 3.5 0 0 1 39 11.5v17a3.5 3.5 0 0 1-3.5 3.5H20l-8 7v-7h.5A3.5 3.5 0 0 1 9 28.5z" fill="#9ccfff"/><path d="M16 17h16M16 23h9" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="3 3"/><path d="M33 36l7-7 3 3-7 7h-3z" fill="#5aa9f0"/></svg>',
     music: '<svg viewBox="0 0 48 48"><path d="M19 33V12l20-4v21" fill="none" stroke="#b18cff" stroke-width="3.6" stroke-linejoin="round"/><path d="M19 12l20-4v6l-20 4z" fill="#b18cff"/><ellipse cx="14.5" cy="34" rx="6" ry="4.8" fill="#d2b8ff"/><ellipse cx="34.5" cy="30" rx="6" ry="4.8" fill="#d2b8ff"/></svg>',
 };
 function openPerson(id) {
@@ -3663,13 +3684,15 @@ function openPerson(id) {
 function worldItems(k, arr) {
     arr = arr || [];
     const t = x => `<time>${esc(x.time || '')}</time>`;
-    if (k === 'browse') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b>${x.site ? `<small>${esc(x.site)}</small>` : ''}</div>${t(x)}</div>`).join('')}</div>`;
-    if (k === 'spend') return `<div class="pp-card">${arr.map(x => { const a = String(x.amount || ''); const plus = /^\+/.test(a); return `<div class="pp-wl"><div class="pp-wl-m"><b>${esc(x.item || '')}</b><small>${esc(x.time || '')}</small></div><span class="pp-amt ${plus ? 'pp-plus' : ''}">${esc(a)}</span></div>`; }).join('')}</div>`;
-    if (k === 'loc') return `<div class="pp-tl">${arr.map(x => `<div class="pp-tl-i"><i></i><div><b>${esc(x.place || '')}</b><small>${esc([x.time, x.note].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>`;
-    if (k === 'note') return arr.map(x => `<div class="pp-card pp-note"><b>${esc(x.title || '')}</b><p>${esc(x.content || '')}</p>${t(x)}</div>`).join('');
-    if (k === 'mail') return arr.map(x => `<div class="pp-card pp-mail"><div class="pp-mail-h"><b>${esc(x.from || '')}</b>${t(x)}</div><div class="pp-mail-s">${esc(x.subject || '')}</div><p>${esc(x.content || '')}</p></div>`).join('');
+    const gt = '<i class="pp-wgo">›</i>';
+    // 1.6.2 每一项都能点开详情（data-i）
+    if (k === 'browse') return `<div class="pp-card">${arr.map((x, i) => `<div class="pp-wl pp-wtap" data-i="${i}"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.title || '')}</b>${x.site ? `<small>${esc(x.site)}</small>` : ''}</div>${t(x)}${gt}</div>`).join('')}</div>`;
+    if (k === 'spend') return `<div class="pp-card">${arr.map((x, i) => { const a = String(x.amount || ''); const plus = /^\+/.test(a); return `<div class="pp-wl pp-wtap" data-i="${i}"><div class="pp-wl-m"><b>${esc(x.item || '')}</b><small>${esc([x.category, x.time].filter(Boolean).join(' · '))}</small></div><span class="pp-amt ${plus ? 'pp-plus' : ''}">${esc(a)}</span>${gt}</div>`; }).join('')}</div>`;
+    if (k === 'loc') return `<div class="pp-tl">${arr.map((x, i) => `<div class="pp-tl-i pp-wtap" data-i="${i}"><i></i><div><b>${esc(x.place || '')}</b><small>${esc([x.time, x.note].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>`;
+    if (k === 'note') return arr.map((x, i) => `<div class="pp-card pp-note pp-wtap" data-i="${i}"><b>${esc(x.title || '')}${x.tag ? `<em class="pp-wtag">${esc(x.tag)}</em>` : ''}</b><p class="pp-w2l">${esc(x.content || '')}</p>${t(x)}</div>`).join('');
+    if (k === 'mail') return arr.map((x, i) => `<div class="pp-card pp-mail pp-wtap" data-i="${i}"><div class="pp-mail-h"><b>${esc(x.from || '')}</b>${t(x)}</div><div class="pp-mail-s">${esc(x.subject || '')}</div><p class="pp-w2l">${esc(x.content || '')}</p></div>`).join('');
     const v142 = worldItems142(k, arr); if (v142) return v142;
-    if (k === 'mood') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl pp-mood"><div class="pp-wl-m"><b>${esc(x.mood || '')}<em>${esc(String(x.score == null ? '' : x.score))}</em></b><div class="pp-bar"><i style="width:${clamp(+x.score || 0, 0, 100)}%"></i></div><p>${esc(x.text || '')}</p></div>${t(x)}</div>`).join('')}</div>`;
+    if (k === 'mood') return `<div class="pp-card">${arr.map((x, i) => `<div class="pp-wl pp-mood pp-wtap" data-i="${i}"><div class="pp-wl-m"><b>${esc(x.mood || '')}<em>${esc(String(x.score == null ? '' : x.score))}</em></b><div class="pp-bar"><i style="width:${clamp(+x.score || 0, 0, 100)}%"></i></div><p>${esc(x.text || '')}</p></div>${t(x)}</div>`).join('')}</div>`;
     return '';
 }
 
@@ -3875,28 +3898,69 @@ function openMyPeople() {
 
 /* ===== 44_world.js ===== */
 /* ---------------- 1.4.2 TA的世界：新卡片（日记 / 搜索记录 / 购物车 / 外卖订单 / 通话记录 / 运动步数 / 音乐歌单）+ 一键生成 ---------------- */
+function wNum(v) { const m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : 0; }
 function worldItems142(k, arr) {
     const t = x => `<time>${esc(x.time || '')}</time>`;
-    const num = v => { const m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : 0; };
-    if (k === 'diary') return arr.map(x => `<div class="pp-card pp-wdiary"><div class="pp-wdiary-h"><b>${esc(x.date || x.time || '')}</b>${x.weather ? `<span>${esc(x.weather)}</span>` : ''}</div>${x.title ? `<h4>${esc(x.title)}</h4>` : ''}<p>${esc(x.content || x.text || '')}</p></div>`).join('');
-    if (k === 'search') return `<div class="pp-card">${arr.map(x => `<div class="pp-wl"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.query || x.title || '')}</b>${x.app ? `<small>${esc(x.app)}</small>` : ''}</div>${t(x)}</div>`).join('')}</div>`;
+    const gt = '<i class="pp-wgo">›</i>';
+    const num = wNum;
+    if (k === 'diary') return arr.map((x, i) => `<div class="pp-card pp-wdiary pp-wtap" data-i="${i}"><div class="pp-wdiary-h"><b>${esc(x.date || x.time || '')}</b>${x.weather ? `<span>${esc(x.weather)}</span>` : ''}</div>${x.title ? `<h4>${esc(x.title)}</h4>` : ''}<p class="pp-w2l">${esc(x.content || x.text || '')}</p><small class="pp-wmore">阅读全文 ›</small></div>`).join('');
+    if (k === 'search') return `<div class="pp-card">${arr.map((x, i) => `<div class="pp-wl pp-wtap" data-i="${i}"><span class="pp-wl-ic">${I.search}</span><div class="pp-wl-m"><b>${esc(x.query || x.title || '')}</b>${x.app ? `<small>${esc(x.app)}</small>` : ''}</div>${t(x)}${gt}</div>`).join('')}</div>`;
     if (k === 'cart') {
         const sum = arr.reduce((a, x) => a + Math.abs(num(x.price)), 0);
-        return `<div class="pp-card pp-wcart-sum"><span>共 ${arr.length} 件</span><b>合计 ¥${sum.toFixed(2)}</b></div><div class="pp-card">${arr.map(x => `<div class="pp-wl pp-wcart"><div class="pp-wl-m"><b>${esc(x.item || x.title || '')}</b><small>${esc([x.shop, x.time].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><span class="pp-amt">${esc(x.price || '')}</span></div>`).join('')}</div>`;
+        return `<div class="pp-card pp-wcart-sum"><span>共 ${arr.length} 件</span><b>合计 ¥${sum.toFixed(2)}</b></div><div class="pp-card">${arr.map((x, i) => `<div class="pp-wl pp-wcart pp-wtap" data-i="${i}"><div class="pp-wl-m"><b>${esc(x.item || x.title || '')}</b><small>${esc([x.shop, x.time].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><span class="pp-amt">${esc(x.price || '')}</span></div>`).join('')}</div>`;
     }
-    if (k === 'takeout') return arr.map(x => { const st = String(x.status || ''); return `<div class="pp-card pp-wto"><div class="pp-wto-h"><b>${esc(x.shop || '')}</b><em class="${/取消/.test(st) ? 'pp-off' : /配送|制作/.test(st) ? 'pp-go' : ''}">${esc(st)}</em></div><p>${esc(x.items || x.item || '')}</p>${x.note ? `<small class="pp-wto-n">备注：${esc(x.note)}</small>` : ''}<div class="pp-wto-f">${t(x)}<span class="pp-amt">${esc(x.amount || '')}</span></div></div>`; }).join('');
-    if (k === 'calls') return `<div class="pp-card">${arr.map(x => { const ty = String(x.type || ''); const miss = /未接|拒接/.test(ty); const out = /呼出|拨出/.test(ty); return `<div class="pp-wl pp-wcall ${miss ? 'pp-miss' : ''}"><span class="pp-wcall-ic">${out ? '↗' : miss ? '↙' : '↙'}</span><div class="pp-wl-m"><b>${esc(x.name || '')}</b><small>${esc([ty, x.duration].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>${t(x)}</div>`; }).join('')}</div>`;
+    if (k === 'takeout') return arr.map((x, i) => { const st = String(x.status || ''); return `<div class="pp-card pp-wto pp-wtap" data-i="${i}"><div class="pp-wto-h"><b>${esc(x.shop || '')}</b><em class="${/取消/.test(st) ? 'pp-off' : /配送|制作/.test(st) ? 'pp-go' : ''}">${esc(st)}</em></div><p>${esc(x.items || x.item || '')}</p>${x.note ? `<small class="pp-wto-n">备注：${esc(x.note)}</small>` : ''}<div class="pp-wto-f">${t(x)}<span class="pp-amt">${esc(x.amount || '')}</span></div></div>`; }).join('');
+    if (k === 'calls') return `<div class="pp-card">${arr.map((x, i) => { const ty = String(x.type || ''); const miss = /未接|拒接/.test(ty); const out = /呼出|拨出/.test(ty); return `<div class="pp-wl pp-wcall pp-wtap ${miss ? 'pp-miss' : ''}" data-i="${i}"><span class="pp-wcall-ic">${out ? '↗' : '↙'}</span><div class="pp-wl-m"><b>${esc(x.name || '')}</b><small>${esc([ty, x.duration].filter(Boolean).join(' · '))}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>${t(x)}</div>`; }).join('')}</div>`;
     if (k === 'steps') {
-        const max = Math.max(1, ...arr.map(x => num(x.steps)));
         const days = arr.slice(0, 7);
+        const max = Math.max(1, ...days.map(x => num(x.steps)));
         const avg = Math.round(days.reduce((a, x) => a + num(x.steps), 0) / Math.max(1, days.length));
-        return `<div class="pp-card pp-wsteps"><div class="pp-wsteps-h"><span>日均</span><b>${avg.toLocaleString()}</b><span>步</span></div><div class="pp-wsteps-ch">${days.slice().reverse().map(x => `<div class="pp-wsteps-c"><i style="height:${Math.max(4, Math.round(num(x.steps) / max * 100))}%"></i><small>${esc(String(x.date || '').replace(/^\d{4}-/, ''))}</small></div>`).join('')}</div></div><div class="pp-card">${days.map(x => `<div class="pp-wl"><div class="pp-wl-m"><b>${num(x.steps).toLocaleString()} 步${x.km ? `<em class="pp-wsteps-km">${esc(String(x.km).replace(/\s*(km|公里)$/i, ''))} 公里</em>` : ''}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><time>${esc(x.date || '')}</time></div>`).join('')}</div>`;
+        return `<div class="pp-card pp-wsteps"><div class="pp-wsteps-h"><span>日均</span><b>${avg.toLocaleString()}</b><span>步</span></div><div class="pp-wsteps-ch">${days.map((x, i) => [x, i]).reverse().map(([x, i]) => `<div class="pp-wsteps-c pp-wtap" data-i="${i}"><i style="height:${Math.max(4, Math.round(num(x.steps) / max * 100))}%"></i><small>${esc(String(x.date || '').replace(/^\d{4}-/, ''))}</small></div>`).join('')}</div></div><div class="pp-card">${days.map((x, i) => `<div class="pp-wl pp-wtap" data-i="${i}"><div class="pp-wl-m"><b>${num(x.steps).toLocaleString()} 步${x.km ? `<em class="pp-wsteps-km">${esc(String(x.km).replace(/\s*(km|公里)$/i, ''))} 公里</em>` : ''}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><time>${esc(x.date || '')}</time></div>`).join('')}</div>`;
     }
     if (k === 'music') {
-        const groups = []; arr.forEach(x => { const n = x.playlist || '我喜欢的音乐'; let g = groups.find(y => y.n === n); if (!g) groups.push(g = { n, list: [] }); g.list.push(x); });
-        return groups.map(g => `<div class="pp-wmu-h">${esc(g.n)}<small>${g.list.length} 首</small></div><div class="pp-card">${g.list.map((x, i) => `<div class="pp-wl pp-wmu"><span class="pp-wmu-n">${i + 1}</span><div class="pp-wl-m"><b>${esc(x.song || x.title || '')}<small class="pp-wmu-a">${esc(x.artist || '')}</small></b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></div>`).join('')}</div>`).join('');
+        const groups = []; arr.forEach((x, i) => { const n = x.playlist || '我喜欢的音乐'; let g = groups.find(y => y.n === n); if (!g) groups.push(g = { n, list: [] }); g.list.push([x, i]); });
+        return groups.map(g => `<div class="pp-wmu-h">${esc(g.n)}<small>${g.list.length} 首</small></div><div class="pp-card">${g.list.map(([x, i], n) => `<div class="pp-wl pp-wmu pp-wtap" data-i="${i}"><span class="pp-wmu-n">${n + 1}</span><div class="pp-wl-m"><b>${esc(x.song || x.title || '')}<small class="pp-wmu-a">${esc(x.artist || '')}</small></b>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></div>`).join('')}</div>`).join('');
     }
+    // 1.6.2 新卡片
+    if (k === 'express') return arr.map((x, i) => { const st = String(x.status || ''); const tr = Array.isArray(x.track) ? x.track : []; return `<div class="pp-card pp-wex pp-wtap" data-i="${i}"><div class="pp-wex-h"><b>${esc(x.company || '快递')}</b><em class="${/签收/.test(st) ? 'pp-off' : 'pp-go'}">${esc(st)}</em></div><div class="pp-wex-it">${esc(x.item || '')}${wGift(x) ? '<span class="pp-wtag pp-wgift">🎁 给你的</span>' : ''}</div><small>${esc(tr[0] ? (tr[0].text || '') : (x.note || ''))}</small><div class="pp-wto-f">${t(x)}${gt}</div></div>`; }).join('');
+    if (k === 'alarm') {
+        const al = arr.map((x, i) => [x, i]).filter(([x]) => !/日程/.test(x.type || '')), sc = arr.map((x, i) => [x, i]).filter(([x]) => /日程/.test(x.type || ''));
+        return `${al.length ? `<div class="pp-wmu-h">闹钟<small>${al.length} 个</small></div><div class="pp-card">${al.map(([x, i]) => `<div class="pp-wl pp-wal pp-wtap ${x.on === false ? 'pp-off' : ''}" data-i="${i}"><div class="pp-wl-m"><b class="pp-wal-t">${esc(x.time || '')}</b><small>${esc([x.label, x.repeat].filter(Boolean).join(' · '))}</small></div><span class="pp-wal-sw ${x.on === false ? '' : 'pp-on'}"><i></i></span></div>`).join('')}</div>` : ''}${sc.length ? `<div class="pp-wmu-h">日程<small>${sc.length} 项</small></div><div class="pp-card">${sc.map(([x, i]) => `<div class="pp-wl pp-wsc pp-wtap" data-i="${i}"><i class="pp-wsc-bar"></i><div class="pp-wl-m"><b>${esc(x.label || '')}</b><small>${esc([x.time, x.place].filter(Boolean).join(' · '))}</small></div>${gt}</div>`).join('')}</div>` : ''}`;
+    }
+    if (k === 'draft') return arr.map((x, i) => { const rc = /撤回/.test(x.kind || ''); return `<div class="pp-card pp-wdr pp-wtap" data-i="${i}"><div class="pp-wdr-h"><em class="pp-wtag ${rc ? 'pp-wrc' : ''}">${rc ? '已撤回' : '草稿'}</em><b>发给 ${esc(x.to || '')}</b>${t(x)}</div><p class="pp-w2l">${esc(x.text || '')}</p></div>`; }).join('');
     return '';
+}
+function wGift(x) { return x && (x.gift === true || /^(true|是)$/i.test(String(x.gift || ''))); }
+
+/* 1.6.2 TA的世界：每一项的详情页 */
+function worldDetail(p, k, x) {
+    const e = v => esc(String(v == null ? '' : v));
+    const row = (a, b) => b ? `<div class="pp-wd-r"><span>${a}</span><b>${e(b)}</b></div>` : '';
+    const para = v => e(v).replace(/\n/g, '<br>');
+    switch (k) {
+        case 'browse': return { t: x.site || '网页', h: `<article class="pp-wd-page"><div class="pp-wd-url">🔒 ${e(x.site || '')}</div><h2>${e(x.title)}</h2><p class="pp-wd-meta">浏览于 ${e(x.time)}</p><p>${para(x.summary || '页面内容加载中断，只留下了标题……')}</p></article>` };
+        case 'spend': { const a = String(x.amount || ''); return { t: '账单详情', h: `<div class="pp-wd-bill"><small>${e(x.item)}</small><b class="${/^\+/.test(a) ? 'pp-plus' : ''}">${e(a)}</b><span>交易成功</span></div><div class="pp-card">${row('商品说明', x.item)}${row('分类', x.category)}${row('支付方式', x.method)}${row('交易时间', x.time)}${row('备注', x.note)}${row('账单号', '20' + String(hash(p.id + (x.item || '') + (x.time || ''))).padStart(10, '0'))}</div>` }; }
+        case 'loc': return { t: '足迹详情', h: `<div class="pp-wd-map"><i></i><span>📍</span></div><div class="pp-card"><h3 class="pp-wd-h">${e(x.place)}</h3>${row('到达时间', x.time)}${row('停留', x.stay)}${row('定位备注', x.note)}${x.detail ? `<p class="pp-wd-p">${para(x.detail)}</p>` : ''}</div>` };
+        case 'note': return { t: '备忘录', h: `<article class="pp-wd-memo"><time>${e(x.time)}</time><h2>${e(x.title)}</h2>${x.tag ? `<em class="pp-wtag">${e(x.tag)}</em>` : ''}<p>${para(x.content)}</p></article>` };
+        case 'mail': return { t: '信件', h: `<article class="pp-wd-page"><h2>${e(x.subject)}</h2><div class="pp-wd-from"><b>${e(x.from)}</b><small>${e(x.time)}</small></div><p>${para(x.content)}</p></article>` };
+        case 'mood': return { t: '情绪', h: `<div class="pp-card"><h3 class="pp-wd-h">${e(x.mood)} ${e(x.score)}</h3>${row('时间', x.time)}<p class="pp-wd-p">${para(x.text)}</p></div>` };
+        case 'diary': return { t: '日记', h: `<article class="pp-wd-memo pp-wd-diary"><time>${e(x.date || x.time)}${x.weather ? ' · ' + e(x.weather) : ''}</time>${x.title ? `<h2>${e(x.title)}</h2>` : ''}<p>${para(x.content || x.text)}</p></article>` };
+        case 'search': { const rs = Array.isArray(x.results) ? x.results : []; return { t: '搜索', h: `<div class="pp-wd-sbar">${I.search}<span>${e(x.query)}</span></div><div class="pp-wd-stabs"><b>综合</b><span>资讯</span><span>视频</span><span>图片</span></div><p class="pp-wd-meta">在 ${e(x.app || '浏览器')} 搜索 · ${e(x.time)}</p>${rs.length ? rs.map(r => `<div class="pp-card pp-wd-res"><small>${e(r.site)}</small><b>${e(r.title)}</b><p>${e(r.snippet)}</p></div>`).join('') : `<div class="pp-card pp-wd-res"><b>${e(x.query)} - 相关问答</b><p>为你找到相关结果约 ${(hash(x.query || '') % 900 + 100)} 万个</p></div>`}<p class="pp-wd-meta">大家还在搜：${e(x.query)} 怎么办 · ${e(x.query)} 技巧</p>` }; }
+        case 'cart': return { t: '商品详情', h: `<div class="pp-wd-prod">🛍️</div><div class="pp-card"><b class="pp-wd-price">${e(x.price)}</b><h3 class="pp-wd-h">${e(x.item || x.title)}</h3>${row('店铺', x.shop)}${row('加入时间', x.time)}${x.note ? `<p class="pp-wd-p">💭 ${para(x.note)}</p>` : ''}</div><div class="pp-wd-bar"><span>已加入购物车</span><b>还没下单</b></div>` };
+        case 'takeout': { const its = String(x.items || x.item || '').split(/[、,，]/).map(s => s.trim()).filter(Boolean); return { t: '订单详情', h: `<div class="pp-wd-bill"><small>${e(x.shop)}</small><b>${e(x.status)}</b><span>${e(x.time)}</span></div><div class="pp-card">${its.map(s => `<div class="pp-wd-r"><span>${e(s)}</span></div>`).join('')}<div class="pp-wd-r pp-wd-sum"><span>实付</span><b>${e(x.amount)}</b></div></div><div class="pp-card">${row('送达地址', x.addr)}${row('订单备注', x.note)}${row('下单时间', x.time)}${row('订单号', '3' + String(hash(p.id + (x.shop || '') + (x.time || ''))).padStart(12, '0'))}</div>` }; }
+        case 'calls': return { t: '通话详情', h: `<div class="pp-wd-bill"><small>${e(x.type)}</small><b>${e(x.name)}</b><span>${e(x.time)}</span></div><div class="pp-card">${row('类型', x.type)}${row('时长', x.duration || '未接通')}${row('时间', x.time)}${x.note ? `<p class="pp-wd-p">${para(x.note)}</p>` : ''}</div>` };
+        case 'steps': return { t: '步数详情', h: `<div class="pp-wd-bill"><small>${e(x.date)}</small><b>${wNum(x.steps).toLocaleString()}</b><span>步${x.km ? ' · ' + e(String(x.km).replace(/\s*(km|公里)$/i, '')) + ' 公里' : ''}</span></div><div class="pp-card"><div class="pp-bar"><i style="width:${clamp(wNum(x.steps) / 100, 0, 100)}%"></i></div><p class="pp-wd-meta">目标 10,000 步</p>${x.note ? `<p class="pp-wd-p">${para(x.note)}</p>` : ''}</div>` };
+        case 'music': return { t: '正在播放', h: `<div class="pp-wd-disc"><i>♪</i></div><div class="pp-wd-song"><b>${e(x.song || x.title)}</b><span>${e(x.artist)}</span><small>来自歌单「${e(x.playlist || '我喜欢的音乐')}」</small></div><div class="pp-wd-play"><span>⏮</span><b>▶</b><span>⏭</span></div>${x.note ? `<div class="pp-card"><p class="pp-wd-p">💬 ${para(x.note)}</p></div>` : ''}` };
+        case 'express': { const tr = Array.isArray(x.track) ? x.track : []; return { t: '物流详情', h: `<div class="pp-wd-bill"><small>${e(x.company)} ${e(x.no)}</small><b>${e(x.status)}</b><span>${e(x.item)}</span></div>${wGift(x) ? `<div class="pp-card pp-wd-gift">🎁 这是 TA 偷偷买给你的${x.note ? '：' + e(x.note) : ''}</div>` : (x.note ? `<div class="pp-card"><p class="pp-wd-p">${para(x.note)}</p></div>` : '')}<div class="pp-card"><div class="pp-tl pp-wd-tl">${(tr.length ? tr : [{ time: x.time, text: x.status }]).map(s => `<div class="pp-tl-i"><i></i><div><b>${e(s.text)}</b><small>${e(s.time)}</small></div></div>`).join('')}</div></div><div class="pp-card">${row('寄件方', x.from)}${row('运单号', x.no)}</div>` }; }
+        case 'alarm': return /日程/.test(x.type || '') ? { t: '日程详情', h: `<div class="pp-card"><h3 class="pp-wd-h">${e(x.label)}</h3>${row('时间', x.time)}${row('地点', x.place)}${row('提醒', '提前 15 分钟')}${x.note ? `<p class="pp-wd-p">${para(x.note)}</p>` : ''}</div>` } : { t: '闹钟', h: `<div class="pp-wd-bill"><small>${x.on === false ? '已关闭' : '已开启'}</small><b>${e(x.time)}</b><span>${e(x.repeat || '仅一次')}</span></div><div class="pp-card">${row('标签', x.label)}${row('重复', x.repeat)}${row('铃声', '默认铃声')}${x.note ? `<p class="pp-wd-p">${para(x.note)}</p>` : ''}</div>` };
+        case 'draft': { const rc = /撤回/.test(x.kind || ''); return { t: rc ? '已撤回的消息' : '草稿', h: `<p class="pp-wd-meta pp-wd-c">${e(x.time)} · 发给 ${e(x.to)}</p><div class="pp-wd-bub">${para(x.text)}</div><p class="pp-wd-meta pp-wd-c">${rc ? 'TA 撤回了一条消息' : '[草稿] 未发送'}</p>${x.why ? `<div class="pp-card"><p class="pp-wd-p">${para(x.why)}</p></div>` : ''}` }; }
+    }
+    return { t: '详情', h: `<div class="pp-card">${Object.keys(x).filter(n => typeof x[n] !== 'object').map(n => row(e(n), x[n])).join('')}</div>` };
+}
+function openWorldDetail(p, k, x) {
+    if (!x) return;
+    const d = worldDetail(p, k, x);
+    push(pg => { pg.classList.add('pp-gray'); pg.innerHTML = `${header(esc(d.t))}<div class="pp-scroll pp-wd pp-wd-${k}">${d.h}</div>`; bindBack(pg); });
 }
 
 /* 一键生成：这个人的「TA的世界」全部卡片（旧的 + 新的），两项同时生成，某一项失败不影响其他 */
@@ -3907,15 +3971,21 @@ function genAllWorld(p) {
     const ks = WORLD_CARDS.map(w => w.k); const key = DKEY;
     const g = WGEN[p.id] = { total: ks.length, done: 0, fail: 0, st: {}, run: true, subs: g0 ? g0.subs : new Set() };
     const notify = () => g.subs.forEach(f => { try { f(g); } catch (e) { /* ignore */ } });
-    const q = ks.slice();
-    const one = async k => {
-        g.st[k] = 'busy'; notify();
-        try {
-            if (DKEY !== key) throw new Error('已切换账号');
-            if (k === 'mood') await once('mood:' + p.id, () => genMood(p)); else await once('world:' + p.id + k, () => genWorld(p, k));
-            g.st[k] = 'ok';
-        } catch (e) { console.warn('[捡手机] 一键生成', k, e); g.st[k] = 'fail'; g.fail++; }
-        g.done++; notify();
+    // 1.6.2 合批：每 3 张卡片一次请求（情绪日历单独一次），批里没生成出来的卡片再单独补一次
+    const wk = ks.filter(k => k !== 'mood'); const q = ks.includes('mood') ? [['mood']] : [];
+    for (let i = 0; i < wk.length; i += 3) q.push(wk.slice(i, i + 3));
+    const fin = (k, okv, e) => { if (okv) g.st[k] = 'ok'; else { console.warn('[捡手机] 一键生成', k, e); g.st[k] = 'fail'; g.fail++; } g.done++; };
+    const one = async grp => {
+        grp.forEach(k => { g.st[k] = 'busy'; }); notify();
+        if (DKEY !== key) { grp.forEach(k => fin(k, false, '已切换账号')); notify(); return; }
+        if (grp[0] === 'mood') { try { await once('mood:' + p.id, () => genMood(p)); fin('mood', true); } catch (e) { fin('mood', false, e); } notify(); return; }
+        let got = [];
+        try { got = await once('wbatch:' + p.id + grp.join(','), () => genWorldBatch(p, grp)); } catch (e) { console.warn('[捡手机] 合批失败，改为逐项', e); }
+        for (const k of grp) {
+            if (got.includes(k)) { fin(k, true); continue; }
+            try { if (DKEY !== key) throw new Error('已切换账号'); await once('world:' + p.id + k, () => genWorld(p, k)); fin(k, true); } catch (e) { fin(k, false, e); }
+        }
+        notify();
     };
     const worker = async () => { while (q.length) await one(q.shift()); };
     g.promise = Promise.all([worker(), worker()]).then(() => { g.run = false; notify(); return g; });
@@ -4078,7 +4148,7 @@ ${giftWallCard(p)}
 }
 
 /* ---------------- TA 的空间：浏览记录 / 消费记录 / 记事本 / 位置 / 信箱 ---------------- */
-const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['还没有记事', '的心情和备忘'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'] };
+const WORLD_EMPTY = { browse: ['还没有浏览记录', '看过的东西'], spend: ['还没有消费记录', '的日常开销'], note: ['备忘录是空的', '记下的关于你的小事'], loc: ['还没有位置记录', '去过的地方'], mail: ['还没有信件', '的来信'], mood: ['还没有情绪记录', '的情绪变化'], diary: ['还没有日记', '写下的心事'], search: ['还没有搜索记录', '搜过的东西'], cart: ['购物车是空的', '想买的东西'], takeout: ['还没有外卖订单', '点过的外卖'], calls: ['还没有通话记录', '的通话记录'], steps: ['还没有步数记录', '每天走了多少路'], music: ['歌单还是空的', '最近在听的歌'], express: ['还没有快递', '的包裹'], alarm: ['还没有闹钟和日程', '的作息和安排'], draft: ['草稿箱是空的', '没发出去的话'] };
 const EMPTY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M3.5 10h17M9.5 7.8h5"/></svg>';
 function emptyHTML(k, btn) { const [a, b] = WORLD_EMPTY[k] || ['还没有内容', '的生活']; return `<div class="pp-wempty">${EMPTY_IC}<b>${a}</b><span>和 TA 多聊聊天,这里会慢慢出现 TA ${b}</span>${btn ? '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>' : ''}</div>`; }
 function openWorldCard(p, k) { if (k === 'mood') return openMood(p); return openWorld(p, k); }
@@ -4089,6 +4159,7 @@ function openWorld(p, k) {
         pg.innerHTML = `${header(esc(def.name), { right: `<button type="button" class="pp-ib pp-w-re" aria-label="重新生成">${I.refresh}</button>` })}<div class="pp-scroll"><div class="pp-w-list"></div></div>`;
         bindBack(pg);
         const box = pg.querySelector('.pp-w-list');
+        box.addEventListener('click', ev => { const it = ev.target.closest('[data-i]'); const arr = get(); if (it && arr) openWorldDetail(p, k, arr[+it.dataset.i]); });   // 1.6.2 每项可点开
         const auto = spaceAuto(p);   // 亲密度 400「人物入驻空间」：每天自动更新，不用点生成
         const get = () => { const v = D.world[p.id] && D.world[p.id][k]; return Array.isArray(v) && v.length ? v : null; };
         let upd = false;
@@ -4140,8 +4211,8 @@ function openMood(p) {
             const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
             box.innerHTML = `<div class="pp-md-cal"><div class="pp-md-ym">${y}年${mo + 1}月</div><div class="pp-md-wk">${'一二三四五六日'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="pp-md-grid">${cells}</div></div>
 <section class="pp-md-card"><h3>本月情绪</h3>${m ? `${top.length ? `<div class="pp-md-top">${top.map(([k, v]) => `<span>${esc(k)}<em>×${v}</em></span>`).join('')}</div>` : ''}<p>${esc(m.sum || '')}</p>` : '<p class="pp-md-none">本月还没有记录</p>'}</section>
-<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 6).map(d => `<div class="pp-md-rec"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
-            box.querySelectorAll('.pp-md-d[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) dialog({ title: `${mo + 1}月${b.dataset.d}日 ${x.e} ${x.m}`, text: x.t, ok: '好', cancel: false }); }));
+<section class="pp-md-card"><h3>最近记录</h3>${keys.length ? keys.slice(0, 8).map(d => `<div class="pp-md-rec pp-wtap" data-d="${d}"><i class="pp-md-o pp-on" style="background:${esc(days[d].c)}">${esc(days[d].e)}</i><div><b>${esc(days[d].m)}<time>${mo + 1}月${d}日</time></b><p>${esc(days[d].t)}</p></div></div>`).join('') : `<div class="pp-md-empty"><span>还没有情绪记录</span><small>和 TA 多聊聊天,这里会慢慢出现 TA 的情绪变化</small>${spaceAuto(p) ? '' : '<button type="button" class="pp-ypill pp-w-gen">根据角色生成</button>'}</div>`}</section>`;
+            box.querySelectorAll('.pp-md-d[data-d], .pp-md-rec[data-d]').forEach(b => b.addEventListener('click', () => { const x = days[+b.dataset.d]; if (x) openMoodDay(p, `${mo + 1}月${b.dataset.d}日`, x); }));
             const g = box.querySelector('.pp-w-gen'); if (g) g.addEventListener('click', run);
         };
         const run = () => {
@@ -4153,6 +4224,10 @@ function openMood(p) {
         if (spaceAuto(p)) { const m = moodOf(p); if (!m || !m.at || m.at < dayStart()) run(); }
         pg.querySelector('.pp-w-re').addEventListener('click', run);
     });
+}
+
+function openMoodDay(p, date, x) {
+    push(pg => { pg.classList.add('pp-gray'); pg.innerHTML = `${header('情绪日记')}<div class="pp-scroll pp-wd"><div class="pp-wd-bill pp-wd-mood" style="background:${esc(x.c)}"><small>${esc(date)}</small><b>${esc(x.e)}</b><span>${esc(x.m)}</span></div><div class="pp-card"><p class="pp-wd-p">${esc(x.t).replace(/\n/g, '<br>')}</p></div></div>`; bindBack(pg); });
 }
 
 /* ---------------- 记忆库 ---------------- */
