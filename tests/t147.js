@@ -1,0 +1,30 @@
+// v1.4.7 冒烟：重新生成聊天记录 → 删除聊天记录（确认）/ 续写生成（不删）/ 重新生成最后一段
+const { launch, ok } = require('./h140');
+(async () => {
+  const H = await launch(); const { p, top } = H;
+  await H.open();
+  ok(await p.evaluate(() => window.PickPhone.version === '1.4.7'), '版本 1.4.7');
+  const readD = () => p.evaluate(() => JSON.parse(JSON.stringify(window.PickPhone._data ? window.PickPhone._data() : __ES.st_pickphone.data || {})));
+  const ma = await H.chatId('妈');
+  await H.openChat(ma); await p.waitForSelector(top + ' .pp-msg'); await p.waitForTimeout(300);
+  const r0 = await p.evaluate(() => window.__replies.length);
+  await H.sendTxt('妈我今晚回家吃饭'); await p.waitForFunction(n => window.__replies.length > n, r0, { timeout: 8000 }); await p.waitForTimeout(1300);
+  const cnt = () => p.$$eval(top + ' .pp-msg', a => a.length);
+  const n0 = await cnt();
+  await p.tap(top + ' .pp-chat-menu'); await H.sheet('重新生成聊天记录'); await p.waitForTimeout(300);
+  const opts = await p.$eval('.pp-layer .pp-sheet', e => e.textContent);
+  ok(/续写生成/.test(opts) && /删除聊天记录/.test(opts), '两个选项都在：' + opts);
+  await H.shot('t147-menu');
+  await H.sheet('续写生成'); await p.waitForTimeout(1500);
+  const n1 = await cnt(); ok(n1 > n0, `续写：不删、往后加 ${n0}→${n1}`);
+  ok(/妈我今晚回家吃饭/.test(await p.$eval(top + ' .pp-chat-body, ' + top, e => e.textContent)), '你发的消息还在');
+  await p.tap(top + ' .pp-chat-menu'); await H.sheet('重新生成聊天记录'); await p.waitForTimeout(300);
+  await H.sheet('删除聊天记录'); await p.waitForSelector('.pp-layer .pp-dlg');
+  await p.tap('.pp-layer .pp-dlg-no'); await p.waitForTimeout(400);
+  ok(await cnt() === n1, '取消删除：一条没少');
+  await p.tap(top + ' .pp-chat-menu'); await H.sheet('重新生成聊天记录'); await p.waitForTimeout(300);
+  await H.sheet('删除聊天记录'); await p.waitForSelector('.pp-layer .pp-dlg'); await p.tap('.pp-layer .pp-dlg-ok'); await p.waitForTimeout(600);
+  ok(await cnt() === 0, '确认删除：聊天记录清空');
+  ok(!H.errs.length, '无页面报错 ' + H.errs.join(';'));
+  await H.b.close();
+})().catch(e => { console.error('FAIL', e); process.exit(1); });

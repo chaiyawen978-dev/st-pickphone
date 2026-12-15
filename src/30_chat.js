@@ -159,22 +159,14 @@ function openChat(c) {
         load();
         body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
-        // 1.4.3 重新生成聊天记录：绝不删聊天记录。只把最后一段「自动生成的记录」换成新的，
-        // 你发过的消息、对方的回复、之前的记录都保留；最后一段已经有你聊过的内容时，改成接着往后生成
+        // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
+        // 最后一段是自动生成的记录时，仍可只重新生成最后一段（之前的记录保留）
         const regen = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
-            let cut = -1;
-            if (!more) {
-                cut = regenFrom(c);
-                if (cut < 0) {
-                    const ok = await dialog({ title: '重新生成聊天记录', text: '最后一段聊天里有你亲自发过的消息，为了不删掉聊天记录，不会覆盖。要接着往后生成一段新的吗？', ok: '接着生成' });
-                    if (!ok) return;
-                    more = true;
-                }
-            }
+            const cut = more ? -1 : regenFrom(c);
             const keep = c.log;
             if (!more) c.log = keep.slice(0, cut);
-            const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成最后一段…'}</div>`);
+            const tip = el(`<div class="pp-gen-tip">${more ? '正在续写聊天记录…' : '正在重新生成最后一段…'}</div>`);
             if (more || c.log.length) { if (!more) draw(); body.appendChild(tip); } else body.innerHTML = intro() + skeleton('chat');
             scroller.scrollTop = scroller.scrollHeight;
             try {
@@ -183,12 +175,24 @@ function openChat(c) {
             } catch (e) { if (!more) c.log = keep; toast(e.message); }
             tip.remove(); draw(); refreshTab();
         });
+        const clearLog = async () => {
+            const ok = await dialog({ title: '删除聊天记录', text: `确定删除和「${c.name}」的全部聊天记录吗？删除后不能恢复。`, ok: '删除' });
+            if (!ok) return;
+            delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
+            c.log = []; saveData(); toast('聊天记录已删除');
+            draw(); refreshTab();
+        };
+        const regenMenu = () => actionSheet([
+            ...(regenFrom(c) >= 0 ? [{ label: '重新生成最后一段', fn: () => regen(false) }] : []),
+            { label: '续写生成（不删记录，接着往后生成）', fn: () => regen(true) },
+            { label: '删除聊天记录', danger: true, fn: clearLog },
+        ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
             ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: '继续生成聊天记录', fn: () => regen(true) },
-            { label: '重新生成聊天记录', fn: () => regen(false) },
+            { label: '重新生成聊天记录', fn: regenMenu },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
         ]));
         // 输入：捡到手机的人冒充机主发消息

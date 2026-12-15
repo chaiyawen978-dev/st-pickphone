@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.6';
+const VERSION = '1.4.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.4.7', d: '2026-12-15', items: ['聊天右上角「重新生成聊天记录」改成两个选项自己选：「删除聊天记录」（确认一次后清空这个聊天的记录）和「续写生成」（一条都不删，接着已有消息往后生成）；最后一段是自动生成的记录时，还可以选「重新生成最后一段」'] },
     { v: '1.4.6', d: '2026-12-15', items: ['世界书改回手动：用哪个开哪个。每本世界书和每个条目都能自己开关，只发送你开着的条目，不再按最近剧情关键词自动触发；条目默认跟酒馆一致（酒馆里禁用的默认关），设置里显示每本已开几条', '预设、世界书都不再截断字数；省额度只靠自己关掉不需要的预设条目 / 世界书条目', '论坛：手机里的所有角色（角色卡 + 所有联系人）都能被选成发帖人，也会经常发帖、回帖，不再全是 NPC；NPC 照样可以发帖回帖', '打电话：外国角色每句都是原文在上、中文翻译在下（之前会写反成中文在上）'] },
     { v: '1.4.4', d: '2026-12-15', items: ['论坛「让AI生成」可以选发帖人：AI挑选 / 角色 / 联系人 / NPC（可自己填名字）/ 我本人，不再总是用户发帖；批量生成也能选发帖人。新增 7 种论坛类型：日常、安利、晒图、投票、吐槽大会、同人、寻物', '送礼物：点礼物直接送给对方，不再每次弹确认框', '聊天输入框：回车 / 键盘换行键只换行，不会自动发送；只有点「发送」按钮才发出去，对方也只在你点发送后才回复', '通知栏：只有从屏幕最上沿（状态栏）往下拉、而且明显是竖直下拉才会拉出来，横划和滑动内容不再误触', '酒馆同步改成纯线上：不再把酒馆台词 / 状态栏搬进手机聊天（去掉了「把酒馆聊天带进手机」），酒馆剧情只作为背景知识，角色在线上聊天里可以自然提起线下发生的事；手机内容也不会写进酒馆。设置里「线下剧情作背景」默认开，关掉就完全不读酒馆', '外国角色说自己的语言：聊天、打电话、论坛发帖回帖都按角色卡 / 母语设置来，不再默认说中文；开了双语翻译时下面带中文翻译', '通知栏默认每条消息单独一条通知；设置 → 聊天 →「通知栏同一人的消息合并显示」可改成合并', '表情包：角色想发表情会真的发一个表情包，文字里不再出现「[委屈]」「[表情:委屈]」这类括号表情'] },
     { v: '1.4.3', d: '2026-12-15', items: ['亲密度页的头像：以前两边都显示角色的头像，现在一边是TA、一边是你（用户）自己的头像；登「我自己的号」时也一样。共同相册顶部同理', '朋友圈互动更真实：不再是每个人立刻齐刷刷点赞评论——一次生成全部互动，按各自的时间在接下来几秒到几小时里陆续出现（越亲近回得越快）；不是人人都互动，评论长短不一、各有各的口吻，不再千篇一律地夸；评论区有人回复别人的评论。点别人的评论可以回复TA，TA过一会儿会回你（只在你回复时生成一次）。有人赞了 / 评论了 / 回复了你，通知栏会提醒', '通知栏真的能「拉」下来：手指从屏幕最上沿往下拉，面板跟着手指走，背后慢慢变暗；松手时拉过一定距离或往下一甩就展开，不够就弹回去。展开后在面板上往上滑，面板跟着手指收回；快速一甩也能收起。轻点顶部小横条仍可直接展开', '酒馆剧情自动同步进手机：酒馆每收到 / 发出一条消息（以及重新生成、左右切换回复、编辑、删除）都会自动带进手机，不用再点按钮、不额外调用 API；手机里生成内容时会带上这些剧情（包括比最近 15 条更早的部分），手机里的人知道剧情走到哪了。手机开着时会提示「已同步酒馆最新剧情」', '重新生成不再删聊天记录：酒馆里重新生成 / 切换回复，只替换手机里记下的那一条剧情，手机聊天一条都不动；手机里「重新生成聊天记录」只换掉最后一段自动生成的记录，之前的记录都保留，最后一段里有你发过的消息时不会覆盖，而是问你要不要接着往后生成；「重新生成联系人和群聊」会保留聊过的人和群（连同聊天记录）；重新生成朋友圈会保留你自己发的动态', '更省额度：主动打招呼一次只来一个人（以前最多 3 个）；主动打招呼 + 主动发朋友圈合起来每天最多 6 次、两次之间至少隔 20 分钟，手机没打开时不会自己生成；同一个人主动发圈的间隔从 12 小时改为 24 小时，所有人之间从 2 小时改为 6 小时；朋友圈的所有互动只调用一次 API', '背景图：设了聊天背景（图片、纯色、渐变、动态壁纸）以后，夜间模式也照样显示，只在上面加一层暗色；没设背景时夜间是纯深色。夜间模式修复：编辑人物等页面的输入框白底浅字看不清、「已读」看不见、底部标签栏文字太暗、朋友圈名字太暗、选中的选项看不出来、浅色彩色底上的字变白看不清'] },
@@ -2062,22 +2063,14 @@ function openChat(c) {
         load();
         body.addEventListener('click', e => { if (e.target.closest('.pp-mode-pill')) openChatMode(c, () => { if (pg.isConnected) draw(); }); });
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
-        // 1.4.3 重新生成聊天记录：绝不删聊天记录。只把最后一段「自动生成的记录」换成新的，
-        // 你发过的消息、对方的回复、之前的记录都保留；最后一段已经有你聊过的内容时，改成接着往后生成
+        // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
+        // 最后一段是自动生成的记录时，仍可只重新生成最后一段（之前的记录保留）
         const regen = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
-            let cut = -1;
-            if (!more) {
-                cut = regenFrom(c);
-                if (cut < 0) {
-                    const ok = await dialog({ title: '重新生成聊天记录', text: '最后一段聊天里有你亲自发过的消息，为了不删掉聊天记录，不会覆盖。要接着往后生成一段新的吗？', ok: '接着生成' });
-                    if (!ok) return;
-                    more = true;
-                }
-            }
+            const cut = more ? -1 : regenFrom(c);
             const keep = c.log;
             if (!more) c.log = keep.slice(0, cut);
-            const tip = el(`<div class="pp-gen-tip">${more ? '正在加载更多聊天记录…' : '正在重新生成最后一段…'}</div>`);
+            const tip = el(`<div class="pp-gen-tip">${more ? '正在续写聊天记录…' : '正在重新生成最后一段…'}</div>`);
             if (more || c.log.length) { if (!more) draw(); body.appendChild(tip); } else body.innerHTML = intro() + skeleton('chat');
             scroller.scrollTop = scroller.scrollHeight;
             try {
@@ -2086,12 +2079,24 @@ function openChat(c) {
             } catch (e) { if (!more) c.log = keep; toast(e.message); }
             tip.remove(); draw(); refreshTab();
         });
+        const clearLog = async () => {
+            const ok = await dialog({ title: '删除聊天记录', text: `确定删除和「${c.name}」的全部聊天记录吗？删除后不能恢复。`, ok: '删除' });
+            if (!ok) return;
+            delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
+            c.log = []; saveData(); toast('聊天记录已删除');
+            draw(); refreshTab();
+        };
+        const regenMenu = () => actionSheet([
+            ...(regenFrom(c) >= 0 ? [{ label: '重新生成最后一段', fn: () => regen(false) }] : []),
+            { label: '续写生成（不删记录，接着往后生成）', fn: () => regen(true) },
+            { label: '删除聊天记录', danger: true, fn: clearLog },
+        ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
             ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: '继续生成聊天记录', fn: () => regen(true) },
-            { label: '重新生成聊天记录', fn: () => regen(false) },
+            { label: '重新生成聊天记录', fn: regenMenu },
             { label: '分享文本', fn: () => shareSheet('分享文本', logToText(c.log || [], ownerName(), c.name, true).replace(/^我：/gm, ownerName() + '：')) },
         ]));
         // 输入：捡到手机的人冒充机主发消息
