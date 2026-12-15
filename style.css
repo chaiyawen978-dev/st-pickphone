@@ -1766,6 +1766,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-lpick-b { border: 0; border-radius: 10px; padding: 10px 6px; background: #f2f3f5; color: #222; font-size: 14px; cursor: pointer; }
 #pp-root .pp-lpick-ai { grid-column: 1 / -1; background: #ffe76a; font-weight: 600; }
 
+/* 1.5.7 线上线下剧情同步提示（不挡操作） */
+#pp-root .pp-sync-hint { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, .62); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 12px; z-index: 55; pointer-events: none; white-space: nowrap; }
+
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
 #pp-root.pp-dark .pp-phone { background-color: #1c1c1e !important; background-image: none; }

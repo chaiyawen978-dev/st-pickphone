@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.6';
+const VERSION = '1.5.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.7', d: '2026-12-16', items: ['线上线下剧情同步（设置 → 聊天 →「线上线下剧情同步」，默认开启）：酒馆（线下）有了新剧情，打开手机（或手机开着时新剧情到来）会自动推送：剧情里涉及的人物在手机里接着发来 1-3 条消息，和线下剧情一致（外语角色照样原文 + 中文翻译、表情包按规则显示）。一批新剧情只生成一次（一次 API 调用），没有新剧情不调用；顶部显示小提示「线下剧情同步中…」，不会整页重绘。第一次打开某个酒馆聊天时从当时开始算新剧情'] },
     { v: '1.5.6', d: '2026-12-16', items: ['点击页面偶尔连续闪几秒：手机忙时原生点击晚到，触摸补发和真点击各执行一次（页面推两遍、落到新页面上又点开一层）。现在补发后迟到的同位置点击会被吞掉，同一页面 600ms 内只推一次'] },
     { v: '1.5.5', d: '2026-12-16', items: ['表情包：文字中间夹的「[表情包]xx」「[表情:xx]」「（表情包xx）」拆开，文字单独一条，表情变成真表情包；旧消息里的也会自动修好', '删掉角色发的纯数字气泡（如「20」「15」），旧消息里的也清掉', '撤掉 1.5.4 每个聊天单独的「通知栏」开关；改为在聊天右上角 ≡ 菜单里「通知栏：已开启 / 已关闭」一键开关（私聊、群聊都有）；设置 → 聊天 →「通知栏」照旧'] },
     { v: '1.5.4', d: '2026-12-15', items: ['每个聊天自己的「通知栏」开关：私聊在 TA的设定 →「关系」→「通知栏」，群聊在 群聊设置 →「通知栏」，开启 / 隐藏（默认开启）。开启时TA的消息一条一条出现在下拉通知栏里（开了「合并显示」就合并）；隐藏后这个聊天的消息不进通知栏，在这个聊天里也拉不出通知栏。设置 → 聊天 →「通知栏」保留为总开关，总开关隐藏时哪里都打不开'] },
@@ -6376,9 +6377,10 @@ function syncSoon(why) {
         if (syncGen && Date.now() - syncGen < 180e3) return;   // 酒馆还在生成，结束时会再来
         syncGen = 0;
         let r = null; try { r = syncStory(); } catch (e) { console.warn('[捡手机] 同步剧情', e); }
+        try { offPushSoon(); } catch (e) { console.warn('[捡手机] 线上线下剧情同步', e); }   // 1.5.7
         if (why === 'open' || !r || !(r.add || r.rep) || !root || root.classList.contains('pp-hidden')) return;
         if (r.rep) { toast('酒馆重新生成了，手机里的剧情已跟着更新（聊天记录不受影响）'); syncToastAt = Date.now(); return; }
-        if (Date.now() - syncToastAt > 20e3) { toast('已同步酒馆最新剧情'); syncToastAt = Date.now(); }
+        if (!offSyncOn() && Date.now() - syncToastAt > 20e3) { toast('已同步酒馆最新剧情'); syncToastAt = Date.now(); }
     }, why === 'open' ? 0 : 700);
 }
 function hookSync(eventSource, E) {
@@ -6386,6 +6388,104 @@ function hookSync(eventSource, E) {
     ['MESSAGE_RECEIVED', 'MESSAGE_SENT', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED', 'CHAT_CHANGED'].forEach(k => on(k, () => syncSoon(k)));
     on('GENERATION_STARTED', (type, o, dry) => { if (dry || (o && o.quiet_prompt) || type === 'quiet') return; syncGen = Date.now(); });
     ['GENERATION_ENDED', 'GENERATION_STOPPED'].forEach(k => on(k, () => { syncGen = 0; syncSoon(k); }));
+}
+
+/* ---------------- 1.5.7 线上线下剧情同步：线下（酒馆）有新剧情 → 打开手机时自动推送成手机里的新消息 ---------------- */
+// 设置 → 聊天 →「线上线下剧情同步」（默认开启）。每个酒馆聊天记住已推送到哪一条；只有新剧情时才调用一次 API（一次批量生成）。
+function offSyncOn() { try { return S().offSync !== false; } catch (e) { return true; } }
+let offRun = false, offAgain = false;
+function offState() { const st = storyStore(); if (!st.off || typeof st.off !== 'object') st.off = {}; return st.off; }
+function offHint(on) {
+    if (!root) return; const scr = root.querySelector('.pp-screen'); if (!scr) return;
+    let h = scr.querySelector('.pp-sync-hint');
+    if (!on) { if (h) h.remove(); return; }
+    if (!h) { h = el('<div class="pp-sync-hint">线下剧情同步中…</div>'); scr.appendChild(h); }
+}
+function offTargets(txt, hasUser) {
+    const cs = (D.contacts || []).filter(c => c && !c.group && !isBlocked(c));
+    const hit = cs.filter(c => aiSpeaker(c) && [c.name, dn(c)].some(n => n && n.length >= 1 && txt.includes(n)));
+    hit.sort((a, b) => txt.lastIndexOf(b.name) - txt.lastIndexOf(a.name));
+    const out = hit.slice(0, 2);
+    const u = cs.find(c => c.isUser);
+    if (out.length < 2 && u && (hasUser || txt.includes(u.name))) out.push(u);
+    return out;
+}
+// 只在手机开着时运行；关着时等下次打开（open 时会走 syncSoon('open')）
+function offPushSoon() {
+    if (!offSyncOn() || !syncReady()) return;
+    if (offRun) { offAgain = true; return; }
+    const st = storyStore(); const ck = st.ck; if (!ck || st.ck !== stChatKey()) return;
+    const off = offState(); const list = st.list || []; if (!list.length) return;
+    const maxI = list[list.length - 1].i;
+    if (typeof off[ck] !== 'number') { off[ck] = maxI; saveData(); return; }   // 第一次见到这个酒馆聊天：从现在开始算新剧情（旧剧情已作为背景带给模型）
+    if (off[ck] > maxI) { off[ck] = maxI; saveData(); return; }   // 酒馆里删了消息
+    const fresh = list.filter(x => x.i > off[ck]);
+    if (!fresh.length) return;
+    if (!root || root.classList.contains('pp-hidden') || !Array.isArray(D.contacts)) return;   // 手机没开 / 联系人还没生成：先不推，下次打开再推
+    off[ck] = maxI; saveData();   // 这一批只推一次（失败也不反复调用）
+    let txt = fresh.map(x => `${x.n}：${x.t}`).join('\n'); if (txt.length > 4000) txt = '……' + txt.slice(-4000);
+    const tg = offTargets(txt, fresh.some(x => x.u));
+    if (!tg.length) return;
+    offRun = true; offHint(true); const key = DKEY;
+    genOffPush(tg, txt).then(r => {
+        if (DKEY !== key || !r.length) return;
+        r.forEach(({ c, log }) => { if (aiSpeaker(c)) { try { notifyMsgs(c, log); } catch (e) { /* ignore */ } } });
+        offRefreshUI(r.map(x => x.c));
+        toast('已同步线下剧情');
+    }).catch(e => { console.warn('[捡手机] 线上线下剧情同步', e); }).finally(() => {
+        offRun = false; offHint(false);
+        if (offAgain) { offAgain = false; setTimeout(() => { try { offPushSoon(); } catch (e) { /* ignore */ } }, 300); }
+    });
+}
+async function genOffPush(tg, txt) {
+    const ch = curChar() || { name: 'TA' };
+    const parts = tg.map(c => {
+        const ai = aiSpeaker(c);
+        const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, ai ? { noMe: true } : undefined) || langFallback();
+        const recent = logToText(memLog(c).slice(-12), ch.name, c.name);
+        return `=== ${c.name} ===
+${chatTarget(c)}
+${pc ? pc + '\n' : ''}${recent ? '最近的线上聊天：\n' + recent + '\n' : ''}${ai ? `写「${c.name}」因为刚发生的线下剧情，接着发给「${ch.name}」的 1-3 条消息；只写「${c.name}」的消息，不要写“我”的消息。` : `写「${ch.name}」（“我”）因为刚发生的线下剧情，接着发给「${c.name}」的 1-3 条消息；只写“我”的消息，不要替「${c.name}」说话。`}
+${rr ? rr + '\n' : ''}${nr || ''}`;
+    }).join('\n\n');
+    const t = await llm(baseSystem(tg[0]), `【线上线下剧情同步】线下（酒馆）刚发生了下面的新剧情，手机里的线上聊天要和它一致、自然接上（线下当前关系 / 状态以此为准）：
+${txt}
+${(() => { const t = storyTime(); return t ? `现在是酒馆剧情里的「${t.text}」。` : `现在是 ${nowStr()}。`; })()}
+请为下面每个聊天各写 1-3 条新消息，每个聊天先单独一行写「=== 聊天名 ===」，再按格式写消息。消息要像真的在手机上发的，不要复述剧情、不要写动作描写；不要发语音；表情包只按格式写，不要在文字里写「[表情包]」，不要发单独的数字。
+${fitRule()}
+
+${parts}
+
+${LOG_FORMAT}`, 1400, modelOf(tg[0]));
+    const segs = {}; let cur = null;
+    String(t || '').split('\n').forEach(l => { const m = l.match(/^\s*={2,}\s*(.+?)\s*={2,}\s*$/); if (m) { cur = m[1]; segs[cur] = []; } else if (cur) segs[cur].push(l); });
+    if (!Object.keys(segs).length && tg.length === 1) segs[tg[0].name] = String(t || '').split('\n');
+    const out = [];
+    tg.forEach(c => {
+        const k = Object.keys(segs).find(n => n === c.name || n.includes(c.name) || c.name.includes(n)); if (!k) return;
+        const ai = aiSpeaker(c);
+        let log = parseLog(segs[k].join('\n'), [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && (ai ? !x.me : x.me) && x.k !== 'voice' && x.k !== 'recall' && TAGK.indexOf(x.k) < 0);
+        if (!csOf(c).emoji) log = log.filter(x => x.k !== 'sticker');
+        log = log.slice(0, 3); if (!log.length) return;
+        c.log = c.log || [];
+        const tm = phoneStamp(c, { chip: true });
+        log.forEach(x => { x.from = x.me ? ch.name : c.name; x.tm = tm; x.offs = true; });
+        c.log.push(...log);
+        log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
+        c.last = previewOf(log[log.length - 1]); c.time = tm; touchChat(c);
+        if (ai && !viewingChat(c.id)) c.unread = (c.unread || 0) + log.length;
+        D.contacts = [c, ...D.contacts.filter(x => x !== c)];
+        out.push({ c, log });
+    });
+    if (out.length) saveData();
+    return out;
+}
+// 只刷新受影响的聊天页 / 聊天列表，不整页重绘
+function offRefreshUI(cs) {
+    const ids = new Set(cs.map(c => c.id));
+    try { stack.forEach(e => { if (ids.has(e.el._chatId) && e.el._refresh) { const c = findChat(e.el._chatId); if (c && viewingChat(c.id)) c.unread = 0; try { e.el._refresh(); } catch (er) { /* ignore */ } } }); } catch (e) { /* ignore */ }
+    try { if (!stack.length) { const box = root.querySelector('.pp-chatlist-wrap'); if (box && box.isConnected && D.contacts) drawChatList(box); } } catch (e) { /* ignore */ }
+    saveData();
 }
 
 /* ===== 58_moments.js ===== */
@@ -6681,7 +6781,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>线上线下剧情同步</span><label class="pp-switch"><input type="checkbox" class="pp-offs-t" ${s.offSync !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
@@ -6780,6 +6880,7 @@ ${memCardHTML()}
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');
         });
         pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
+        pg.querySelector('.pp-offs-t').addEventListener('change', e => { s.offSync = e.target.checked; saveSettings(); toast(s.offSync ? '已开启：线下有新剧情时，打开手机自动推送新消息' : '已关闭线上线下剧情同步'); if (s.offSync) { try { syncSoon('open'); } catch (er) { /* ignore */ } } });
         pg.querySelector('.pp-shade-t').addEventListener('change', e => { setShadeOff(!e.target.checked); toast(shadeOff() ? '通知栏已隐藏，无法下拉打开' : '通知栏已开启'); });
         pg.querySelector('.pp-ngrp-t').addEventListener('change', e => { s.notifGroup = e.target.checked; saveSettings(); toast(s.notifGroup ? '同一个人连发的消息会合并成一条通知' : '每条消息单独一条通知'); });
         pg.querySelector('.pp-mini-t').addEventListener('change', e => setMini(e.target.checked));
