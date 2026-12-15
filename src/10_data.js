@@ -140,8 +140,11 @@ async function genReply(c, text) {
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const lastMe = [...(c.log || [])].reverse().find(x => x.t === 'msg');
-    const uq = lastMe && lastMe.me && lastMe.quote && lastMe.quote.text ? lastMe.quote : null;
-    const qRule = (uq ? `【引用】“我”最后这条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(lastMe)}」。回复必须具体针对被引用的这句话来回应，不要答非所问。\n` : '')
+    // 1.5.0：“我”可能先连发了几条才让对方回复：这几条一起看，里面每条引用都要回应
+    const tail = []; for (let j = (c.log || []).length - 1; j >= 0; j--) { const x = c.log[j]; if (x.t !== 'msg') continue; if (!x.me) break; tail.unshift(x); }
+    const qs = tail.filter(x => x.quote && x.quote.text);
+    const qRule = (tail.length > 1 ? `“我”连续发了 ${tail.length} 条消息才等回复，请把这几条一起看、一起回应，不要只回最后一条。\n` : '')
+        + qs.map(m => { const uq = m.quote; return `【引用】“我”的一条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(m)}」。回复要具体针对被引用的这句话来回应，不要答非所问。\n`; }).join('')
         + `可以引用：如果想专门回应“我”之前的某一条消息，可以在那条回复的冒号后面先写 [引用:那条消息的前几个字] 再写回复，例如「${c.group ? '某成员' : c.name}：[引用:明天几点]八点吧」。偶尔用，不要每条都引用。\n`;
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
@@ -180,7 +183,9 @@ function resolveQuote(x, c) {
     const norm = m => String(previewOf(m) || '').replace(/\s+/g, '');
     const hit = ms => ms.reverse().find(m => key && (norm(m).indexOf(key) === 0)) || ms.find(m => key && norm(m).indexOf(key) >= 0);
     const m = hit(log.filter(m => m.me).slice()) || hit(log.slice());
-    x.quote = m ? quoteOf(m, c) : { id: '', from: ownerName(), text: raw };
+    // 1.5.0：对不上（比如模型把引用写成了外语）就引用“我”最近的一条，不再把模型写的字当原文
+    const lm = log.slice().reverse().find(m => m.me);
+    x.quote = m ? quoteOf(m, c) : lm ? quoteOf(lm, c) : { id: '', from: ownerName(), text: raw };
 }
 function previewOf(x) {
     if (!x) return '';

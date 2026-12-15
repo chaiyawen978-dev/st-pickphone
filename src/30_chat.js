@@ -71,7 +71,7 @@ function bubbleHTML(x, c, opt = {}) {
     const showAv = !x.me || opt.myAv;
     const gb = k => c.group ? gBadge(c, k) : '';
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}${gb(GME)}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? dnName(x.from) : dn(c))}${gb(x.from)}</div>`;
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}${qb}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div>${rd}</div></div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div>${qb}${rd}</div></div>`;
 }
 // 引用：灰色小块，点一下跳到原消息
 function quoteHTML(q) { return `<div class="pp-quote" role="button" data-qid="${esc(q.id || '')}"><b>${esc(dnName(q.from || ''))}</b>：<span>${esc(clip(q.text, 60))}</span></div>`; }
@@ -101,7 +101,7 @@ function openChat(c) {
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -226,8 +226,19 @@ function openChat(c) {
             if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = tm; saveData(); draw(); ppSnd('send');
             armRead(nm);
-            await askReply(item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''));
+            // 1.5.0：发送只发出自己的消息，不自动回复；点「回复」按钮才让对方回复（可以先连发几条，再一次回复）
+            syncReply();
         };
+        const hintOf = item => item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || '');
+        let replying = false;
+        const pendingMine = () => { const lg = c.log || []; for (let j = lg.length - 1; j >= 0; j--) { const x = lg[j]; if (x.t !== 'msg') continue; return x.me && x.k !== 'pat' ? x : null; } return null; };
+        const syncReply = () => { const b = pg.querySelector('.pp-ci-reply'); if (!b) return; const on = !manual() && !replying && !!pendingMine() && !(inp && inp.value.trim()); pg.classList.toggle('pp-can-reply', on); };
+        const doReply = async () => {
+            if (replying || manual()) return; const lm = pendingMine(); if (!lm) return toast('先发一条消息，再点「回复」');
+            replying = true; syncReply();
+            try { await askReply(hintOf(lm)); } finally { replying = false; syncReply(); }
+        };
+        pg.querySelector('.pp-ci-reply').addEventListener('click', doReply);
         // 已读：对方回复后自动已读；或者随机 2-6 秒后变成「已读」
         const armRead = m => {
             if (m.k === 'pat') return;
@@ -310,7 +321,8 @@ function openChat(c) {
         // 1.4.4：回车 / 键盘换行键只换行，不发送；只有点发送按钮才发出去，对方也只在点了发送后才回复
         const sendBtn = pg.querySelector('.pp-ci-send');
         const fit = () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 100) + 'px'; const has = !!inp.value.trim(); if (sendBtn.classList.contains('pp-ci-txt') !== has) { sendBtn.classList.toggle('pp-ci-txt', has); sendBtn.innerHTML = has ? '<span class="pp-ci-sendtx">发送</span>' : I.smile; sendBtn.setAttribute('aria-label', has ? '发送' : '表情'); } };
-        inp.addEventListener('input', fit);
+        inp.addEventListener('input', () => { fit(); syncReply(); });
+        syncReply();
         const doSend = () => { const v = inp.value.replace(/^\s*\n+|\s+$/g, ''); if (!v.trim()) return; inp.value = ''; fit(); send({ k: 'text', text: v }); };
         const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };

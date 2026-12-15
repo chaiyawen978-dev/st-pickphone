@@ -1749,3 +1749,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-wi-more { width: 100%; background: none; border: 0; padding: 12px 0; color: #888; font-size: 13px; cursor: pointer; }
 
 #pp-root .pp-fp-ttr { margin: 4px 0 2px; padding-top: 0; border-top: 0; font-size: 13.5px; }
+
+/* 1.5.0 引用块放在气泡下面（微信样式），宽度跟内容走；回复按钮 */
+#pp-root .pp-mb > .pp-quote { width: fit-content; max-width: 88%; margin: 4px 0 0; }
+#pp-root .pp-msg.pp-r .pp-mb > .pp-quote { margin-left: auto; }
+#pp-root .pp-ci-reply { display: none; flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: #ffe066; color: #222; font-size: 14px; font-weight: 600; cursor: pointer; }
+#pp-root .pp-chatpage.pp-can-reply .pp-ci-reply { display: inline-flex; align-items: center; }

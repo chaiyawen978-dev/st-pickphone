@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.4.9';
+const VERSION = '1.5.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.0', d: '2026-12-15', items: ['发送和回复分开：点「发送」只发出你的消息，对方不会自动回。想让对方回复时，点输入栏右边黄色的「回复」按钮（输入框空着、最后一条是你发的消息时才出现）。可以先连发几条，再点一次「回复」，对方会把这几条一起回应。私聊、群聊都一样。', '修复消息引用：引用块改到气泡下面（微信样式），不再在翻译里露出 [引用:…] 字样；对方引用的内容对不上时引用你最近的一条，不再显示错的原文；连发几条带引用的消息，对方都会针对回应。'] },
     { v: '1.4.9', d: '2026-12-15', items: ['聊天输入框恢复成 1.4.4 以前的单行胶囊样子（去掉框里多出来的浅色方块，日间夜间都正常）；回车仍然只换行，点「发送」才发出去，字多了会自动变高'] },
     { v: '1.4.8', d: '2026-12-15', items: ['论坛帖子里外语角色的标题、正文、每条回帖下面都显示中文翻译（原文在上、中文在下，每个角色用自己的母语）；修复正文下面显示的其实是标题翻译、正文没翻译的问题；模型漏翻的行会自动一次性补译并保存'] },
     { v: '1.4.7', d: '2026-12-15', items: ['聊天右上角「重新生成聊天记录」改成两个选项自己选：「删除聊天记录」（确认一次后清空这个聊天的记录）和「续写生成」（一条都不删，接着已有消息往后生成）；最后一段是自动生成的记录时，还可以选「重新生成最后一段」'] },
@@ -851,6 +852,9 @@ function parseLog(text, meNames, opt) {
         // 引用：[引用:被引用消息的前几个字]正文
         const qm = body.match(/^[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/i);
         if (qm) { body = body.slice(qm[0].length).trim(); const qs = qm[1].replace(/^["“「『]|["”」』]$/g, '').trim(); if (qs) item.qRaw = qs; if (!body) continue; }
+        // 1.5.0 引用标签写在中间 / 翻译里（如 原文|||[引用:xx]译文）：一律去掉，不显示在气泡里
+        body = body.replace(/[\[【［]\s*(?:引用|回复|quote)\s*[:：]?\s*([^\]】］]{0,60})[\]】］]\s*/gi, (m0, q) => { if (!item.qRaw && q.trim()) item.qRaw = q.replace(/^["“「『]|["”」』]$/g, '').trim(); return ''; }).trim();
+        if (!body) continue;
         const isNat = !!(nat && nat(who, item.me));
         // 1.4.4 [表情:委屈] / [表情包：委屈] → 真的表情包
         const em = body.match(/^[\[【［]\s*(?:表情包?|贴纸|sticker)\s*[:：]\s*([^\]】］]{0,20})[\]】］]\s*$/i);
@@ -1104,8 +1108,11 @@ async function genReply(c, text) {
     const mlog = (sumT ? (c.log || []).slice(Math.max(c.memCut || 0, (c.sumUpto || 0) - 10)) : memLog(c)).slice(-win);
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, { noMe: true }) || langFallback();
     const lastMe = [...(c.log || [])].reverse().find(x => x.t === 'msg');
-    const uq = lastMe && lastMe.me && lastMe.quote && lastMe.quote.text ? lastMe.quote : null;
-    const qRule = (uq ? `【引用】“我”最后这条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(lastMe)}」。回复必须具体针对被引用的这句话来回应，不要答非所问。\n` : '')
+    // 1.5.0：“我”可能先连发了几条才让对方回复：这几条一起看，里面每条引用都要回应
+    const tail = []; for (let j = (c.log || []).length - 1; j >= 0; j--) { const x = c.log[j]; if (x.t !== 'msg') continue; if (!x.me) break; tail.unshift(x); }
+    const qs = tail.filter(x => x.quote && x.quote.text);
+    const qRule = (tail.length > 1 ? `“我”连续发了 ${tail.length} 条消息才等回复，请把这几条一起看、一起回应，不要只回最后一条。\n` : '')
+        + qs.map(m => { const uq = m.quote; return `【引用】“我”的一条消息引用了${uq.from === ownerName() ? '自己之前说的' : `「${uq.from}」的`}一句话：「${uq.text}」，“我”说的是「${previewOf(m)}」。回复要具体针对被引用的这句话来回应，不要答非所问。\n`; }).join('')
         + `可以引用：如果想专门回应“我”之前的某一条消息，可以在那条回复的冒号后面先写 [引用:那条消息的前几个字] 再写回复，例如「${c.group ? '某成员' : c.name}：[引用:明天几点]八点吧」。偶尔用，不要每条都引用。\n`;
     const t = await llm(baseSystem(c), `${chatTarget(c)}
 ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，必须记得，不能矛盾）】\n${sumT}\n` : ''}下面是最近的聊天记录。${ch.isMe ? `最后一条“我”的消息是「${ch.name}」本人发的。` : `最后一条“我”的消息其实是捡到手机的${userName()}冒充「${ch.name}」发出的，但${c.group ? '群里的人' : '对方'}不知道，以为是「${ch.name}」本人。`}
@@ -1144,7 +1151,9 @@ function resolveQuote(x, c) {
     const norm = m => String(previewOf(m) || '').replace(/\s+/g, '');
     const hit = ms => ms.reverse().find(m => key && (norm(m).indexOf(key) === 0)) || ms.find(m => key && norm(m).indexOf(key) >= 0);
     const m = hit(log.filter(m => m.me).slice()) || hit(log.slice());
-    x.quote = m ? quoteOf(m, c) : { id: '', from: ownerName(), text: raw };
+    // 1.5.0：对不上（比如模型把引用写成了外语）就引用“我”最近的一条，不再把模型写的字当原文
+    const lm = log.slice().reverse().find(m => m.me);
+    x.quote = m ? quoteOf(m, c) : lm ? quoteOf(lm, c) : { id: '', from: ownerName(), text: raw };
 }
 function previewOf(x) {
     if (!x) return '';
@@ -2009,7 +2018,7 @@ function bubbleHTML(x, c, opt = {}) {
     const showAv = !x.me || opt.myAv;
     const gb = k => c.group ? gBadge(c, k) : '';
     const nm = x.me ? (showAv || opt.story ? `<div class="pp-mn">${esc(ownerName())}${gb(GME)}</div>` : '') : `<div class="pp-mn">${esc(c.group || opt.story ? dnName(x.from) : dn(c))}${gb(x.from)}</div>`;
-    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}${qb}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div>${rd}</div></div>`;
+    return `<div class="pp-msg ${x.me ? 'pp-r' : 'pp-l'}${showAv ? '' : ' pp-noav'}"${x.id ? ` data-mid="${esc(x.id)}"` : ''}>${showAv ? avatarHTML(p, 'pp-av38') : ''}<div class="pp-mb">${nm}<div class="pp-mrow${inner.indexOf('pp-mv-txt') >= 0 ? ' pp-mrow-col' : ''}">${inner}${opt.noTime ? '' : `<time>${esc(x.tm || '')}</time>`}</div>${qb}${rd}</div></div>`;
 }
 // 引用：灰色小块，点一下跳到原消息
 function quoteHTML(q) { return `<div class="pp-quote" role="button" data-qid="${esc(q.id || '')}"><b>${esc(dnName(q.from || ''))}</b>：<span>${esc(clip(q.text, 60))}</span></div>`; }
@@ -2039,7 +2048,7 @@ function openChat(c) {
         applyChatBg(pg, c);
         pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" maxlength="600" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -2164,8 +2173,19 @@ function openChat(c) {
             if (!c.group) bumpIntim(c.id, 'chat');
             c.last = previewOf(item); c.time = tm; saveData(); draw(); ppSnd('send');
             armRead(nm);
-            await askReply(item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || ''));
+            // 1.5.0：发送只发出自己的消息，不自动回复；点「回复」按钮才让对方回复（可以先连发几条，再一次回复）
+            syncReply();
         };
+        const hintOf = item => item.k === 'sticker' ? '[发了一个表情包]' : item.k === 'gift' ? `[送了你一个礼物：${item.text}，价值${item.price}金币]${item.words ? item.words : ''}` : (item.text || '');
+        let replying = false;
+        const pendingMine = () => { const lg = c.log || []; for (let j = lg.length - 1; j >= 0; j--) { const x = lg[j]; if (x.t !== 'msg') continue; return x.me && x.k !== 'pat' ? x : null; } return null; };
+        const syncReply = () => { const b = pg.querySelector('.pp-ci-reply'); if (!b) return; const on = !manual() && !replying && !!pendingMine() && !(inp && inp.value.trim()); pg.classList.toggle('pp-can-reply', on); };
+        const doReply = async () => {
+            if (replying || manual()) return; const lm = pendingMine(); if (!lm) return toast('先发一条消息，再点「回复」');
+            replying = true; syncReply();
+            try { await askReply(hintOf(lm)); } finally { replying = false; syncReply(); }
+        };
+        pg.querySelector('.pp-ci-reply').addEventListener('click', doReply);
         // 已读：对方回复后自动已读；或者随机 2-6 秒后变成「已读」
         const armRead = m => {
             if (m.k === 'pat') return;
@@ -2248,7 +2268,8 @@ function openChat(c) {
         // 1.4.4：回车 / 键盘换行键只换行，不发送；只有点发送按钮才发出去，对方也只在点了发送后才回复
         const sendBtn = pg.querySelector('.pp-ci-send');
         const fit = () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 100) + 'px'; const has = !!inp.value.trim(); if (sendBtn.classList.contains('pp-ci-txt') !== has) { sendBtn.classList.toggle('pp-ci-txt', has); sendBtn.innerHTML = has ? '<span class="pp-ci-sendtx">发送</span>' : I.smile; sendBtn.setAttribute('aria-label', has ? '发送' : '表情'); } };
-        inp.addEventListener('input', fit);
+        inp.addEventListener('input', () => { fit(); syncReply(); });
+        syncReply();
         const doSend = () => { const v = inp.value.replace(/^\s*\n+|\s+$/g, ''); if (!v.trim()) return; inp.value = ''; fit(); send({ k: 'text', text: v }); };
         const spanel = pg.querySelector('.pp-spanel'), gpanel = pg.querySelector('.pp-gpanel');
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
