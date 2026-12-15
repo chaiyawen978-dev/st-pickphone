@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.5.3', d: '2026-12-15', items: ['第一次进入某个角色的聊天（还没生成聊天记录、也没设过语言）时，先弹出语言选择：中文 / English / 日本語 / 한국어 / Français / Deutsch / Español / Русский / 其他自填 / AI按角色卡判断，选好后才生成聊天记录；每个角色单独保存，之后可在「TA的设定 → 角色母语」里改', '修复聊天里外语消息又没有中文翻译的问题：外语角色每条消息原文在上、中文翻译在下；模型漏翻的行会自动一次性补译并保存'] },
     { v: '1.5.2', d: '2026-12-15', items: ['世界书：修复条目被错误显示成「酒馆里已禁用」、默认全关的问题。现在所有条目（包括常驻）默认全部开启，不会再自动关闭任何条目，想关哪条自己关；旧版被错误关掉的条目会自动恢复为开启', '预设：酒馆里开着的条目默认开启（思维链/状态栏类也不再自动关，输出里的思考过程和状态栏仍会删掉）', '线下剧情背景：每次都读酒馆当前聊天的最新内容（当前选中的那条回复），带最近约 20 条剧情；明确要求「线下当前关系/状态以此为准，线上聊天须与之一致」，线下还是前任/冷战时手机里不会再表现成别的关系'] },
     { v: '1.5.1', d: '2026-12-15', items: ['设置 → 聊天 新增「通知栏」开关（默认开启）：关掉后通知栏完全隐藏——不能下拉、不能点开，顶部小横条也不显示；顶部横幅通知照常弹出。打开开关恢复原样'] },
     { v: '1.5.0', d: '2026-12-15', items: ['发送和回复分开：点「发送」只发出你的消息，对方不会自动回。想让对方回复时，点输入栏右边黄色的「回复」按钮（输入框空着、最后一条是你发的消息时才出现）。可以先连发几条，再点一次「回复」，对方会把这几条一起回应。私聊、群聊都一样。', '修复消息引用：引用块改到气泡下面（微信样式），不再在翻译里露出 [引用:…] 字样；对方引用的内容对不上时引用你最近的一条，不再显示错的原文；连发几条带引用的消息，对方都会针对回应。'] },
@@ -2079,6 +2080,8 @@ function openChat(c) {
             body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
+            // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
+            if (biOn() && !busy.has('ctr:' + c.id) && chatMissing(c).length) once('ctr:' + c.id, () => chatFillTr(c)).then(n => { if (n && pg.isConnected) draw(); }, () => {});
         };
         applyLook();
         const jump = i => {
@@ -2113,6 +2116,7 @@ function openChat(c) {
         if (c.group) setTimeout(() => { if (pg.isConnected) showNotice(c, true); }, 450);
         const load = () => {
             if (manual() && !(c.log && c.log.length)) { const g = (personEdit(c).greet || '').trim(); c.log = []; if (g) { const tm = phoneStamp(c); c.log.push({ t: 'msg', me: false, from: c.name, k: 'text', text: g, tm }); } saveData(); draw(); return; }
+            if (needLangPick(c)) { langPickFirst(c, body, intro()).then(() => { if (pg.isConnected) lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat'); }); return; }
             lazy(body, () => !!(c.log && c.log.length), () => once('chat:' + c.id, () => genChat(c)), draw, 'chat');
         };
         load();
@@ -3132,7 +3136,8 @@ function natRaw(p) { if (!p || p.group) return null; const n = personEdit(p).nat
 // 这个人是不是用户本人（用户的消息永远不动）
 function natIsUser(p) { if (!p) return false; if (isOwnerP(p)) return !!(curChar() || {}).isMe; return !!p.isUser && !isUserAcct(); }
 function natOf(p) {
-    if (!biOn() || !p || p.group || natIsUser(p)) return null;
+    if (!biOn() || !p || p.group) return null;
+    if (natIsUser(p) && !(natRaw(p) && natRaw(p).src === 'user')) return null;   // 1.5.3 用户在选语言页亲自选的照样生效
     natDetect(p);
     if (sayZh(p)) return null;
     const n = natRaw(p); if (!n || n.k === 'zh') return null;
@@ -3367,7 +3372,7 @@ function bindNatRow(pg, p) {
 function setSayZh(p, on) { const pe = personEdit(p); if (!!pe.sayZh === !!on) return; pe.sayZh = !!on; saveData(); }
 function setNative(p, val) {
     const pe = personEdit(p); const old = JSON.stringify(natRaw(p) || { k: 'zh' });
-    pe.native = val; pe.natChk = 1; saveData();
+    pe.native = val; pe.natChk = 1; pe.langSet = 1; saveData();
     const now = JSON.stringify(natRaw(p));
     return old.replace(/,"src":"\w+"/, '') !== now.replace(/,"src":"\w+"/, '');
 }
@@ -3411,6 +3416,78 @@ function spaceTextHTML(t) {
     t = String(t || '');
     if (!t.includes('|||')) return `<div class="pp-pre">${esc(t)}</div>`;
     return `<div class="pp-pre pp-sp-bi">${t.split('\n').map(l => { const [a, b] = l.split('|||'); return `<div>${esc(a)}</div>${b && biOn() ? `<div class="pp-sp-tr">${esc(b.trim())}</div>` : ''}`; }).join('')}</div>`;
+}
+
+/* ---------- 1.5.3 进聊天先选语言（没选过、还没生成聊天记录时），选完才生成 ---------- */
+const LANG_FIRST = [['zh', '中文'], ['en-us', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'], ['ru', 'Русский'], ['custom', '其他（自己填）'], ['auto', 'AI按角色卡判断']];
+function needLangPick(c) {
+    if (!c || c.group || (c.log && c.log.length)) return false;
+    const pe = personEdit(c); if (pe.langSet) return false;
+    return !(pe.native && pe.native.src === 'user');
+}
+function langPickHTML(c) {
+    return `<div class="pp-lpick"><div class="pp-lpick-t">「${esc(dn(c))}」用什么语言聊天？</div><div class="pp-lpick-s">选好后才会生成聊天记录；非中文会附中文翻译。之后可在「TA的设定 → 角色母语」里改</div><div class="pp-lpick-g">${LANG_FIRST.map(([k, t]) => `<button type="button" class="pp-lpick-b${k === 'auto' ? ' pp-lpick-ai' : ''}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
+}
+// AI 按角色卡 / 人物资料判断语言（任何联系人都能用）
+async function natAuto(p) {
+    const pe = personEdit(p);
+    const src = natSrcText(p);
+    const g = natGuess(src);
+    if (g && g.k && g.strong) { pe.native = { k: g.k, src: 'user' }; pe.natChk = 1; pe.langSet = 1; saveData(); return; }
+    try {
+        const ch = charCard() || {};
+        const j = await llmJSON('你是角色设定分析助手，只根据给出的资料判断，不要编造。', `【语言判断】判断人物「${p.name}」平时聊天用什么语言。资料明确写了是外国人 / 外国国籍 / 母语是外语才算外语，否则算中文。
+人物资料：${clip(src, 2000)}
+角色卡：${clip([ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n'), 2500)}
+JSON：{"native":"中文 / 韩语 / 日语 / 英语（美式）/ 英语（英式）/ 法语 / 德语 / 西班牙语 / 俄语 / 其他语言名"}`, 200);
+        const s = j && j.native; const k = natKey(s);
+        if (k && k !== 'zh') pe.native = { k, src: 'user' };
+        else if (!k && s && !/中/.test(s) && String(s).trim().length <= 10) pe.native = { k: 'custom', name: String(s).trim(), src: 'user' };
+        else pe.native = { k: 'zh', src: 'user' };
+    } catch (e) { pe.native = pe.native || { k: 'zh', src: 'user' }; }
+    pe.natChk = 1; pe.langSet = 1; saveData();
+}
+// 返回 true = 已选好；用户点了才 resolve
+function langPickFirst(c, body, introHTML) {
+    return new Promise(res => {
+        body.innerHTML = introHTML + langPickHTML(c);
+        const box = body.querySelector('.pp-lpick');
+        box.addEventListener('click', async e => {
+            const b = e.target.closest('.pp-lpick-b'); if (!b || box._busy) return;
+            const k = b.dataset.k; const pe = personEdit(c);
+            if (k === 'custom') {
+                const r = await dialog({ title: '自定义语言', fields: [{ k: 'v', ph: '比如：意大利语 / 粤语', val: '' }], ok: '确定' });
+                if (!r || !r.v.trim()) return;
+                pe.native = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' };
+            } else if (k === 'auto') { box._busy = 1; b.textContent = '判断中…'; await natAuto(c); }
+            else pe.native = { k, src: 'user' };
+            if (k !== 'zh' && pe.sayZh) pe.sayZh = false;
+            pe.natChk = 1; pe.langSet = 1; saveData();
+            if (k === 'auto') { const n = natOf(c); toast(n ? `AI判断：${n.lang}（附中文翻译）` : 'AI判断：中文'); }
+            res(true);
+        });
+    });
+}
+
+/* ---------- 1.5.3 聊天兜底补译：外语行漏了翻译 → 一次批量补译，存进消息（缓存，不重复调） ---------- */
+function chatTrWho(c, x) {
+    if (!biOn() || !x || x.t !== 'msg' || x.k !== 'text' || x.tr || !x.text) return false;
+    if (x.me) return !!natOf(personById('owner'));
+    const p = c.group ? personByName(x.from) : c;
+    if (p && !p.group && sayZh(p)) return false;
+    return true;
+}
+function chatMissing(c) { const m = []; (c.log || []).forEach((x, i) => { if (chatTrWho(c, x) && fForeign(x.text) && x.trTry !== x.text.length) m.push(i); }); return m; }
+async function chatFillTr(c) {
+    const idx = chatMissing(c).slice(-40); if (!idx.length) return 0;
+    const lg = c.log; const items = idx.map(i => lg[i]);
+    items.forEach(x => { x.trTry = x.text.length; });
+    let j; try { j = await llmJSON('你是翻译。把每一条外语聊天消息逐条翻成自然、口语的简体中文，条数和顺序不变，不要解释。', `${items.map((x, i) => `${i + 1}. ${String(x.text).replace(/\n+/g, ' / ')}`).join('\n')}\nJSON 数组（${items.length} 个字符串，按编号顺序）：["第1条的中文翻译", ...]`, Math.min(3000, 300 + items.reduce((a, x) => a + x.text.length, 0) * 2)); } catch (e) { items.forEach(x => { delete x.trTry; }); throw e; }
+    const arr = Array.isArray(j) ? j : (j && (j.list || j.tr || j.items)) || [];
+    let n = 0;
+    items.forEach((x, i) => { const t = arr[i] && stripNarr(String(arr[i])).replace(/^\d+[.、]\s*/, ''); if (t && !x.tr) { x.tr = t; n++; } });
+    saveData();
+    return n;
 }
 
 /* ===== 40_people.js ===== */
@@ -3645,7 +3722,7 @@ function drawSettingTab(p, body) {
     const row = (k, n, hint) => `<button type="button" class="pp-st-r" data-k="${k}"><span>${n}</span><em>${hint}</em><span class="pp-chev">${I.chevR}</span></button>`;
     const sw = (k, n, sub, on) => `<div class="pp-st-r pp-st-sw"><span>${n}<small>${sub}</small></span><em></em><label class="pp-switch"><input type="checkbox" data-fl="${k}" ${on ? 'checked' : ''}><i></i></label></div>`;
     body.innerHTML = `<div class="pp-st">
-<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || natIsUser(p) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
+<h3>基础设定</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('remark', '备注', esc(remarkOf(p) || '未设置'))}${row('persona', '人物设定', '基础设定')}${p.group ? '' : row('bday', '生日', esc(bdayLine(bdayOf(p.id))))}${row('talk', '对话设定', 'TA如何表达')}${p.group || (isOwnerP(p) && natIsUser(p)) ? '' : row('lang', '角色母语', esc(natSum(p)))}${row('tmode', '时间模式', timeMode() === 'real' ? '现实时间' : '跟剧情时间')}${row('tz', '所在地区', esc(tzLabel()))}${row('memsys', '记忆系统', S().mem.on ? `开 · 每 ${S().mem.every} 条` : '关')}</div>
 <h3>进阶设定</h3><div class="pp-st-card">${row('mem', '记忆库', 'TA的记忆')}<div class="pp-st-r"><span>长记忆</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-lm" ${D.longMem[p.id] ? 'checked' : ''}><i></i></label></div>${row('event', '事件', '你们的共同经历')}${p.group ? '' : row('tl', '记忆时间线', '重要时刻')}${row('self', '自设', '你是谁')}</div>
 <h3>其他设置</h3><div class="pp-st-card">${p.group || isOwnerP(p) ? '' : row('skin', '气泡皮肤', esc(skinName(p))) + `<div class="pp-st-r"><span>主动来电</span><em></em><label class="pp-switch"><input type="checkbox" class="pp-callin" ${callOn(p) ? 'checked' : ''}><i></i></label></div>` + row('tone', '消息提示音', esc(perOf(p, 'tone') ? toneName(perOf(p, 'tone')) : '跟随全局')) + row('hs', '弹窗样式', esc(perOf(p, 'hs') ? hsName(perOf(p, 'hs')) : '跟随全局'))}${row('model', '模型切换', '获得不同体验')}${row('reset', '重启', '人物胡言乱语可重启')}${p.group || isOwnerP(p) ? row('bg', '聊天背景', '') : row('bg', '聊天背景', esc(cbgName(p)) + ' · 亲密度解锁')}</div>${p.group || isOwnerP(p) ? '' : `<h3>关系</h3><div class="pp-st-card">${row('album', '共同相册', albumOf(p.id).length ? albumOf(p.id).length + ' 张' : '')}${sw('care', '特别关心', '收到TA的消息有专属提示音和横幅', isCare(p))}${sw('dnd', '消息免打扰', '不响铃、不弹通知', isMuted(p))}${sw('block', '加入黑名单', '不再收到TA的消息和来电', isBlocked(p))}</div>`}</div>`;
     body.querySelector('.pp-lm').addEventListener('change', e => { D.longMem[p.id] = e.target.checked; saveData(); toast(e.target.checked ? '已开启长记忆，回复会参考更多聊天记录' : '已关闭长记忆'); });
@@ -6839,7 +6916,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true) };
+    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D };
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;

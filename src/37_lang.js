@@ -56,7 +56,8 @@ function natRaw(p) { if (!p || p.group) return null; const n = personEdit(p).nat
 // 这个人是不是用户本人（用户的消息永远不动）
 function natIsUser(p) { if (!p) return false; if (isOwnerP(p)) return !!(curChar() || {}).isMe; return !!p.isUser && !isUserAcct(); }
 function natOf(p) {
-    if (!biOn() || !p || p.group || natIsUser(p)) return null;
+    if (!biOn() || !p || p.group) return null;
+    if (natIsUser(p) && !(natRaw(p) && natRaw(p).src === 'user')) return null;   // 1.5.3 用户在选语言页亲自选的照样生效
     natDetect(p);
     if (sayZh(p)) return null;
     const n = natRaw(p); if (!n || n.k === 'zh') return null;
@@ -291,7 +292,7 @@ function bindNatRow(pg, p) {
 function setSayZh(p, on) { const pe = personEdit(p); if (!!pe.sayZh === !!on) return; pe.sayZh = !!on; saveData(); }
 function setNative(p, val) {
     const pe = personEdit(p); const old = JSON.stringify(natRaw(p) || { k: 'zh' });
-    pe.native = val; pe.natChk = 1; saveData();
+    pe.native = val; pe.natChk = 1; pe.langSet = 1; saveData();
     const now = JSON.stringify(natRaw(p));
     return old.replace(/,"src":"\w+"/, '') !== now.replace(/,"src":"\w+"/, '');
 }
@@ -335,4 +336,76 @@ function spaceTextHTML(t) {
     t = String(t || '');
     if (!t.includes('|||')) return `<div class="pp-pre">${esc(t)}</div>`;
     return `<div class="pp-pre pp-sp-bi">${t.split('\n').map(l => { const [a, b] = l.split('|||'); return `<div>${esc(a)}</div>${b && biOn() ? `<div class="pp-sp-tr">${esc(b.trim())}</div>` : ''}`; }).join('')}</div>`;
+}
+
+/* ---------- 1.5.3 进聊天先选语言（没选过、还没生成聊天记录时），选完才生成 ---------- */
+const LANG_FIRST = [['zh', '中文'], ['en-us', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'], ['ru', 'Русский'], ['custom', '其他（自己填）'], ['auto', 'AI按角色卡判断']];
+function needLangPick(c) {
+    if (!c || c.group || (c.log && c.log.length)) return false;
+    const pe = personEdit(c); if (pe.langSet) return false;
+    return !(pe.native && pe.native.src === 'user');
+}
+function langPickHTML(c) {
+    return `<div class="pp-lpick"><div class="pp-lpick-t">「${esc(dn(c))}」用什么语言聊天？</div><div class="pp-lpick-s">选好后才会生成聊天记录；非中文会附中文翻译。之后可在「TA的设定 → 角色母语」里改</div><div class="pp-lpick-g">${LANG_FIRST.map(([k, t]) => `<button type="button" class="pp-lpick-b${k === 'auto' ? ' pp-lpick-ai' : ''}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
+}
+// AI 按角色卡 / 人物资料判断语言（任何联系人都能用）
+async function natAuto(p) {
+    const pe = personEdit(p);
+    const src = natSrcText(p);
+    const g = natGuess(src);
+    if (g && g.k && g.strong) { pe.native = { k: g.k, src: 'user' }; pe.natChk = 1; pe.langSet = 1; saveData(); return; }
+    try {
+        const ch = charCard() || {};
+        const j = await llmJSON('你是角色设定分析助手，只根据给出的资料判断，不要编造。', `【语言判断】判断人物「${p.name}」平时聊天用什么语言。资料明确写了是外国人 / 外国国籍 / 母语是外语才算外语，否则算中文。
+人物资料：${clip(src, 2000)}
+角色卡：${clip([ch.name, ch.desc, ch.personality, ch.scenario, wiText(ch.name)].filter(Boolean).join('\n'), 2500)}
+JSON：{"native":"中文 / 韩语 / 日语 / 英语（美式）/ 英语（英式）/ 法语 / 德语 / 西班牙语 / 俄语 / 其他语言名"}`, 200);
+        const s = j && j.native; const k = natKey(s);
+        if (k && k !== 'zh') pe.native = { k, src: 'user' };
+        else if (!k && s && !/中/.test(s) && String(s).trim().length <= 10) pe.native = { k: 'custom', name: String(s).trim(), src: 'user' };
+        else pe.native = { k: 'zh', src: 'user' };
+    } catch (e) { pe.native = pe.native || { k: 'zh', src: 'user' }; }
+    pe.natChk = 1; pe.langSet = 1; saveData();
+}
+// 返回 true = 已选好；用户点了才 resolve
+function langPickFirst(c, body, introHTML) {
+    return new Promise(res => {
+        body.innerHTML = introHTML + langPickHTML(c);
+        const box = body.querySelector('.pp-lpick');
+        box.addEventListener('click', async e => {
+            const b = e.target.closest('.pp-lpick-b'); if (!b || box._busy) return;
+            const k = b.dataset.k; const pe = personEdit(c);
+            if (k === 'custom') {
+                const r = await dialog({ title: '自定义语言', fields: [{ k: 'v', ph: '比如：意大利语 / 粤语', val: '' }], ok: '确定' });
+                if (!r || !r.v.trim()) return;
+                pe.native = { k: 'custom', name: r.v.trim().slice(0, 10), src: 'user' };
+            } else if (k === 'auto') { box._busy = 1; b.textContent = '判断中…'; await natAuto(c); }
+            else pe.native = { k, src: 'user' };
+            if (k !== 'zh' && pe.sayZh) pe.sayZh = false;
+            pe.natChk = 1; pe.langSet = 1; saveData();
+            if (k === 'auto') { const n = natOf(c); toast(n ? `AI判断：${n.lang}（附中文翻译）` : 'AI判断：中文'); }
+            res(true);
+        });
+    });
+}
+
+/* ---------- 1.5.3 聊天兜底补译：外语行漏了翻译 → 一次批量补译，存进消息（缓存，不重复调） ---------- */
+function chatTrWho(c, x) {
+    if (!biOn() || !x || x.t !== 'msg' || x.k !== 'text' || x.tr || !x.text) return false;
+    if (x.me) return !!natOf(personById('owner'));
+    const p = c.group ? personByName(x.from) : c;
+    if (p && !p.group && sayZh(p)) return false;
+    return true;
+}
+function chatMissing(c) { const m = []; (c.log || []).forEach((x, i) => { if (chatTrWho(c, x) && fForeign(x.text) && x.trTry !== x.text.length) m.push(i); }); return m; }
+async function chatFillTr(c) {
+    const idx = chatMissing(c).slice(-40); if (!idx.length) return 0;
+    const lg = c.log; const items = idx.map(i => lg[i]);
+    items.forEach(x => { x.trTry = x.text.length; });
+    let j; try { j = await llmJSON('你是翻译。把每一条外语聊天消息逐条翻成自然、口语的简体中文，条数和顺序不变，不要解释。', `${items.map((x, i) => `${i + 1}. ${String(x.text).replace(/\n+/g, ' / ')}`).join('\n')}\nJSON 数组（${items.length} 个字符串，按编号顺序）：["第1条的中文翻译", ...]`, Math.min(3000, 300 + items.reduce((a, x) => a + x.text.length, 0) * 2)); } catch (e) { items.forEach(x => { delete x.trTry; }); throw e; }
+    const arr = Array.isArray(j) ? j : (j && (j.list || j.tr || j.items)) || [];
+    let n = 0;
+    items.forEach((x, i) => { const t = arr[i] && stripNarr(String(arr[i])).replace(/^\d+[.、]\s*/, ''); if (t && !x.tr) { x.tr = t; n++; } });
+    saveData();
+    return n;
 }

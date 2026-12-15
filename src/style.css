@@ -1758,3 +1758,10 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 
 /* 1.5.1 通知栏隐藏 */
 #pp-root.pp-noshade .pp-shade-pull, #pp-root.pp-noshade .pp-shade { display: none !important; }
+/* 1.5.3 进聊天先选语言 */
+#pp-root .pp-lpick { margin: 8px 16px; background: rgba(255,255,255,.92); color: #222; border-radius: 16px; padding: 14px; }
+#pp-root .pp-lpick-t { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+#pp-root .pp-lpick-s { font-size: 12px; color: #888; line-height: 1.5; margin-bottom: 10px; }
+#pp-root .pp-lpick-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#pp-root .pp-lpick-b { border: 0; border-radius: 10px; padding: 10px 6px; background: #f2f3f5; color: #222; font-size: 14px; cursor: pointer; }
+#pp-root .pp-lpick-ai { grid-column: 1 / -1; background: #ffe76a; font-weight: 600; }
