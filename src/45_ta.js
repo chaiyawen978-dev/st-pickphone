@@ -413,7 +413,8 @@ function cardPersonaFull() {
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
     const desc = String(sub(ch.description || d.description, nm) || '').trim(), per = String(sub(ch.personality || d.personality, nm) || '').trim(), sc = String(sub(ch.scenario || d.scenario, nm) || '').trim();
-    return [desc, per && ('性格：' + per), sc && ('场景：' + sc)].filter(Boolean).join('\n').trim();
+    void per; void sc;   // 1.6.6 只要角色描述（人设），不带性格/场景/开场白
+    return desc;
 }
 // 这个联系人就是酒馆角色卡本人（「我自己的号」里的角色，或和角色卡同名的联系人）
 function isCardCharP(p) {
@@ -500,7 +501,7 @@ ${natIsUser(p) ? '' : natRowHTML(p)}
         const natVal = pg.querySelector('.pp-nat-open') ? bindNatRow(pg, p) : null;
         const n = pg.querySelector('.pp-ep-n'), o = pg.querySelector('.pp-ep-o'), s = pg.querySelector('.pp-ep-s'), g = pg.querySelector('.pp-ep-g');
         const cnt = (inp, max) => { const c = inp.closest('.pp-f-row').querySelector('.pp-cnt'); const up = () => { const l = Array.from(inp.value).length; c.textContent = max ? `${l}/${max}` : `${l}字`; }; inp.addEventListener('input', up); up(); };
-        cnt(n, 12); cnt(o, 12); cnt(s, 0); cnt(g, 50);
+        cnt(n, 0); cnt(o, 0); cnt(s, 0); cnt(g, 0);
         const fit = () => { s.style.height = 'auto'; s.style.height = Math.min(Math.max(s.scrollHeight, 110), 380) + 'px'; }; s.addEventListener('input', fit); requestAnimationFrame(fit);
         let touched = false; s.addEventListener('input', e => { if (e.isTrusted) touched = true; });
         const pull = async () => { try { await stWarm(); } catch (e) { /* ignore */ } return stSetting(p); };
