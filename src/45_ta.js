@@ -412,7 +412,7 @@ function openModelSwitch(p) {
 function cardPersonaFull() {
     const ch = rawChar(); if (!ch) return '';
     const d = ch.data || {}; const nm = ch.name || 'TA';
-    const desc = String(sub(ch.description || d.description, nm) || '').trim(), per = String(sub(ch.personality || d.personality, nm) || '').trim(), sc = String(sub(ch.scenario || d.scenario, nm) || '').trim();
+    const da = String(ch.description || ''), db = String(d.description || ''); const desc = String(sub(db.length > da.length ? db : da, nm) || '').trim(), per = String(sub(ch.personality || d.personality, nm) || '').trim(), sc = String(sub(ch.scenario || d.scenario, nm) || '').trim();
     void per; void sc;   // 1.6.6 只要角色描述（人设），不带性格/场景/开场白
     return desc;
 }
@@ -436,7 +436,22 @@ function stBooks() {
     try { out.push(...((wiMod && wiMod.selected_world_info) || [])); } catch (e) { /* ignore */ }
     return [...new Set(out.filter(x => typeof x === 'string' && x))];
 }
-async function stWarm() { for (const b of stBooks()) await wiEntries(b); }
+// 1.6.7 酒馆开了「懒加载角色」时，角色列表里只是简版卡（没有完整描述），按酒馆卡格式（V2/V3）向酒馆要整张卡再读 description
+async function stFullChar() {
+    const ch = rawChar(); if (!ch || !ch.avatar) return;
+    const c = ctx();
+    try { if (ch.shallow && typeof c.unshallowCharacter === 'function') { const i = (c.characters || []).indexOf(ch); if (i >= 0) await c.unshallowCharacter(i); } } catch (e) { /* ignore */ }
+    const cur = rawChar() || ch;
+    try {
+        const hd = typeof c.getRequestHeaders === 'function' ? c.getRequestHeaders() : { 'Content-Type': 'application/json' };
+        const r = await fetch('/api/characters/get', { method: 'POST', headers: hd, body: JSON.stringify({ avatar_url: cur.avatar }) });
+        if (!r.ok) return;
+        const full = await r.json(); if (!full || typeof full !== 'object') return;
+        const fd = full.data || {}; const fdesc = String(fd.description || full.description || '');
+        if (fdesc.length >= String(cur.description || (cur.data || {}).description || '').length) { cur.description = fdesc; cur.data = Object.assign({}, cur.data || {}, fd, { description: fdesc }); delete cur.shallow; }
+    } catch (e) { /* ignore */ }
+}
+async function stWarm() { await stFullChar(); for (const b of stBooks()) await wiEntries(b); }
 function nameHit(nm, comment, keys) { return !!nm && (String(comment || '').includes(nm) || (keys || []).some(k => { k = String(k || '').trim(); return k && (k.includes(nm) || (k.length >= 2 && nm.includes(k))); })); }
 function stNpcSetting(p) {
     const nm = String(p.name || '').trim(); if (!nm) return '';
