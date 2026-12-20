@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.7.6';
+const VERSION = '1.7.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.7.7', d: '2026-12-21', items: ['美化页新增开关：聊天里显示时间（可关）'] },
     { v: '1.7.6', d: '2026-12-21', items: ['美化：夜间模式和黑色下，翻译改成夜间的灰色'] },
     { v: '1.7.5', d: '2026-12-21', items: ['美化：bubble ♥ + N 这一行收矮，白色顶栏占的地方变小'] },
     { v: '1.7.4', d: '2026-12-21', items: ['美化：开夜间模式时，不管选哪个颜色，聊天页都是纯黑（只留主色在 ARTIST 标、翻译、头像圈）；黑色改成纯黑', '美化：新增八个小众淡色：雾蓝、藕荷、燕麦、鼠尾草、奶杏、冰川、豆沙、烟灰'] },
@@ -7898,6 +7899,7 @@ function mhApply() {
     if (!root) return;
     MHS.forEach(m => { if (m[0]) root.classList.remove('pp-mh-' + m[0]); });
     const k = mhOf(); if (k) root.classList.add('pp-mh-' + k);
+    root.classList.toggle('pp-notime', !!S().noTime);
     try { themeApply(); } catch (e) { /* ignore */ }
 }
 function mhSet(k) { const s = S(); s.mh = k || ''; saveSettings(); mhApply(); }
@@ -7910,10 +7912,11 @@ function openMhPage(after) {
         pg.classList.add('pp-gray');
         const draw = () => {
             const cur = mhOf();
-            pg.innerHTML = `${header('美化')}<div class="pp-scroll"><p class="pp-mh-tip">只换聊天页：照星泡（bubble）的聊天室做，顶栏、头像框、ARTIST 标、两边气泡、底栏都一样。点一下就换，随时换回默认。开夜间模式时，任何颜色都会变成纯黑。＋、礼物、括号在聊天右上角 ⋮ 里。</p><div class="pp-mh-grid">${MHS.map(([k, n, v]) => `<button type="button" class="pp-mh-i ${k === cur ? 'pp-on' : ''}" data-k="${k}">${mhPreview(v)}<span class="pp-mh-n">${n}${k === cur ? '<em>使用中</em>' : ''}</span></button>`).join('')}</div></div>`;
+            pg.innerHTML = `${header('美化')}<div class="pp-scroll"><p class="pp-mh-tip">只换聊天页：照星泡（bubble）的聊天室做，顶栏、头像框、ARTIST 标、两边气泡、底栏都一样。点一下就换，随时换回默认。开夜间模式时，任何颜色都会变成纯黑。＋、礼物、括号在聊天右上角 ⋮ 里。</p><div class="pp-set-card pp-mh-tcard"><div class="pp-set-row"><span>聊天里显示时间</span><label class="pp-switch"><input type="checkbox" class="pp-mh-time" ${S().noTime ? '' : 'checked'}><i></i></label></div></div><div class="pp-mh-grid">${MHS.map(([k, n, v]) => `<button type="button" class="pp-mh-i ${k === cur ? 'pp-on' : ''}" data-k="${k}">${mhPreview(v)}<span class="pp-mh-n">${n}${k === cur ? '<em>使用中</em>' : ''}</span></button>`).join('')}</div></div>`;
             bindBack(pg);
         };
         draw();
+        pg.addEventListener('change', e => { if (!e.target.classList.contains('pp-mh-time')) return; const s = S(); s.noTime = !e.target.checked; saveSettings(); mhApply(); toast(s.noTime ? '聊天里不显示时间' : '聊天里显示时间'); });
         pg.addEventListener('click', e => {
             const b = e.target.closest('.pp-mh-i'); if (!b) return;
             const k = b.dataset.k || ''; if (k === mhOf()) return;

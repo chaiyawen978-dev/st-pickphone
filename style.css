@@ -2044,6 +2044,9 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-send { display: inline-flex; color: var(--bx-plane) !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-send svg { width: 26px !important; height: 26px !important; stroke-width: 1.4; }
 #pp-root.pp-mh-black .pp-chatpage .pp-cpanel, #pp-root.pp-mh-black .pp-chatpage .pp-spanel, #pp-root.pp-mh-black .pp-chatpage .pp-gpanel { background: var(--bx-bg) !important; }
+/* 1.7.7 聊天里显示时间：可关 */
+#pp-root.pp-notime .pp-chatpage .pp-mrow time { display: none !important; }
+#pp-root .pp-mh-tcard { margin: 0 12px 12px; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
