@@ -2010,8 +2010,8 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-search, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-more { display: inline-flex; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r { gap: 2px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r .pp-ib svg { width: 23px; height: 23px; stroke-width: 1.7; }
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub { display: flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 30px; margin-top: 0; background: var(--bx-bg); border-radius: 0 0 14px 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); position: relative; z-index: 2; color: var(--bx-ink); padding: 0; }
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub > * { position: relative; top: -6px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub { display: flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 24px; margin-top: 0; background: var(--bx-bg); border-radius: 0 0 14px 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); position: relative; z-index: 2; color: var(--bx-ink); padding: 0; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub > * { position: relative; top: -5px; }
 #pp-root .pp-bx-sub i { font-style: italic; font-weight: 800; font-size: 14px; letter-spacing: 0; }
 #pp-root .pp-bx-sub b { font-weight: 700; font-size: 14px; }
 #pp-root .pp-bx-heart { display: inline-flex; width: 18px; height: 18px; }
