@@ -2020,8 +2020,8 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg { gap: 8px; padding: 0 12px 0 8px; margin-bottom: 14px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg > .pp-av { width: 42px; height: 42px; border-radius: 50% !important; border: 2px solid var(--bx-ring); box-shadow: none; margin: 2px 0 0; font-size: 16px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg > .pp-av img { border-radius: 50%; }
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-mb { max-width: calc(100% - 58px); }
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-mb { max-width: calc(100% - 40px); }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-mb { max-width: calc(92% - 58px); }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-mb { max-width: 72%; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--bx-ink) !important; margin: 1px 0 5px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn::before { content: 'ARTIST'; flex: none; display: inline-flex; align-items: center; height: 15px; padding: 0 6px; border-radius: 8px; background: linear-gradient(90deg, var(--bx-b1), var(--bx-b2)); color: var(--bx-bt); font-size: 8.5px; font-weight: 800; letter-spacing: .05em; }
 #pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-bb::before { display: none !important; }
