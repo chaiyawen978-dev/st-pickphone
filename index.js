@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.9';
+const VERSION = '1.7.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.7.0', d: '2026-12-21', items: ['美化重做：只换聊天页，其他页面恢复原样。聊天页 1:1 仿星泡（bubble）聊天室：两行顶栏（返回 / 名字 / 搜索 / ⋮，下面 bubble ♥ + 亲密度），圆头像框，对方名字前 ARTIST 标，对方淡色气泡、自己白色气泡，底栏只有输入框（里面笑脸）和纸飞机。输入框空着点纸飞机 = 让对方回复。＋ 功能面板、礼物、括号、切换说话人在右上角 ⋮ 里。六种配色：星泡蓝、星泡紫、白色、黑色、淡粉、淡绿'] },
     { v: '1.6.9', d: '2026-12-21', items: ['美化：整个手机一起换肤（页面、标签栏、聊天底色、两边气泡、头像框、按钮），有星泡蓝、星泡紫、白色、黑色、淡粉、淡绿六款，在 我的 →「美化」或 设置 →「美化」随时切换，也能换回默认'] },
     { v: '1.6.8', d: '2026-12-20', items: ['修复酒馆线下剧情老是不同步进手机：新剧情里没直接写到联系人名字时，以前这一批会被直接跳过、以后也不再推；现在没点到名就推给「你」（没有就推给最近聊天的人），生成失败会在下次打开手机时重试（最多 2 次）', '修复打开手机时不同步：酒馆刚生成完、结束事件没传过来时，打开手机会被当成「酒馆还在生成」而跳过；现在打开手机总会检查一次新剧情', '新增「快速生成」（设置 → 聊天，默认开启）：精简发给模型的内容，生成快很多。最新线下剧情不再在提示词里重复发两遍；线下剧情带最近 10 条（约 5000 字）；世界书最多 6000 字、预设最多 3000 字。关掉就和以前一样全带上'] },
     { v: '1.6.7', d: '2026-12-16', items: ['从酒馆同步改成按酒馆卡格式直接读整张角色卡的「角色描述」：酒馆开了懒加载时角色列表里只有简版卡，以前读到的是不完整的那份；现在同步前先向酒馆要完整卡再导入，原文不删字'] },
@@ -1642,6 +1643,8 @@ const I = {
     gift: sv('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.5S11 8 12 8zM12 8c1-3 5-4 5-1.5S13 8 12 8z"/>'),
     smile: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2"/><path d="M9 9.8h.01M15 9.8h.01" stroke-width="2.6"/>'),
     voiceIn: sv('<path d="M9 4.5c-2.6 2-3.8 4.6-3.8 7.5s1.2 5.5 3.8 7.5M15 4.5c2.6 2 3.8 4.6 3.8 7.5s-1.2 5.5-3.8 7.5"/>'),
+    vdots: sv('<path d="M12 5.5h.01M12 12h.01M12 18.5h.01" stroke-width="3"/>'),
+    plane: sv('<path d="M20.5 3.5L3.5 10.5l7 2.6 2.6 7 7.4-16.6z"/><path d="M10.5 13.1l4.3-4.3"/>'),
     heart: sv('<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>'),
     heartF: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z" fill="currentColor"/></svg>',
     star: sv('<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>'),
@@ -1777,7 +1780,7 @@ function bindTapFallback() {
 let tapSent = null;
 function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
-function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark || s.mh === 'black'); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
+function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
 function bindDrag(h) {
     if (!h) return;
@@ -1832,7 +1835,7 @@ function fit() {
     setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
-    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark || s.mh === 'black'); try { mhApply(); } catch (e) { /* ignore */ }
+    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark); try { mhApply(); } catch (e) { /* ignore */ }
     try { pinchSync(); } catch (e) { /* ignore */ }
     if (s.mini) {
         root.classList.add('pp-framed');
@@ -2187,9 +2190,9 @@ function openChat(c) {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c)) + lineTagHTML(c);
         pg.classList.add('pp-chatpage');
         applyChatBg(pg, c);
-        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button><button type="button" class="pp-ib pp-bx-search" aria-label="搜索">${I.search}</button><button type="button" class="pp-ib pp-bx-more" aria-label="更多">${I.vdots}</button>` })}<div class="pp-bx-sub"><i>bubble</i>${c.group ? '' : '<button type="button" class="pp-bx-heart" aria-label="亲密度"><svg viewBox="0 0 24 24"><defs><linearGradient id="ppbxh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--bx-h1,#f7a8c8)"/><stop offset="1" stop-color="var(--bx-h2,#e07bb0)"/></linearGradient></defs><path fill="url(#ppbxh)" d="M12 21s-8-4.7-8-10.6A4.6 4.6 0 0 1 12 7.6a4.6 4.6 0 0 1 8 2.8C20 16.3 12 21 12 21z"/></svg></button>'}<b>+ ${c.group ? (c.members || []).length + 1 : Math.max(1, +(D.intim || {})[c.id] || 0)}</b></div><div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button><button type="button" class="pp-ib pp-bx-smile" aria-label="表情">${I.smile}</button></div><button type="button" class="pp-ib pp-bx-send" aria-label="发送">${I.plane}</button><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -2288,7 +2291,14 @@ function openChat(c) {
             { label: '删除聊天记录', danger: true, fn: clearLog },
         ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
+        // 1.7.0 美化（仿星泡）：顶栏 搜索 / ⋮ / 心，底栏 笑脸 / 纸飞机；＋、礼物、括号、切换说话人收进 ⋮
+        const qc = sel => { const b = pg.querySelector(sel); if (b) b.click(); };
+        pg.querySelector('.pp-bx-search').addEventListener('click', () => openChatSearch(c, jump));
+        pg.querySelector('.pp-bx-more').addEventListener('click', () => qc('.pp-chat-menu'));
+        { const hb2 = pg.querySelector('.pp-bx-heart'); if (hb2) hb2.addEventListener('click', () => openIntimacy(personById(c.id) || c)); }
+        const bxMenu = () => mhOf() ? [{ label: '＋ 功能面板', fn: () => qc('.pp-cplus') }, { label: '送礼物', fn: () => qc('.pp-ci-gift') }, { label: '插入括号（动作 / 心理）', fn: () => qc('.pp-ci-v') }, ...(pg.querySelector('.pp-ci-who') ? [{ label: '切换说话人', fn: () => qc('.pp-ci-who') }] : [])] : [];
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
+            ...bxMenu(),
             ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, ...(lineBlankNow(c) ? [{ label: '根据酒馆生成聊天记录', fn: () => pg._lineGen() }] : []), { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
@@ -2429,6 +2439,8 @@ function openChat(c) {
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
         const openP = cls => { const on = !pg.classList.contains(cls); closeAll(); if (on) { pg.classList.add(cls); inp.blur(); setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); } };
         pg.querySelector('.pp-ci-send').addEventListener('click', () => { if (inp.value.trim()) return doSend(); if (!spanel.firstChild) spanel.innerHTML = stickerPanelHTML(); openP('pp-stk-on'); });
+        pg.querySelector('.pp-bx-smile').addEventListener('click', () => { if (!spanel.firstChild) spanel.innerHTML = stickerPanelHTML(); openP('pp-stk-on'); });
+        pg.querySelector('.pp-bx-send').addEventListener('click', () => { if (inp.value.trim()) return doSend(); qc('.pp-ci-reply'); });
         spanel.addEventListener('click', e => { const b = e.target.closest('.pp-stk-i'); if (b) send({ k: 'sticker', n: +b.dataset.i, text: '表情包' }); });
         const drawGift = () => { gpanel.innerHTML = giftPanelHTML(); };
         gpanel.addEventListener('click', e => {
@@ -7419,7 +7431,7 @@ function themeApply() {
     if (!root || !D) return;
     if (!document.getElementById('pp-theme-css')) { const s = document.createElement('style'); s.id = 'pp-theme-css'; s.textContent = themeCSS(); document.head.appendChild(s); }
     THEMES.forEach(t => root.classList.remove('pp-th-' + t[0]));
-    if (S().mh) return;   // 1.6.9 用了「美化」时，主题商店的配色先不叠上去
+    if (S().mh) return;   // 1.7.0 用了「美化」时，主题商店的配色不叠到聊天页上
     const k = themeOf().cur; if (k && k !== 'def' && THEMES.some(t => t[0] === k)) root.classList.add('pp-th-' + k);
 }
 function maxIntim() { return Math.max(0, ...Object.values(D.intim || {}).map(v => +v || 0)); }
@@ -7855,16 +7867,16 @@ function lineReopen(kind, id) {
 }
 
 /* ===== 64_mh.js ===== */
-/* ---------------- 1.6.9 美化：整套换肤（仿星泡 bubble），设置 / 我的 里随时切换 ---------------- */
+/* ---------------- 1.7.0 美化：只换聊天页，1:1 仿星泡（bubble）聊天室；六种配色，设置 / 我的 里随时切换 ---------------- */
 // [键, 名字, 预览{bg 页面, room 聊天底, them 对方气泡, me 我的气泡, acc 主色}]
 const MHS = [
     ['', '默认', { bg: '#f6f6f6', room: '#b2c3d3', them: '#fff', me: '#fbe54f', acc: '#fde55b' }],
-    ['xb', '星泡蓝', { bg: '#fff', room: '#ededed', them: '#fff', me: 'linear-gradient(135deg,#6b8cf7,#5bc2f5)', acc: '#4a90e2' }],
-    ['xp', '星泡紫', { bg: '#fff', room: '#ededed', them: '#fff', me: 'linear-gradient(135deg,#8a5cf6,#b784f2)', acc: '#8e5cf0' }],
-    ['white', '白色', { bg: '#fff', room: '#f2f2f2', them: '#fff', me: '#1f1f1f', acc: '#111' }],
-    ['black', '黑色', { bg: '#111113', room: '#0c0c0d', them: '#232326', me: '#f2f2f2', acc: '#f2f2f2' }],
-    ['pink', '淡粉', { bg: '#fff', room: '#fdeff3', them: '#fff', me: '#f294b1', acc: '#f08baa' }],
-    ['green', '淡绿', { bg: '#fff', room: '#edf6f0', them: '#fff', me: '#6cbf8e', acc: '#62b985' }],
+    ['xb', '星泡蓝', { bg: '#fff', room: '#ededed', them: '#dce8f8', me: '#fff', acc: 'linear-gradient(90deg,#6b8cf7,#5bc2f5)' }],
+    ['xp', '星泡紫', { bg: '#fff', room: '#ededed', them: '#eae1fb', me: '#fff', acc: 'linear-gradient(90deg,#8a5cf6,#b784f2)' }],
+    ['white', '白色', { bg: '#fff', room: '#f2f2f2', them: '#fff', me: '#1f1f1f', acc: '#222' }],
+    ['black', '黑色', { bg: '#111113', room: '#0c0c0d', them: '#2a2a2d', me: '#f2f2f2', acc: '#ededed' }],
+    ['pink', '淡粉', { bg: '#fff', room: '#fdf0f3', them: '#fcdde7', me: '#fff', acc: 'linear-gradient(90deg,#f28cab,#f7b6ca)' }],
+    ['green', '淡绿', { bg: '#fff', room: '#eef6f1', them: '#d9f0e2', me: '#fff', acc: 'linear-gradient(90deg,#5db47e,#93d3aa)' }],
 ];
 function mhOf() { const k = S().mh || ''; return MHS.some(m => m[0] === k) ? k : ''; }
 function mhName() { return (MHS.find(m => m[0] === mhOf()) || MHS[0])[1]; }
@@ -7872,7 +7884,6 @@ function mhApply() {
     if (!root) return;
     MHS.forEach(m => { if (m[0]) root.classList.remove('pp-mh-' + m[0]); });
     const k = mhOf(); if (k) root.classList.add('pp-mh-' + k);
-    root.classList.toggle('pp-dark', !!S().dark || k === 'black');
     try { themeApply(); } catch (e) { /* ignore */ }
 }
 function mhSet(k) { const s = S(); s.mh = k || ''; saveSettings(); mhApply(); }
@@ -7885,7 +7896,7 @@ function openMhPage(after) {
         pg.classList.add('pp-gray');
         const draw = () => {
             const cur = mhOf();
-            pg.innerHTML = `${header('美化')}<div class="pp-scroll"><p class="pp-mh-tip">整个手机一起换：页面、标签栏、聊天底色、两边气泡、头像框、按钮。点一下就换，随时换回默认。</p><div class="pp-mh-grid">${MHS.map(([k, n, v]) => `<button type="button" class="pp-mh-i ${k === cur ? 'pp-on' : ''}" data-k="${k}">${mhPreview(v)}<span class="pp-mh-n">${n}${k === cur ? '<em>使用中</em>' : ''}</span></button>`).join('')}</div></div>`;
+            pg.innerHTML = `${header('美化')}<div class="pp-scroll"><p class="pp-mh-tip">只换聊天页：照星泡（bubble）的聊天室做，顶栏、头像框、ARTIST 标、两边气泡、底栏都一样。点一下就换，随时换回默认。＋、礼物、括号在聊天右上角 ⋮ 里。</p><div class="pp-mh-grid">${MHS.map(([k, n, v]) => `<button type="button" class="pp-mh-i ${k === cur ? 'pp-on' : ''}" data-k="${k}">${mhPreview(v)}<span class="pp-mh-n">${n}${k === cur ? '<em>使用中</em>' : ''}</span></button>`).join('')}</div></div>`;
             bindBack(pg);
         };
         draw();
