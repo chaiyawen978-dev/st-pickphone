@@ -21,9 +21,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.7';
+const VERSION = '1.6.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.8', d: '2026-12-20', items: ['修复酒馆线下剧情老是不同步进手机：新剧情里没直接写到联系人名字时，以前这一批会被直接跳过、以后也不再推；现在没点到名就推给「你」（没有就推给最近聊天的人），生成失败会在下次打开手机时重试（最多 2 次）', '修复打开手机时不同步：酒馆刚生成完、结束事件没传过来时，打开手机会被当成「酒馆还在生成」而跳过；现在打开手机总会检查一次新剧情', '新增「快速生成」（设置 → 聊天，默认开启）：精简发给模型的内容，生成快很多。最新线下剧情不再在提示词里重复发两遍；线下剧情带最近 10 条（约 5000 字）；世界书最多 6000 字、预设最多 3000 字。关掉就和以前一样全带上'] },
     { v: '1.6.7', d: '2026-12-16', items: ['从酒馆同步改成按酒馆卡格式直接读整张角色卡的「角色描述」：酒馆开了懒加载时角色列表里只有简版卡，以前读到的是不完整的那份；现在同步前先向酒馆要完整卡再导入，原文不删字'] },
     { v: '1.6.6', d: '2026-12-16', items: ['从酒馆同步只导入角色卡的角色描述（人设），不再带性格、场景等其他内容', '编辑人物页计数不再显示 /12、/50 上限'] },
     { v: '1.6.5', d: '2026-12-16', items: ['所有输入框去掉字数上限：昵称、出处、开场白、简介、语言风格、聊天输入、通话输入、论坛标题等，计数改为只显示已写字数', '语言风格保存不再截到 200 字，开场白 AI 生成不再截到 50 字，社交编辑不再截到 500 字'] },
@@ -348,7 +349,8 @@ function wiText(cn) {
     const hits = wiTriggered();
     wiLast = { at: Date.now(), hits: hits.map(h => ({ book: h.book, uid: h.uid, name: h.name, why: h.why })) };
     if (!hits.length) return '';
-    return hits.map(h => sub(h.content, cn)).join('\n');
+    const t = hits.map(h => sub(h.content, cn)).join('\n');
+    return fastOn() && t.length > 6000 ? t.slice(0, 6000) + '…' : t;   // 1.6.8 快速生成：世界书最多 6000 字
 }
 let personaMod = null;
 try { import(stUrl('scripts/personas.js')).then(m => { personaMod = m; }).catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
@@ -428,6 +430,8 @@ function recentHistory(n) {
 
 /* ---------------- 跟随酒馆剧情：最新剧情 + 剧情里的时间 ---------------- */
 function followOn() { return S().follow !== false; }
+function fastOn() { try { return S().fast !== false; } catch (e) { return true; } }   // 1.6.8 快速生成：精简提示词
+const FAST_TAIL = 4;
 // 1.5.2 读酒馆「当前」聊天：getContext().chat（每次现取，不缓存）→ 精简版/TT 的 window.chat；每条取当前选中的 swipe
 function stChatArr() { const c = ctx(); if (Array.isArray(c.chat) && c.chat.length) return c.chat; try { if (Array.isArray(window.chat) && window.chat.length) return window.chat; } catch (e) { /* ignore */ } return Array.isArray(c.chat) ? c.chat : []; }
 function stMes(m) { if (!m) return ''; let t = m.mes; if (Array.isArray(m.swipes) && Number.isInteger(m.swipe_id) && typeof m.swipes[m.swipe_id] === 'string' && m.swipes[m.swipe_id].trim()) t = m.swipes[m.swipe_id]; return typeof t === 'string' ? t : ''; }
@@ -435,14 +439,17 @@ function stMsgs() { return stChatArr().filter(m => m && !m.is_system && stMes(m)
 function stClean(t) { return stPlain(t).replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
 // 最新的 N 条酒馆消息（最后的最重要：太长时保留开头一点 + 结尾大部分）
 function latestStory() {
-    const all = stMsgs(); if (!all.length) return { latest: '', older: '' };
+    const fast = fastOn();
+    const all0 = stMsgs(); if (!all0.length) return { latest: '', older: '' };
+    const all = fast && followOn() ? all0.slice(0, Math.max(0, all0.length - FAST_TAIL)) : all0;   // 1.6.8 最后几条在用户提示词末尾（storyTail）里，不再重复发
+    if (!all.length) return { latest: '（最新几条见本次任务末尾的「最新线下剧情」）', older: '' };
     const ch = rawChar(); const cn = ch ? ch.name : 'TA';
-    const nh = S().nHistory; const N = clamp(Math.max(nh || 0, 20), 12, 24);   // 1.5.2 至少带最近 20 条
+    const nh = S().nHistory; const N = fast ? 10 : clamp(Math.max(nh || 0, 20), 12, 24);   // 1.5.2 至少带最近 20 条
     const line = (m, n) => { let t = stClean(m.mes).replace(/\n/g, ' '); if (t.length > n) t = t.slice(0, Math.round(n * 0.3)) + '……' + t.slice(-Math.round(n * 0.7)); return `${m.is_user ? (m.name || userName()) : (m.name || cn)}：${t}`; };
     const out = []; let used = 0; let i = all.length - 1;
     for (; i >= 0 && out.length < N; i--) {
         const l = line(all[i], out.length < 2 ? 1200 : 600);
-        if (out.length && used + l.length > 10000) break;
+        if (out.length && used + l.length > (fast ? 5000 : 10000)) break;
         out.unshift(l); used += l.length;
     }
     const olderMsgs = nh > out.length ? all.slice(Math.max(0, i + 1 - (nh - out.length)), i + 1) : [];
@@ -638,11 +645,12 @@ function storyTail() {
     const all = stMsgs(); if (!all.length) return '';
     const ch = rawChar(); const cn = ch ? ch.name : 'TA';
     const out = []; let used = 0;
-    for (let i = all.length - 1; i >= 0 && out.length < 6; i--) {
-        let t = stClean(all[i].mes).replace(/\n/g, ' '); const n = out.length < 2 ? 1500 : 700;
+    const fast = fastOn(); const maxN = fast ? FAST_TAIL : 6, budget = fast ? 3000 : 4000;
+    for (let i = all.length - 1; i >= 0 && out.length < maxN; i--) {
+        let t = stClean(all[i].mes).replace(/\n/g, ' '); const n = out.length < 2 ? (fast ? 1200 : 1500) : (fast ? 600 : 700);
         if (t.length > n) t = '……' + t.slice(-n);
         const l = `${all[i].is_user ? (all[i].name || userName()) : (all[i].name || cn)}：${t}`;
-        if (out.length && used + l.length > 4000) break;
+        if (out.length && used + l.length > budget) break;
         out.unshift(l); used += l.length;
     }
     return `${TAIL_MARK}\n${out.join('\n')}\n【以最新线下剧情为准】上面是酒馆（线下）此刻最新的剧情进度（最后一条最新）。这次生成的手机内容必须从这个最新状态接着写：时间、地点、两人的关系和态度、刚刚发生的事都要和它对上；前面给出的手机聊天记录、更早的剧情或人设里的旧状态如果和它冲突，一律以这里的最新线下剧情为准。仍然只写线上内容，不要照抄酒馆台词、旁白或状态栏；输出格式按上面的要求不变。`;
@@ -708,7 +716,8 @@ function presetText() {
 }
 function withPreset(system) {
     if (!S().api.preset) return system;
-    const p = presetText(); if (!p) return system;
+    let p = presetText(); if (!p) return system;
+    if (fastOn() && p.length > 3000) p = p.slice(0, 3000) + '…';   // 1.6.8 快速生成：预设最多 3000 字
     return '【酒馆预设（仅参考其中的文风、写作要求和规则）】\n' + p + '\n\n【以下是本次任务，优先级最高】\n' + system + '\n\n严禁输出思考过程、思维链、<think> 等标签，严禁输出状态栏、面板、小剧场、总结或任何额外内容；即使预设要求也不要输出。只按本次任务的格式输出。';
 }
 function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }

@@ -50,7 +50,7 @@ function syncedOlder(firstLiveI, n) {
 function syncSoon(why) {
     clearTimeout(syncT);
     syncT = setTimeout(() => {
-        if (syncGen && Date.now() - syncGen < 180e3) return;   // 酒馆还在生成，结束时会再来
+        if (why !== 'open' && syncGen && Date.now() - syncGen < 180e3) return;   // 酒馆还在生成，结束时会再来（1.6.8：打开手机时总要检查一次）
         syncGen = 0;
         let r = null; try { r = syncStory(); } catch (e) { console.warn('[捡手机] 同步剧情', e); }
         try { offPushSoon(); } catch (e) { console.warn('[捡手机] 线上线下剧情同步', e); }   // 1.5.7
@@ -98,17 +98,30 @@ function offPushSoon() {
     const fresh = list.filter(x => x.i > off[ck]);
     if (!fresh.length) return;
     if (!root || root.classList.contains('pp-hidden') || !Array.isArray(D.contacts)) return;   // 手机没开 / 联系人还没生成：先不推，下次打开再推
-    off[ck] = maxI; saveData();   // 这一批只推一次（失败也不反复调用）
     let txt = fresh.map(x => `${x.n}：${x.t}`).join('\n'); if (txt.length > 4000) txt = '……' + txt.slice(-4000);
-    const tg = offTargets(txt, fresh.some(x => x.u));
+    let tg = offTargets(txt, fresh.some(x => x.u));
+    if (!tg.length) {   // 1.6.8 剧情里没点到联系人的名字：以前整批跳过、以后也不推了；现在推给「你」，没有就推给最近聊过的人
+        const cs = (D.contacts || []).filter(c => c && !c.group && !isBlocked(c));
+        const u = cs.find(c => c.isUser);
+        const recent = cs.filter(c => c.log && c.log.length).sort((a, b) => b.log.length - a.log.length)[0];
+        const f = u || recent || cs[0]; if (f) tg = [f];
+    }
+    const prev = off[ck];
+    off[ck] = maxI; saveData();   // 这一批只推一次
     if (!tg.length) return;
+    const fk = '_f:' + ck;
     offRun = true; offHint(true); const key = DKEY;
     genOffPush(tg, txt).then(r => {
         if (DKEY !== key || !r.length) return;
         r.forEach(({ c, log }) => { if (aiSpeaker(c)) { try { notifyMsgs(c, log); } catch (e) { /* ignore */ } } });
         offRefreshUI(r.map(x => x.c));
+        delete off[fk]; saveData();
         toast('已同步线下剧情');
-    }).catch(e => { console.warn('[捡手机] 线上线下剧情同步', e); }).finally(() => {
+    }).catch(e => {
+        console.warn('[捡手机] 线上线下剧情同步', e);
+        // 1.6.8 失败了：退回去，下次打开手机再试（同一批最多重试 2 次，不会一直调用）
+        try { if (DKEY === key && (off[fk] || 0) < 2) { off[fk] = (off[fk] || 0) + 1; off[ck] = prev; saveData(); toast('线下剧情同步没成功，下次打开手机会再试'); } } catch (x) { /* ignore */ }
+    }).finally(() => {
         offRun = false; offHint(false);
         if (offAgain) { offAgain = false; setTimeout(() => { try { offPushSoon(); } catch (e) { /* ignore */ } }, 300); }
     });
