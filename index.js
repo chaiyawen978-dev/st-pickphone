@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.7.1', d: '2026-12-21', items: ['美化照 bubble 原版改：对方气泡改白色，翻译放在虚线下面、用主色（蓝 / 紫…）同样字号；气泡加宽，一句话不再折成好几行，字不加粗；头像缩小、细圈；ARTIST 标、名字、时间改小；顶栏 bubble ♥ + N 改小'] },
     { v: '1.7.0', d: '2026-12-21', items: ['美化重做：只换聊天页，其他页面恢复原样。聊天页 1:1 仿星泡（bubble）聊天室：两行顶栏（返回 / 名字 / 搜索 / ⋮，下面 bubble ♥ + 亲密度），圆头像框，对方名字前 ARTIST 标，对方淡色气泡、自己白色气泡，底栏只有输入框（里面笑脸）和纸飞机。输入框空着点纸飞机 = 让对方回复。＋ 功能面板、礼物、括号、切换说话人在右上角 ⋮ 里。六种配色：星泡蓝、星泡紫、白色、黑色、淡粉、淡绿'] },
     { v: '1.6.9', d: '2026-12-21', items: ['美化：整个手机一起换肤（页面、标签栏、聊天底色、两边气泡、头像框、按钮），有星泡蓝、星泡紫、白色、黑色、淡粉、淡绿六款，在 我的 →「美化」或 设置 →「美化」随时切换，也能换回默认'] },
     { v: '1.6.8', d: '2026-12-20', items: ['修复酒馆线下剧情老是不同步进手机：新剧情里没直接写到联系人名字时，以前这一批会被直接跳过、以后也不再推；现在没点到名就推给「你」（没有就推给最近聊天的人），生成失败会在下次打开手机时重试（最多 2 次）', '修复打开手机时不同步：酒馆刚生成完、结束事件没传过来时，打开手机会被当成「酒馆还在生成」而跳过；现在打开手机总会检查一次新剧情', '新增「快速生成」（设置 → 聊天，默认开启）：精简发给模型的内容，生成快很多。最新线下剧情不再在提示词里重复发两遍；线下剧情带最近 10 条（约 5000 字）；世界书最多 6000 字、预设最多 3000 字。关掉就和以前一样全带上'] },
@@ -7871,12 +7872,12 @@ function lineReopen(kind, id) {
 // [键, 名字, 预览{bg 页面, room 聊天底, them 对方气泡, me 我的气泡, acc 主色}]
 const MHS = [
     ['', '默认', { bg: '#f6f6f6', room: '#b2c3d3', them: '#fff', me: '#fbe54f', acc: '#fde55b' }],
-    ['xb', '星泡蓝', { bg: '#fff', room: '#ededed', them: '#dce8f8', me: '#fff', acc: 'linear-gradient(90deg,#6b8cf7,#5bc2f5)' }],
-    ['xp', '星泡紫', { bg: '#fff', room: '#ededed', them: '#eae1fb', me: '#fff', acc: 'linear-gradient(90deg,#8a5cf6,#b784f2)' }],
-    ['white', '白色', { bg: '#fff', room: '#f2f2f2', them: '#fff', me: '#1f1f1f', acc: '#222' }],
-    ['black', '黑色', { bg: '#111113', room: '#0c0c0d', them: '#2a2a2d', me: '#f2f2f2', acc: '#ededed' }],
-    ['pink', '淡粉', { bg: '#fff', room: '#fdf0f3', them: '#fcdde7', me: '#fff', acc: 'linear-gradient(90deg,#f28cab,#f7b6ca)' }],
-    ['green', '淡绿', { bg: '#fff', room: '#eef6f1', them: '#d9f0e2', me: '#fff', acc: 'linear-gradient(90deg,#5db47e,#93d3aa)' }],
+    ['xb', '星泡蓝', { bg: '#fff', room: '#eeeeee', them: '#fff', me: '#fff', acc: 'linear-gradient(90deg,#6b8cf7,#5bc2f5)' }],
+    ['xp', '星泡紫', { bg: '#fff', room: '#eeeeee', them: '#fff', me: '#fff', acc: 'linear-gradient(90deg,#8a5cf6,#b784f2)' }],
+    ['white', '白色', { bg: '#fff', room: '#f2f2f2', them: '#fff', me: '#fff', acc: '#222' }],
+    ['black', '黑色', { bg: '#111113', room: '#0c0c0d', them: '#232326', me: '#232326', acc: '#ededed' }],
+    ['pink', '淡粉', { bg: '#fff', room: '#fdf0f3', them: '#fff', me: '#fff', acc: 'linear-gradient(90deg,#f28cab,#f7b6ca)' }],
+    ['green', '淡绿', { bg: '#fff', room: '#eef6f1', them: '#fff', me: '#fff', acc: 'linear-gradient(90deg,#5db47e,#93d3aa)' }],
 ];
 function mhOf() { const k = S().mh || ''; return MHS.some(m => m[0] === k) ? k : ''; }
 function mhName() { return (MHS.find(m => m[0] === mhOf()) || MHS[0])[1]; }
