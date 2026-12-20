@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.6.8';
+const VERSION = '1.6.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.6.9', d: '2026-12-21', items: ['美化：整个手机一起换肤（页面、标签栏、聊天底色、两边气泡、头像框、按钮），有星泡蓝、星泡紫、白色、黑色、淡粉、淡绿六款，在 我的 →「美化」或 设置 →「美化」随时切换，也能换回默认'] },
     { v: '1.6.8', d: '2026-12-20', items: ['修复酒馆线下剧情老是不同步进手机：新剧情里没直接写到联系人名字时，以前这一批会被直接跳过、以后也不再推；现在没点到名就推给「你」（没有就推给最近聊天的人），生成失败会在下次打开手机时重试（最多 2 次）', '修复打开手机时不同步：酒馆刚生成完、结束事件没传过来时，打开手机会被当成「酒馆还在生成」而跳过；现在打开手机总会检查一次新剧情', '新增「快速生成」（设置 → 聊天，默认开启）：精简发给模型的内容，生成快很多。最新线下剧情不再在提示词里重复发两遍；线下剧情带最近 10 条（约 5000 字）；世界书最多 6000 字、预设最多 3000 字。关掉就和以前一样全带上'] },
     { v: '1.6.7', d: '2026-12-16', items: ['从酒馆同步改成按酒馆卡格式直接读整张角色卡的「角色描述」：酒馆开了懒加载时角色列表里只有简版卡，以前读到的是不完整的那份；现在同步前先向酒馆要完整卡再导入，原文不删字'] },
     { v: '1.6.6', d: '2026-12-16', items: ['从酒馆同步只导入角色卡的角色描述（人设），不再带性格、场景等其他内容', '编辑人物页计数不再显示 /12、/50 上限'] },
@@ -1776,7 +1777,7 @@ function bindTapFallback() {
 let tapSent = null;
 function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
 function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
-function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
+function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark || s.mh === 'black'); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
 function bindDrag(h) {
     if (!h) return;
@@ -1831,7 +1832,7 @@ function fit() {
     setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
-    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
+    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark || s.mh === 'black'); try { mhApply(); } catch (e) { /* ignore */ }
     try { pinchSync(); } catch (e) { /* ignore */ }
     if (s.mini) {
         root.classList.add('pp-framed');
@@ -6845,7 +6846,7 @@ function tabMe(page) {
 <div class="pp-me"><div class="pp-me-top">${avatarHTML({ owner: true, name: ch.name }, 'pp-av74')}<div class="pp-me-info"><b>${esc(ownerName())}</b><span>ID:${ownerId()} <button type="button" class="pp-ib pp-me-cp">${I.copy}</button></span></div><button type="button" class="pp-opill pp-me-gift">${giftColor()}</button><button type="button" class="pp-opill pp-me-edit">编辑资料</button></div>
 <div class="pp-stats"><div class="pp-st-go" data-t="0"><b>${(D.posts || []).length}</b><span>香香饭</span></div><div><b>${heat}</b><span>热度</span></div><div class="pp-st-go" data-t="2"><b>${(D.contacts || []).length}</b><span>粉丝</span></div><div class="pp-st-go" data-t="1"><b>${(D.extra || []).length}</b><span>关注</span></div></div>
 <button type="button" class="pp-vip"><span class="pp-crown"><svg viewBox="0 0 40 30"><path d="M3 8l9 7 8-12 8 12 9-7-3 19H6z" fill="#3a2424"/></svg></span><b>年度会员限时优惠</b><span class="pp-chev">${I.chevR}</span></button>
-<div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['wallet', '零钱', I.wallet], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['acct', '切换账号', I.addUser], ['bday', '生日提醒', I.calendar], ['fav', '收藏夹', I.star], ['theme', '主题商店', I.bg], ['ach', '成就', I.heart], ['book', 'TA的通讯录', I.book], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
+<div class="pp-grid">${[['persona', '我的人设', I.idcard], ['bg', '聊天背景', I.bg], ['wallet', '零钱', I.wallet], ['fb', '反馈建议', I.feedback], ['vf', '实名认证', I.verify], ['teen', '青少年模式', I.teen], ['sos', '紧急联系人', I.sos], ['acct', '切换账号', I.addUser], ['bday', '生日提醒', I.calendar], ['fav', '收藏夹', I.star], ['mh', '美化', I.bg], ['theme', '主题商店', I.bg], ['ach', '成就', I.heart], ['book', 'TA的通讯录', I.book], ['more', '更多', I.more]].map(([k, n, ic]) => `<button type="button" class="pp-gi" data-k="${k}">${ic}<span>${n}</span></button>`).join('')}</div><div class="pp-me-line"></div></div>`;
     page.querySelector('.pp-me-cp').addEventListener('click', e => { e.stopPropagation(); copyText(ownerId()); });
     page.querySelector('.pp-me-top .pp-av').addEventListener('click', openMyHome);
     page.querySelector('.pp-me-info b').addEventListener('click', openMyHome);
@@ -6856,7 +6857,7 @@ function tabMe(page) {
     page.querySelector('.pp-vip').addEventListener('click', () => toast('这不是你的手机，就别帮TA充会员啦'));
     page.querySelectorAll('.pp-gi').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.k;
-        ({ persona: openPersonas, bg: pickBg, wallet: openWallet, acct: openAccounts, bday: openBirthdays, more: openMore, fav: openFavorites, theme: openThemeShop, ach: openAchievements, book: openTaBook, sos: openSos, fb: openFeedback, vf: openVerify, teen: openTeen })[k]();
+        ({ persona: openPersonas, bg: pickBg, wallet: openWallet, acct: openAccounts, bday: openBirthdays, more: openMore, fav: openFavorites, theme: openThemeShop, mh: () => openMhPage(), ach: openAchievements, book: openTaBook, sos: openSos, fb: openFeedback, vf: openVerify, teen: openTeen })[k]();
     }));
 }
 function giftColor() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="4" rx="1" fill="#f0584a"/><rect x="5" y="13" width="14" height="7.5" rx="1" fill="#f0584a"/><rect x="11" y="9" width="2" height="11.5" fill="#ffc94a"/><path d="M12 9c-1-3-5-4-5-1.5S11 9 12 9zm0 0c1-3 5-4 5-1.5S13 9 12 9z" fill="#ffc94a"/></svg>'; }
@@ -7028,6 +7029,7 @@ ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
 <div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>线上线下剧情同步</span><label class="pp-switch"><input type="checkbox" class="pp-offs-t" ${s.offSync !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>快速生成（精简发给模型的内容）</span><label class="pp-switch"><input type="checkbox" class="pp-fast-t" ${s.fast !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
+<div class="pp-set-card"><button type="button" class="pp-set-link pp-mh-go">美化<span class="pp-set-v">${esc(mhName())}</span></button></div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-p6-th">主题商店<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-p6-fav">收藏夹<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-p6-ach">成就<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
 <p class="pp-note">捡手机 v${VERSION}</p></div>`;
         bindBack(pg);
@@ -7118,6 +7120,7 @@ ${memCardHTML()}
         pg.querySelector('.pp-dark-t').addEventListener('change', e => setDark(e.target.checked));
         pg.querySelector('.pp-snd-t').addEventListener('change', e => { s.sound = e.target.checked; saveSettings(); if (s.sound) ppSnd('recv'); });
         pg.querySelector('.pp-look-go').addEventListener('click', openLookPage);
+        { const g = pg.querySelector('.pp-mh-go'); if (g) g.addEventListener('click', () => openMhPage(() => { const v = pg.querySelector('.pp-mh-go .pp-set-v'); if (v) v.textContent = mhName(); const t = pg.querySelector('.pp-dark-t'); if (t) t.checked = !!S().dark; })); }
         pg.querySelector('.pp-tone-go').addEventListener('click', () => openTonePick(null, () => { pg.querySelector('.pp-tone-go .pp-set-v').textContent = toneName(gTone()); }));
         pg.querySelector('.pp-hs-go').addEventListener('click', () => openHsPick(null, () => { pg.querySelector('.pp-hs-go .pp-set-v').textContent = hsName(gHs()); }));
         pg.querySelector('.pp-pat-sfx').addEventListener('click', async () => {
@@ -7416,6 +7419,7 @@ function themeApply() {
     if (!root || !D) return;
     if (!document.getElementById('pp-theme-css')) { const s = document.createElement('style'); s.id = 'pp-theme-css'; s.textContent = themeCSS(); document.head.appendChild(s); }
     THEMES.forEach(t => root.classList.remove('pp-th-' + t[0]));
+    if (S().mh) return;   // 1.6.9 用了「美化」时，主题商店的配色先不叠上去
     const k = themeOf().cur; if (k && k !== 'def' && THEMES.some(t => t[0] === k)) root.classList.add('pp-th-' + k);
 }
 function maxIntim() { return Math.max(0, ...Object.values(D.intim || {}).map(v => +v || 0)); }
@@ -7850,6 +7854,49 @@ function lineReopen(kind, id) {
     }, 350);
 }
 
+/* ===== 64_mh.js ===== */
+/* ---------------- 1.6.9 美化：整套换肤（仿星泡 bubble），设置 / 我的 里随时切换 ---------------- */
+// [键, 名字, 预览{bg 页面, room 聊天底, them 对方气泡, me 我的气泡, acc 主色}]
+const MHS = [
+    ['', '默认', { bg: '#f6f6f6', room: '#b2c3d3', them: '#fff', me: '#fbe54f', acc: '#fde55b' }],
+    ['xb', '星泡蓝', { bg: '#fff', room: '#ededed', them: '#fff', me: 'linear-gradient(135deg,#6b8cf7,#5bc2f5)', acc: '#4a90e2' }],
+    ['xp', '星泡紫', { bg: '#fff', room: '#ededed', them: '#fff', me: 'linear-gradient(135deg,#8a5cf6,#b784f2)', acc: '#8e5cf0' }],
+    ['white', '白色', { bg: '#fff', room: '#f2f2f2', them: '#fff', me: '#1f1f1f', acc: '#111' }],
+    ['black', '黑色', { bg: '#111113', room: '#0c0c0d', them: '#232326', me: '#f2f2f2', acc: '#f2f2f2' }],
+    ['pink', '淡粉', { bg: '#fff', room: '#fdeff3', them: '#fff', me: '#f294b1', acc: '#f08baa' }],
+    ['green', '淡绿', { bg: '#fff', room: '#edf6f0', them: '#fff', me: '#6cbf8e', acc: '#62b985' }],
+];
+function mhOf() { const k = S().mh || ''; return MHS.some(m => m[0] === k) ? k : ''; }
+function mhName() { return (MHS.find(m => m[0] === mhOf()) || MHS[0])[1]; }
+function mhApply() {
+    if (!root) return;
+    MHS.forEach(m => { if (m[0]) root.classList.remove('pp-mh-' + m[0]); });
+    const k = mhOf(); if (k) root.classList.add('pp-mh-' + k);
+    root.classList.toggle('pp-dark', !!S().dark || k === 'black');
+    try { themeApply(); } catch (e) { /* ignore */ }
+}
+function mhSet(k) { const s = S(); s.mh = k || ''; saveSettings(); mhApply(); }
+function mhPreview(v) {
+    return `<span class="pp-mh-pv" style="background:${v.bg}"><i class="pp-mh-hd" style="background:${v.bg === '#111113' ? '#1b1b1e' : '#fff'}"></i><span class="pp-mh-room" style="background:${v.room}"><em class="pp-mh-l" style="background:${v.them}"></em><em class="pp-mh-r" style="background:${v.me}"></em></span><i class="pp-mh-bar" style="background:${v.acc}"></i></span>`;
+}
+function openMhPage(after) {
+    push((pg, entry) => {
+        entry.onPop = () => { if (after) after(); };
+        pg.classList.add('pp-gray');
+        const draw = () => {
+            const cur = mhOf();
+            pg.innerHTML = `${header('美化')}<div class="pp-scroll"><p class="pp-mh-tip">整个手机一起换：页面、标签栏、聊天底色、两边气泡、头像框、按钮。点一下就换，随时换回默认。</p><div class="pp-mh-grid">${MHS.map(([k, n, v]) => `<button type="button" class="pp-mh-i ${k === cur ? 'pp-on' : ''}" data-k="${k}">${mhPreview(v)}<span class="pp-mh-n">${n}${k === cur ? '<em>使用中</em>' : ''}</span></button>`).join('')}</div></div>`;
+            bindBack(pg);
+        };
+        draw();
+        pg.addEventListener('click', e => {
+            const b = e.target.closest('.pp-mh-i'); if (!b) return;
+            const k = b.dataset.k || ''; if (k === mhOf()) return;
+            mhSet(k); draw(); toast('已换成「' + mhName() + '」');
+        });
+    });
+}
+
 /* ===== 90_init.js ===== */
 /* ---------------- 入口 ---------------- */
 function addWandItem() {
@@ -7910,7 +7957,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D };
+    window.PickPhone = { _theme: k => mhSet(k), open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D };
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;
