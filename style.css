@@ -1990,14 +1990,14 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-mh-green { --bx-bg: #fff; --bx-room: #eef4f0; --bx-ink: #1d2822; --bx-them: #fff; --bx-them-ink: #1d2822; --bx-me: #fff; --bx-me-ink: #1d2822; --bx-ring: #96d0ab; --bx-b1: #55ad78; --bx-b2: #8fd0a7; --bx-bt: #fff; --bx-tr: #3f9d68; --bx-time: #9caba2; --bx-field: #f1f5f2; --bx-icon: #1d2822; --bx-plane: #8fa99a; --bx-h1: #9ed6b3; --bx-h2: #55ad78; --bx-sub: #56635b; }
 #pp-root[class*="pp-mh-"] .pp-chatpage:not(.pp-hasbg):not(.pp-dyn) { --pp-chatbg: var(--bx-room); background: var(--bx-room) !important; }
 /* 顶栏 */
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd { background: var(--bx-bg) !important; height: 52px; padding: 0 6px 0 6px; box-shadow: none !important; border: 0 !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd { background: var(--bx-bg) !important; height: 46px; margin-top: -4px; padding: 0 6px 0 6px; box-shadow: none !important; border: 0 !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd .pp-back, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd .pp-ib { color: var(--bx-icon) !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-t { font-size: 17px; font-weight: 700; color: var(--bx-ink) !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-chat-heart, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-chat-menu { display: none !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-search, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-more { display: inline-flex; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r { gap: 2px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r .pp-ib svg { width: 23px; height: 23px; stroke-width: 1.7; }
-#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub { display: flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 34px; margin-top: -1px; background: var(--bx-bg); border-radius: 0 0 14px 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); position: relative; z-index: 2; color: var(--bx-ink); padding-bottom: 4px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub { display: flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 32px; margin-top: -4px; background: var(--bx-bg); border-radius: 0 0 14px 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); position: relative; z-index: 2; color: var(--bx-ink); padding-bottom: 4px; }
 #pp-root .pp-bx-sub i { font-style: italic; font-weight: 800; font-size: 14px; letter-spacing: 0; }
 #pp-root .pp-bx-sub b { font-weight: 700; font-size: 14px; }
 #pp-root .pp-bx-heart { display: inline-flex; width: 18px; height: 18px; }
