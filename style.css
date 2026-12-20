@@ -2047,6 +2047,18 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 /* 1.7.7 聊天里显示时间：可关 */
 #pp-root.pp-notime .pp-chatpage .pp-mrow time { display: none !important; }
 #pp-root .pp-mh-tcard { margin: 0 12px 12px; }
+/* 1.7.8 名字打码 */
+#pp-root .pp-dm-m.pp-dm-bar { background: #111 !important; color: transparent !important; border-radius: 3px; padding: 0 2px; }
+#pp-root .pp-dm-m.pp-dm-blur { filter: blur(5px); }
+#pp-root.pp-dm-av .pp-av { filter: blur(6px); }
+#pp-root .pp-dm-card { padding: 14px; }
+#pp-root .pp-dm-t { font-size: 15px; font-weight: 600; color: #222; margin-bottom: 10px; }
+#pp-root .pp-dm-sub { font-size: 12.5px; color: #999; margin-top: 8px; line-height: 1.5; }
+#pp-root .pp-dm-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+#pp-root .pp-dm-chip { border: 1px solid #e3e3e3; background: #fff; color: #333; border-radius: 15px; min-height: 30px; padding: 0 12px; font-size: 13.5px; }
+#pp-root .pp-dm-chip em { font-style: normal; font-size: 11px; color: #999; margin-left: 4px; }
+#pp-root .pp-dm-chip.pp-on { background: #222; border-color: #222; color: #fff; }
+#pp-root .pp-dm-chip.pp-on em { color: #bbb; }
 
 /* ===== 夜间模式（build 自动生成） ===== */
 #pp-root.pp-dark { color: #f2f2f2 !important; }
@@ -2407,6 +2419,10 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root.pp-dark .pp-wd-play { color: #a8a8a8 !important; }
 #pp-root.pp-dark .pp-mh-i { background-color: #1c1c1e !important; background-image: none; }
 #pp-root.pp-dark .pp-mh-n { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-dm-m.pp-dm-bar { background-color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-dm-t { color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-dm-chip { background-color: #1c1c1e !important; background-image: none; color: #f2f2f2 !important; }
+#pp-root.pp-dark .pp-dm-chip.pp-on { background-color: #f2f2f2 !important; color: #111 !important; }
 #pp-root.pp-dark .pp-ft { background: #2a2620 !important; border-color: #4a3f2a !important; }
 #pp-root.pp-dark .pp-ft-h small { color: #b8a58f !important; }
 #pp-root.pp-dark .pp-ft-r em i { color: #5a5040 !important; }
