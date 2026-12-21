@@ -1999,7 +1999,7 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 /* 夜间模式：不管选哪个颜色，聊天页都是纯黑，只留主色在 ARTIST 标、翻译、头像圈 */
 #pp-root.pp-dark[class*="pp-mh-"] { --bx-tr: #8e8e93; --bx-bg: #111112; --bx-room: #000; --bx-ink: #f2f2f2; --bx-them: #1c1c1e; --bx-them-ink: #f2f2f2; --bx-me: #1c1c1e; --bx-me-ink: #f2f2f2; --bx-field: #1c1c1e; --bx-icon: #f2f2f2; --bx-time: #6e6e72; --bx-plane: #8a8a8e; --bx-sub: #aaa; }
 #pp-root.pp-dark.pp-mh-white, #pp-root.pp-dark.pp-mh-smoke, #pp-root.pp-dark.pp-mh-black { --bx-ring: #55555a; --bx-b1: #e8e8e8; --bx-b2: #b8b8b8; --bx-bt: #111; --bx-tr: #8e8e93; --bx-h1: #e6e6e6; --bx-h2: #9a9a9a; }
-#pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-bb .pp-tr, #pp-root.pp-mh-black .pp-chatpage:not([class*="pp-skin-"]) .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .12) !important; color: #8e8e93 !important; }
+#pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-bb .pp-tr, #pp-root.pp-mh-black .pp-chatpage .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .12) !important; color: #8e8e93 !important; }
 #pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-cpanel, #pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-spanel, #pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-gpanel { background: var(--bx-bg) !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage:not(.pp-hasbg):not(.pp-dyn) { --pp-chatbg: var(--bx-room); background: var(--bx-room) !important; }
 /* 顶栏 */
@@ -2024,12 +2024,12 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-mb { max-width: 72%; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--bx-ink) !important; margin: 1px 0 5px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn::before { content: 'ARTIST'; flex: none; display: inline-flex; align-items: center; height: 15px; padding: 0 6px; border-radius: 8px; background: linear-gradient(90deg, var(--bx-b1), var(--bx-b2)); color: var(--bx-bt); font-size: 8.5px; font-weight: 800; letter-spacing: .05em; }
-#pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-bb::before { display: none !important; }
-#pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-bb { font-size: 15px !important; font-weight: 400 !important; letter-spacing: 0 !important; line-height: 1.45 !important; box-shadow: none !important; padding: 9px 13px !important; min-height: 0; }
-#pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-msg.pp-l .pp-bb { background: var(--bx-them) !important; color: var(--bx-them-ink) !important; border-radius: 4px 16px 16px 16px !important; }
-#pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-msg.pp-r .pp-bb { background: var(--bx-me) !important; color: var(--bx-me-ink) !important; border-radius: 16px 4px 16px 16px !important; }
-#pp-root[class*="pp-mh-"] .pp-chatpage:not([class*="pp-skin-"]) .pp-bb .pp-tr { margin: 9px -13px 0 !important; padding: 9px 13px 0 !important; border-top: 1px dashed rgba(0, 0, 0, .12) !important; font-size: 15px !important; line-height: 1.45 !important; color: var(--bx-tr) !important; opacity: 1 !important; }
-#pp-root.pp-mh-black .pp-chatpage:not([class*="pp-skin-"]) .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .14) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb::before { display: none !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb { font-size: 15px !important; font-weight: 400 !important; letter-spacing: 0 !important; line-height: 1.45 !important; box-shadow: none !important; padding: 9px 13px !important; min-height: 0; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-bb { background: var(--bx-them) !important; color: var(--bx-them-ink) !important; border-radius: 4px 16px 16px 16px !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-bb { background: var(--bx-me) !important; color: var(--bx-me-ink) !important; border-radius: 16px 4px 16px 16px !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb .pp-tr { margin: 9px -13px 0 !important; padding: 9px 13px 0 !important; border-top: 1px dashed rgba(0, 0, 0, .12) !important; font-size: 15px !important; line-height: 1.45 !important; color: var(--bx-tr) !important; opacity: 1 !important; }
+#pp-root.pp-mh-black .pp-chatpage .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .14) !important; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-mrow { align-items: flex-end; gap: 6px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-mrow time { font-size: 11px; font-weight: 400; color: var(--bx-time) !important; padding-bottom: 1px; }
 #pp-root[class*="pp-mh-"] .pp-chatpage .pp-rd { color: var(--bx-time) !important; }

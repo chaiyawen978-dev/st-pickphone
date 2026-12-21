@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.4';
+const VERSION = '1.8.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
