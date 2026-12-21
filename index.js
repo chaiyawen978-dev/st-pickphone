@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.8.2', d: '2026-12-21', items: ['继续生成聊天记录：没解析出来会自动再试一次；还不行就在提示里显示模型回了什么'] },
     { v: '1.8.1', d: '2026-12-21', items: ['修复 1.8.0 后对方不回复：补时间只在显示时做，不再影响发消息和回复'] },
     { v: '1.8.0', d: '2026-12-21', items: ['聊天里没有时间的消息（生成的记录没写几点）也补上时间，气泡旁边不再空着'] },
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
@@ -1192,16 +1193,23 @@ async function genChat(c, more) {
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
-    const t = await llm(baseSystem(c), `写出${chatTarget(c)}
+    const ask = () => llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
-    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+    // 1.8.2 没解析出消息就自动再要一次；接着写时有 1 条也算
+    let t = '', log = [];
+    for (let k = 0; k < 2; k++) {
+        t = await ask();
+        log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+        if (log.filter(x => x.t === 'msg').length >= (more ? 1 : 2)) break;
+        try { console.warn('[捡手机] 生成聊天记录没解析出消息，原文：', t); } catch (e) { /* ignore */ }
+    }
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
-    if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
+    if (log.filter(x => x.t === 'msg').length < (more ? 1 : 2)) throw new Error('没有生成出聊天记录，请重试' + (String(t || '').trim() ? '（模型回的是：' + clip(String(t).replace(/\s+/g, ' ').trim(), 60) + '）' : '（模型回了空白，检查 API / 额度）'));
     { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
