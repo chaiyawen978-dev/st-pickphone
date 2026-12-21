@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.6';
+const VERSION = '1.8.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.8.7', d: '2026-12-21', items: ['强制回复：模型回了内容但格式不对、或者名字写错，也一律当成对方的回复显示出来，不再提示「对方没有回复」'] },
     { v: '1.8.6', d: '2026-12-21', items: ['「对方没有回复」的提示里也显示模型回了什么，方便找原因', '以后每次更新都会写进这里'] },
     { v: '1.8.5', d: '2026-12-21', items: ['美化：单独给某个人选过气泡皮肤的聊天，也换成美化的气泡（夜间黑、日间白），不再被皮肤盖住'] },
     { v: '1.8.4', d: '2026-12-21', items: ['生成聊天记录失败时，提示里显示模型回了什么'] },
@@ -1241,6 +1242,17 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     const ga = gActStrip(t, c); t = ga.text;   // 1.5.9 群操作：建群 / 角色群主设管理员
     const noResp = NR.test(t);
     let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
+    // 1.8.7 强制回复：模型回了内容却没按「名字：消息」写（或说话人写成了被当成“我”的名字），也照样当成对方的消息
+    if (!log.length && !noResp && String(t || '').trim() && !c.group) {
+        const all = parseLog(t, [], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && x.from !== '我' && x.from !== ownerName());
+        if (all.length) log = all.map(x => ({ ...x, from: c.name, me: false }));
+        else {
+            const nat = natParseOpt(c); const isNat = !!(nat && nat(c.name, false));
+            log = String(t).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^#\s*时间/.test(l) && !/^[—\-=]{2,}/.test(l) && !NR.test(l))
+                .map(l => stripNarr(l.replace(/^[^：:\[\]（）()]{1,18}?\s*[：:]\s*/, ''))).filter(Boolean).slice(0, 5)
+                .map(tx => { const x = { t: 'msg', from: c.name, me: false, k: 'text', text: tx }; if (isNat) { const sp = splitNat(tx); if (sp) { x.text = sp[0]; x.tr = sp[1]; } } return x; });
+        }
+    }
     log = gFilter(c, log);
     log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
