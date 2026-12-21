@@ -90,20 +90,37 @@ function stickerFace(t) {
 // 给没有具体时间的消息补上小时间（按最近的 #时间 行）
 function stampTimes(log) {
     let base = null;
-    return log.map((x, i) => {
-        if (x.t === 'time') { const m = String(x.text).match(/(\d{1,2})[:：](\d{2})/); base = m ? { h: +m[1] + (/下午|晚上|晚/.test(x.text) && +m[1] < 12 ? 12 : 0), m: +m[2] } : null; return x; }
+    const out = log.map((x, i) => {
+        if (x.t === 'time') { base = hmOfLine(x.text); return x; }
         if (base && !x.tm) { const mm = base.m + Math.floor(i / 3); const h = (base.h + Math.floor(mm / 60)) % 24; return { ...x, tm: String(h).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }; }
         return x;
     });
+    // 1.8.0 还是没有时间的消息（生成的记录没写 #时间 行，或时间行没写几点）：借前后最近一条的时间，实在没有就用现在的手机时间
+    let prev = '';
+    const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
+    let next = '';
+    for (let i = out.length - 1; i >= 0; i--) {
+        const x = out[i]; if (x.t === 'time') continue;
+        if (x.t === 'msg' && x.tm) { next = x.tm; continue; }
+        if (x.t === 'msg') { let tm = fill[i] || next; if (!tm) { try { tm = msgHM(); } catch (e) { tm = ''; } } if (tm) out[i] = { ...x, tm }; }
+    }
+    return out;
+}
+// 时间行里的几点：21:30 / 9:05 / 晚上9点 / 9点半
+function hmOfLine(t) {
+    t = String(t || ''); let m = t.match(/(\d{1,2})[:：](\d{2})/), h, mi;
+    if (m) { h = +m[1]; mi = +m[2]; } else { m = t.match(/(\d{1,2})\s*[点時时](半|(\d{1,2})\s*分?)?/); if (!m) return null; h = +m[1]; mi = m[2] === '半' ? 30 : m[3] ? +m[3] : 0; }
+    if (/下午|晚上|傍晚|晚/.test(t) && h < 12) h += 12;
+    return { h: h % 24, m: mi % 60 };
 }
 function openChat(c) {
     push((pg, entry) => {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c)) + lineTagHTML(c);
         pg.classList.add('pp-chatpage');
         applyChatBg(pg, c);
-        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button>` })}<div class="pp-pinbar"></div>
+        pg.innerHTML = `${header(title, { cls: 'pp-hd-chat', right: `${c.group ? '' : `<button type="button" class="pp-ib pp-chat-heart" aria-label="亲密度">${I.heart}</button>`}<button type="button" class="pp-ib pp-chat-menu" aria-label="菜单">${I.menu}</button><button type="button" class="pp-ib pp-bx-search" aria-label="搜索">${I.search}</button><button type="button" class="pp-ib pp-bx-more" aria-label="更多">${I.vdots}</button>` })}<div class="pp-bx-sub"><i>bubble</i>${c.group ? '' : '<button type="button" class="pp-bx-heart" aria-label="亲密度"><svg viewBox="0 0 24 24"><defs><linearGradient id="ppbxh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--bx-h1,#f7a8c8)"/><stop offset="1" stop-color="var(--bx-h2,#e07bb0)"/></linearGradient></defs><path fill="url(#ppbxh)" d="M12 21s-8-4.7-8-10.6A4.6 4.6 0 0 1 12 7.6a4.6 4.6 0 0 1 8 2.8C20 16.3 12 21 12 21z"/></svg></button>'}<b>+ ${c.group ? (c.members || []).length + 1 : Math.max(1, +(D.intim || {})[c.id] || 0)}</b></div><div class="pp-pinbar"></div>
 <div class="pp-chat-body ${D.fontBig ? 'pp-big' : ''}"><div class="pp-chat-inner"></div></div>
-<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button></div><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
+<div class="pp-chat-input"><div class="pp-qbar"><div class="pp-qbar-t"></div><button type="button" class="pp-ib pp-qbar-x" aria-label="取消引用">✕</button></div><div class="pp-ci-bar"><button type="button" class="pp-ib pp-cplus" aria-label="更多">${I.plus}</button>${c.group ? '' : '<button type="button" class="pp-ci-who" aria-label="切换说话人"></button>'}<div class="pp-ci-field"><textarea class="pp-ci-in" rows="1" placeholder="" enterkeyhint="enter"></textarea><button type="button" class="pp-ib pp-ci-gift" aria-label="礼物">${I.gift}</button><button type="button" class="pp-ib pp-bx-smile" aria-label="表情">${I.smile}</button></div><button type="button" class="pp-ib pp-bx-send" aria-label="发送">${I.plane}</button><button type="button" class="pp-ib pp-ci-v" aria-label="括号">${I.voiceIn}</button><button type="button" class="pp-ci-reply" aria-label="让对方回复">回复</button><button type="button" class="pp-ib pp-ci-send" aria-label="发送">${I.smile}</button></div><div class="pp-cpanel"></div><div class="pp-spanel"></div><div class="pp-gpanel"></div><div class="pp-selbar"><button type="button" class="pp-sb-x">取消</button><span class="pp-sb-n"></span><button type="button" class="pp-sb-go">导出长图</button></div></div>`;
         bindBack(pg);
         const body = pg.querySelector('.pp-chat-inner');
         const scroller = pg.querySelector('.pp-chat-body');
@@ -202,7 +219,14 @@ function openChat(c) {
             { label: '删除聊天记录', danger: true, fn: clearLog },
         ]);
         const gUpd = () => { if (pg.isConnected) { pg.querySelector('.pp-hd-t').textContent = `${c.name}(${(c.members || []).length + 1})`; upMute(); draw(); } };
+        // 1.7.0 美化（仿星泡）：顶栏 搜索 / ⋮ / 心，底栏 笑脸 / 纸飞机；＋、礼物、括号、切换说话人收进 ⋮
+        const qc = sel => { const b = pg.querySelector(sel); if (b) b.click(); };
+        pg.querySelector('.pp-bx-search').addEventListener('click', () => openChatSearch(c, jump));
+        pg.querySelector('.pp-bx-more').addEventListener('click', () => qc('.pp-chat-menu'));
+        { const hb2 = pg.querySelector('.pp-bx-heart'); if (hb2) hb2.addEventListener('click', () => openIntimacy(personById(c.id) || c)); }
+        const bxMenu = () => mhOf() ? [{ label: '＋ 功能面板', fn: () => qc('.pp-cplus') }, { label: '送礼物', fn: () => qc('.pp-ci-gift') }, { label: '插入括号（动作 / 心理）', fn: () => qc('.pp-ci-v') }, ...(pg.querySelector('.pp-ci-who') ? [{ label: '切换说话人', fn: () => qc('.pp-ci-who') }] : [])] : [];
         pg.querySelector('.pp-chat-menu').addEventListener('click', () => actionSheet([
+            ...bxMenu(),
             ...(c.group ? [{ label: '群公告', fn: () => gNotice(c) ? showNotice(c) : editNotice(c, () => { if (pg.isConnected) draw(); }) }, { label: '群成员', fn: () => openGroupMembers(c, gUpd) }, { label: '群聊设置', fn: () => openGroupSettings(c, gUpd) }] : [{ label: '查看资料', fn: () => openPerson(c.id) }, { label: '剧情线' + (lineTag(c) ? '（当前：' + lineTag(c) + '）' : ''), fn: () => openLines(c, lineReopen('chat', c.id)) }, ...(lineBlankNow(c) ? [{ label: '根据酒馆生成聊天记录', fn: () => pg._lineGen() }] : []), { label: '聊天模式', fn: () => openChatMode(c, () => { if (pg.isConnected) draw(); }) }]),
             { label: '查找聊天记录', fn: () => openChatSearch(c, jump) },
             { label: shadeOff() ? '通知栏：已关闭（点击开启）' : '通知栏：已开启（点击关闭）', fn: () => { setShadeOff(!shadeOff()); toast(shadeOff() ? '通知栏已关闭，哪里都拉不出来' : '通知栏已开启'); } },
@@ -343,6 +367,8 @@ function openChat(c) {
         const closeAll = () => { pg.classList.remove('pp-panel-on', 'pp-stk-on', 'pp-gift-on'); pg.querySelector('.pp-cplus').classList.remove('pp-rot'); };
         const openP = cls => { const on = !pg.classList.contains(cls); closeAll(); if (on) { pg.classList.add(cls); inp.blur(); setTimeout(() => { scroller.scrollTop = scroller.scrollHeight; }, 220); } };
         pg.querySelector('.pp-ci-send').addEventListener('click', () => { if (inp.value.trim()) return doSend(); if (!spanel.firstChild) spanel.innerHTML = stickerPanelHTML(); openP('pp-stk-on'); });
+        pg.querySelector('.pp-bx-smile').addEventListener('click', () => { if (!spanel.firstChild) spanel.innerHTML = stickerPanelHTML(); openP('pp-stk-on'); });
+        pg.querySelector('.pp-bx-send').addEventListener('click', () => { if (inp.value.trim()) return doSend(); qc('.pp-ci-reply'); });
         spanel.addEventListener('click', e => { const b = e.target.closest('.pp-stk-i'); if (b) send({ k: 'sticker', n: +b.dataset.i, text: '表情包' }); });
         const drawGift = () => { gpanel.innerHTML = giftPanelHTML(); };
         gpanel.addEventListener('click', e => {
