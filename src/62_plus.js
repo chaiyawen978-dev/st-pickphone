@@ -146,6 +146,7 @@ function themeApply() {
     if (!root || !D) return;
     if (!document.getElementById('pp-theme-css')) { const s = document.createElement('style'); s.id = 'pp-theme-css'; s.textContent = themeCSS(); document.head.appendChild(s); }
     THEMES.forEach(t => root.classList.remove('pp-th-' + t[0]));
+    if (S().mh) return;   // 1.7.0 用了「美化」时，主题商店的配色不叠到聊天页上
     const k = themeOf().cur; if (k && k !== 'def' && THEMES.some(t => t[0] === k)) root.classList.add('pp-th-' + k);
 }
 function maxIntim() { return Math.max(0, ...Object.values(D.intim || {}).map(v => +v || 0)); }
@@ -390,7 +391,7 @@ async function festRun() {
     const pool = D.contacts.filter(c => aiSpeaker(c) && !isBlocked(c) && !st.ids.includes(c.id) && (c.log || []).length);
     const tg = pool.filter(c => fest.length || ownerB || bdayToday(c.id)).sort((a, b) => (bdayToday(b.id) - bdayToday(a.id)) || (intimOf(b.id) - intimOf(a.id))).slice(0, 3);
     if (!tg.length) return;
-    festRunning = true; const key = DKEY;
+    festRunning = true; const key = DKEY; const gs = new Map(tg.map(c => [c, lineGuard(c)]));
     try {
         const ch = curChar() || { name: 'TA' };
         const pseudo = { group: true, name: '', members: tg.map(c => c.name) };
@@ -405,6 +406,7 @@ ${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n
         let got = 0;
         for (const c of tg) {
             const mine = log.filter(x => x.from === c.name).slice(0, 2);
+            if (!gs.get(c)()) continue;   // 1.8.8 途中切换了剧情线：不写进新线，下次再发
             st.ids.push(c.id);
             if (!mine.length) continue;
             const tm = phoneStamp(c);

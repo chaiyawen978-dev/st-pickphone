@@ -12,11 +12,19 @@ function blankData(ch) {
         createdAt: Date.now(),
     };
 }
+// 1.8.8 同一个手机同时只读一次；读的途中换了角色就读新角色的；读不出来（存储卡住）不再当成空手机，免得空数据盖掉原来的记录
+const loadQ = new Map();
 async function loadData() {
     const ch = curChar();
     const key = 'phone:' + (ch ? ch.key : '_none');
     if (D && DKEY === key) return D;
-    let d = await KV.get(key);
+    let p = loadQ.get(key);
+    if (!p) { p = KV.read(key); loadQ.set(key, p); const clr = () => { if (loadQ.get(key) === p) loadQ.delete(key); }; p.then(clr, clr); }
+    const r = await p;
+    if (D && DKEY === key) return D;
+    { const c2 = curChar(); const k2 = 'phone:' + (c2 ? c2.key : '_none'); if (k2 !== key) return loadData(); }
+    if (!r.ok) throw new Error('读取手机数据超时（浏览器存储卡住了）。为了不用空白数据盖掉原来的聊天记录，这次没有打开手机，请稍后再试');
+    let d = r.v;
     if (!d || typeof d !== 'object') d = blankData(ch);
     const b = blankData(ch);
     for (const k in b) if (d[k] === undefined) d[k] = b[k];
@@ -25,11 +33,20 @@ async function loadData() {
     return D;
 }
 let saveT = 0;
-let saveP = null;
-function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveP = { d, k }; saveT = setTimeout(flushData, 250); }
+// 1.8.8 每个手机各自排队写：切换角色 / 账号时上一部手机还没写进去的改动不会被挤掉
+const saveQ = new Map();
+function saveData() { clearTimeout(saveT); if (D && DKEY) saveQ.set(DKEY, D); saveT = setTimeout(flushData, 250); }
 // 立刻写入（切到后台 / 页面被系统回收前，低内存 WebView 会直接重载页面）
-function flushData() { clearTimeout(saveT); const p = saveP; saveP = null; if (!p || !p.d || !p.k) return; let v; try { v = JSON.parse(JSON.stringify(p.d)); } catch (e) { return; } KV.set(p.k, v); }
-try { window.addEventListener('pagehide', flushData); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
+function flushData(unload) {
+    clearTimeout(saveT); const q = [...saveQ]; saveQ.clear();
+    for (const [k, d] of q) {
+        if (!k || !d) continue;
+        let js, v; try { js = JSON.stringify(d); v = JSON.parse(js); } catch (e) { try { console.warn('[捡手机] 数据无法保存', e); } catch (x) { /* ignore */ } continue; }
+        KV.set(k, v);
+        if (unload === true) KV.unloadCopy(k, js);
+    }
+}
+try { window.addEventListener('pagehide', () => flushData(true)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
 function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }
@@ -49,6 +66,30 @@ function once(key, fn) {
     const p = (async () => { try { return await fn(); } finally { busy.delete(key); } })();
     busy.set(key, p);
     return p;
+}
+// 1.8.8 生成途中切换了剧情线 / 角色：结果不写进切过去的那条线
+function lineGuard(c) { const l0 = c ? c.line : undefined, k0 = DKEY; return () => !!c && DKEY === k0 && c.line === l0; }
+const LINE_GONE = '已切换剧情线，这次生成的内容已丢弃';
+// 1.8.8 私聊里说话人的归属：对方的名字 / 备注（你本人那条还有你的真名）= 对方；写成了别的联系人 = 不是对方（不显示，提示出来）；
+// 谁都对不上的名字（多半是模型把对方的名字写错了）= 对方
+function replyWho(c, who) {
+    const n = String(who || '').trim(); if (!c || c.group || !n) return 'unknown';
+    const al = [c.name, remarkOf(c)]; if (c.isUser) { try { al.push(userName(), realUserName()); } catch (e) { /* ignore */ } }
+    if (al.filter(Boolean).includes(n)) return 'them';
+    const others = [];
+    try { [...(D.contacts || []), ...(D.extra || [])].forEach(p => { if (p && p !== c && p.id !== c.id && !p.group) others.push(p.name, remarkOf(p)); }); } catch (e) { /* ignore */ }
+    if (!c.isUser) { try { others.push(realUserName()); } catch (e) { /* ignore */ } }
+    return others.filter(Boolean).includes(n) ? 'other' : 'unknown';
+}
+function replyAttr(c, log, skipped) {
+    if (!c || c.group) return log;
+    return log.filter(x => {
+        if (!x || x.t !== 'msg' || x.me) return true;
+        const w = replyWho(c, x.from);
+        if (w === 'other') { skipped.push(x.from); return false; }
+        if (w === 'unknown') x.from = c.name;
+        return true;
+    });
 }
 function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
 
@@ -111,6 +152,8 @@ function gActRule(c) { return c.group ? '' : `如果「${c.name}」在聊天里�
 function memLog(c) { return (c.log || []).slice(c.memCut || 0); }
 async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
+    if (!Array.isArray(c.log)) c.log = [];
+    const g0 = lineGuard(c), log0 = c.log, n0 = c.log.length;   // 1.8.8 生成期间你新发的消息不丢
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
@@ -119,13 +162,17 @@ async function genChat(c, more) {
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
+    if (!g0()) throw new Error(LINE_GONE);
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+    const skipped = []; log = replyAttr(c, log, skipped);   // 1.8.8 私聊里写成别的联系人的消息不算对方的
+    if (skipped.length) { try { console.warn('[捡手机] 这些消息的说话人对不上，没有放进聊天：', skipped, t); } catch (e) { /* ignore */ } }
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
     if (log.filter(x => x.t === 'msg').length < 2) { try { console.warn('[捡手机] 生成聊天记录没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('没有生成出聊天记录，请重试。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
     { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
-    c.log = more && c.log ? [...c.log, ...log] : log;
+    const added = !more && Array.isArray(c.log) && c.log === log0 ? c.log.slice(n0) : [];   // 1.8.8 生成期间你新发的消息接在后面，不被整段替换掉
+    c.log = more && c.log ? [...c.log, ...log] : log.concat(added);
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     if (!more) { delete c.memCut; delete c.sums; delete c.sumUpto; delete c.tsrc; }
     touchChat(c);
@@ -136,6 +183,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
+    const g0 = lineGuard(c);
     if (c.group && !gSpeakers(c).length) throw new Error('群里其他人都被禁言了，没人能说话');
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
@@ -153,22 +201,33 @@ ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    if (!g0()) throw new Error(LINE_GONE);
     // 1.3.9 拍一拍等：角色可以选择不回应（[无回应]）
     const NR = /\[\s*无回应\s*\]/;
     const ga = gActStrip(t, c); t = ga.text;   // 1.5.9 群操作：建群 / 角色群主设管理员
     const noResp = NR.test(t);
-    let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
-    // 1.8.7 强制回复：模型回了内容却没按「名字：消息」写（或说话人写成了被当成“我”的名字），也照样当成对方的消息
-    if (!log.length && !noResp && String(t || '').trim() && !c.group) {
-        const all = parseLog(t, [], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && x.from !== '我' && x.from !== ownerName());
-        if (all.length) log = all.map(x => ({ ...x, from: c.name, me: false }));
-        else {
+    const full = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+    let log = full.filter(x => x.t === 'msg' && !x.me);
+    // 1.8.8 归属校验：私聊里写成别的联系人的消息不算对方的（不显示，但会提示）；名字写错的仍算对方
+    const skipped = []; log = replyAttr(c, log, skipped);
+    // 1.8.7 强制回复 → 1.8.8 只在能确认是对方时才强制：私聊里整段回复都没写说话人（也没有写成“我”的行）才当成对方的消息；
+    // 写成“我”/机主的行无法确认是谁说的，不再算到对方头上，报错里给出模型原文
+    let why = '';
+    if (!log.length && !noResp && !skipped.length && String(t || '').trim() && !c.group) {
+        const meN = full.filter(x => x.t === 'msg' && x.me).length;
+        const META = /^(好的|好，|嗯，以下|以下|下面是|下面|这是|这里是|注[:：意]|备注[:：]|说明[:：]|提示[:：]|（注|\(注|输出[:：]|回复如下|note\b|sure\b|here\b|ok[,，]|当然)/i;
+        const lines = String(t).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^#\s*时间/.test(l) && !/^[—\-=]{2,}/.test(l) && !NR.test(l) && !/^```/.test(l));
+        const NARW = /^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i;
+        const labOf = l => { const m = l.match(/^([^：:\[\]（）()]{1,18}?)\s*[：:]\s*(\S.*)?$/); return m && m[2] ? m[1].trim() : ''; };   // 「好的，以下是回复：」这种冒号后面没内容的是说明，不算说话人
+        const labeled = lines.filter(l => { const w = labOf(l); return w && !NARW.test(w); });
+        if (meN) why = '说话人写成了“我”，没法确认是谁说的';
+        else if (!labeled.length) {
             const nat = natParseOpt(c); const isNat = !!(nat && nat(c.name, false));
-            log = String(t).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^#\s*时间/.test(l) && !/^[—\-=]{2,}/.test(l) && !NR.test(l))
-                .map(l => stripNarr(l.replace(/^[^：:\[\]（）()]{1,18}?\s*[：:]\s*/, ''))).filter(Boolean).slice(0, 5)
+            log = lines.filter(l => !labOf(l) && !META.test(l) && !/[：:]$/.test(l)).map(l => stripNarr(l)).filter(Boolean).slice(0, 5)
                 .map(tx => { const x = { t: 'msg', from: c.name, me: false, k: 'text', text: tx }; if (isNat) { const sp = splitNat(tx); if (sp) { x.text = sp[0]; x.tr = sp[1]; } } return x; });
         }
     }
+    if (skipped.length) { try { console.warn('[捡手机] 这些回复的说话人对不上，没有显示：', skipped, t); } catch (e) { /* ignore */ } if (!log.length) why = `说话人写成了「${[...new Set(skipped)].join('、')}」，不是「${c.name}」`; }
     log = gFilter(c, log);
     log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
@@ -178,7 +237,7 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     if (ga.acts.length) { gActApply(c, ga.acts); if (!log.length) return []; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
-    if (!log.length) { try { console.warn('[捡手机] 对方回复没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('对方没有回复。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
+    if (!log.length) { try { console.warn('[捡手机] 对方回复没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } const er = new Error('对方没有回复' + (why ? '（' + why + '）' : '') + '。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 120)); er.raw = t; throw er; }
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
     c.log.push(...log);
@@ -188,6 +247,7 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     saveData();
     maybeSummarize(c);   // 后台总结，不阻塞聊天
     if (wantCall) log.call = true;
+    if (skipped.length) log.skipped = [...new Set(skipped)];
     return log;
 }
 // 模型写的 [引用:前几个字] → 找到聊天里对应的那条（优先“我”的消息，从新到旧）

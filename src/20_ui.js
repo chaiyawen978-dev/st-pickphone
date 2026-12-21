@@ -17,6 +17,8 @@ const I = {
     gift: sv('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.5S11 8 12 8zM12 8c1-3 5-4 5-1.5S13 8 12 8z"/>'),
     smile: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2"/><path d="M9 9.8h.01M15 9.8h.01" stroke-width="2.6"/>'),
     voiceIn: sv('<path d="M9 4.5c-2.6 2-3.8 4.6-3.8 7.5s1.2 5.5 3.8 7.5M15 4.5c2.6 2 3.8 4.6 3.8 7.5s-1.2 5.5-3.8 7.5"/>'),
+    vdots: sv('<path d="M12 5.5h.01M12 12h.01M12 18.5h.01" stroke-width="3"/>'),
+    plane: sv('<path d="M20.5 3.5L3.5 10.5l7 2.6 2.6 7 7.4-16.6z"/><path d="M10.5 13.1l4.3-4.3"/>'),
     heart: sv('<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>'),
     heartF: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z" fill="currentColor"/></svg>',
     star: sv('<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>'),
@@ -151,7 +153,7 @@ function bindTapFallback() {
 }
 let tapSent = null;
 function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
-function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
+function relogin() { try { flushData(); llmAbortAll(); } catch (e) { /* ignore */ } D = null; DKEY = ''; toast('正在切换账号…'); safeOpen(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
 function bindDrag(h) {
@@ -207,7 +209,7 @@ function fit() {
     setVH(); try { document.documentElement.classList.toggle('pp-open-full', !root.classList.contains('pp-hidden') && !S().mini); } catch (e) { /* ignore */ }
     const w = window.innerWidth, h = window.innerHeight;
     const s = S(); const ph = root.querySelector('.pp-phone'); const bar = root.querySelector('.pp-minibar');
-    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark);
+    root.classList.toggle('pp-mini', !!s.mini); root.classList.toggle('pp-dark', !!s.dark); try { mhApply(); } catch (e) { /* ignore */ }
     try { pinchSync(); } catch (e) { /* ignore */ }
     if (s.mini) {
         root.classList.add('pp-framed');
@@ -237,7 +239,7 @@ async function open(opt) {
     try { shadeApply(); } catch (er) { /* ignore */ }
     const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
     const ch = curChar();
-    await loadData();
+    try { await loadData(); } catch (e) { try { close(); } catch (x) { /* ignore */ } throw e; }   // 1.8.8 读不出手机数据：关掉，不显示空白手机
     try { syncSoon('open'); moTick(); moSchedule(); } catch (e) { /* ignore */ }   // 1.4.3 打开手机时补上没同步的酒馆剧情
     try { await wiPreload(); } catch (e) { /* ignore */ }
     try { await stWarm(); } catch (e) { /* ignore */ }

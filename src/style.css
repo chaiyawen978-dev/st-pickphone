@@ -1966,3 +1966,99 @@ html.pp-open-full, html.pp-open-full body { overscroll-behavior: none; }
 #pp-root .pp-wd-gift { background: #fff0f4; color: #d64570; font-size: 14px; }
 #pp-root .pp-wd-tl .pp-tl-i:first-child b { color: #ff7a45; }
 #pp-root .pp-wd-bub { max-width: 82%; margin: 4px 0 4px auto; background: #ffe76b; color: #222; border-radius: 16px 4px 16px 16px; padding: 10px 14px; font-size: 15px; line-height: 1.65; word-break: break-word; }
+/* 1.6.9 美化页 */
+#pp-root .pp-mh-tip { font-size: 13px; color: #888; padding: 12px 18px 4px; line-height: 1.5; }
+#pp-root .pp-mh-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 10px 16px 24px; }
+#pp-root .pp-mh-i { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 6px 10px; border-radius: 14px; background: #fff; border: 1.5px solid transparent; }
+#pp-root .pp-mh-i.pp-on { border-color: #222; }
+#pp-root .pp-mh-pv { position: relative; display: block; width: 100%; height: 118px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); }
+#pp-root .pp-mh-hd { position: absolute; left: 0; right: 0; top: 0; height: 16px; border-radius: 0 0 6px 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); z-index: 1; }
+#pp-root .pp-mh-room { position: absolute; left: 0; right: 0; top: 0; bottom: 14px; }
+#pp-root .pp-mh-l, #pp-root .pp-mh-r { position: absolute; height: 14px; }
+#pp-root .pp-mh-l { left: 8px; top: 28px; width: 48%; border-radius: 2px 8px 8px 8px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .05); }
+#pp-root .pp-mh-r { right: 8px; top: 52px; width: 40%; border-radius: 8px 2px 8px 8px; }
+#pp-root .pp-mh-bar { position: absolute; left: 50%; bottom: 5px; width: 26px; height: 4px; margin-left: -13px; border-radius: 2px; }
+#pp-root .pp-mh-n { font-size: 13px; color: #222; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+#pp-root .pp-mh-n em { font-style: normal; font-size: 11px; color: #999; }
+/* ===== 1.7.1 美化：只换聊天页，1:1 仿 bubble 聊天室（对方白气泡，翻译在虚线下用主色） ===== */
+#pp-root .pp-bx-search, #pp-root .pp-bx-more, #pp-root .pp-bx-sub, #pp-root .pp-bx-smile, #pp-root .pp-bx-send { display: none; }
+#pp-root.pp-mh-xb { --bx-bg: #fff; --bx-room: #eeeeee; --bx-ink: #111; --bx-them: #fff; --bx-them-ink: #111; --bx-me: #fff; --bx-me-ink: #111; --bx-ring: #86aef2; --bx-b1: #6a96f2; --bx-b2: #86c6f6; --bx-bt: #fff; --bx-tr: #3a8de0; --bx-time: #9a9a9a; --bx-field: #f4f4f4; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #f7a8c8; --bx-h2: #e07bb0; --bx-sub: #555; }
+#pp-root.pp-mh-xp { --bx-bg: #fff; --bx-room: #eeeeee; --bx-ink: #111; --bx-them: #fff; --bx-them-ink: #111; --bx-me: #fff; --bx-me-ink: #111; --bx-ring: #b48af0; --bx-b1: #7c5cf2; --bx-b2: #b086f2; --bx-bt: #fff; --bx-tr: #9a66e6; --bx-time: #9a9a9a; --bx-field: #f4f4f4; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #c79bf7; --bx-h2: #f48fc8; --bx-sub: #555; }
+#pp-root.pp-mh-white { --bx-bg: #fff; --bx-room: #f2f2f2; --bx-ink: #111; --bx-them: #fff; --bx-them-ink: #111; --bx-me: #fff; --bx-me-ink: #111; --bx-ring: #cfcfcf; --bx-b1: #2a2a2a; --bx-b2: #6a6a6a; --bx-bt: #fff; --bx-tr: #777; --bx-time: #9a9a9a; --bx-field: #f4f4f4; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #d0d0d0; --bx-h2: #9a9a9a; --bx-sub: #555; }
+#pp-root.pp-mh-black { --bx-bg: #111112; --bx-room: #000; --bx-ink: #f2f2f2; --bx-them: #1c1c1e; --bx-them-ink: #f2f2f2; --bx-me: #1c1c1e; --bx-me-ink: #f2f2f2; --bx-ring: #55555a; --bx-b1: #e8e8e8; --bx-b2: #b8b8b8; --bx-bt: #111; --bx-tr: #8e8e93; --bx-time: #6e6e72; --bx-field: #1c1c1e; --bx-icon: #f2f2f2; --bx-plane: #8a8a8e; --bx-h1: #e6e6e6; --bx-h2: #9a9a9a; --bx-sub: #aaa; }
+#pp-root.pp-mh-pink { --bx-bg: #fff; --bx-room: #f8eef1; --bx-ink: #2a1f23; --bx-them: #fff; --bx-them-ink: #2a1f23; --bx-me: #fff; --bx-me-ink: #2a1f23; --bx-ring: #f2a6bd; --bx-b1: #f084a6; --bx-b2: #f6b3c8; --bx-bt: #fff; --bx-tr: #e0709a; --bx-time: #b0a0a6; --bx-field: #f7f1f3; --bx-icon: #2a1f23; --bx-plane: #b89aa5; --bx-h1: #f7a8c8; --bx-h2: #e07bb0; --bx-sub: #6a5a60; }
+#pp-root.pp-mh-green { --bx-bg: #fff; --bx-room: #eef4f0; --bx-ink: #1d2822; --bx-them: #fff; --bx-them-ink: #1d2822; --bx-me: #fff; --bx-me-ink: #1d2822; --bx-ring: #96d0ab; --bx-b1: #55ad78; --bx-b2: #8fd0a7; --bx-bt: #fff; --bx-tr: #3f9d68; --bx-time: #9caba2; --bx-field: #f1f5f2; --bx-icon: #1d2822; --bx-plane: #8fa99a; --bx-h1: #9ed6b3; --bx-h2: #55ad78; --bx-sub: #56635b; }
+#pp-root.pp-mh-haze { --bx-bg: #fff; --bx-room: #eef1f5; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #a9bccf; --bx-b1: #8aa2bd; --bx-b2: #b4c6d8; --bx-bt: #fff; --bx-tr: #6f8bab; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #b4c6d8; --bx-h2: #8aa2bd; --bx-sub: #555; }
+#pp-root.pp-mh-ouhe { --bx-bg: #fff; --bx-room: #f3eef5; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #c7b2d3; --bx-b1: #a98bbd; --bx-b2: #cbb6d8; --bx-bt: #fff; --bx-tr: #9474ab; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #cbb6d8; --bx-h2: #a98bbd; --bx-sub: #555; }
+#pp-root.pp-mh-oat { --bx-bg: #fff; --bx-room: #f4f1ec; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #d3c4ae; --bx-b1: #b9a183; --bx-b2: #d8c8b0; --bx-bt: #fff; --bx-tr: #9c8262; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #d8c8b0; --bx-h2: #b9a183; --bx-sub: #555; }
+#pp-root.pp-mh-sage { --bx-bg: #fff; --bx-room: #eef2ee; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #b2c6b1; --bx-b1: #8ea98d; --bx-b2: #b9cdb8; --bx-bt: #fff; --bx-tr: #6d8c6c; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #b9cdb8; --bx-h2: #8ea98d; --bx-sub: #555; }
+#pp-root.pp-mh-apricot { --bx-bg: #fff; --bx-room: #f8f0ea; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #eec2a5; --bx-b1: #e5a27c; --bx-b2: #f1c6a8; --bx-bt: #fff; --bx-tr: #cc845c; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #f1c6a8; --bx-h2: #e5a27c; --bx-sub: #555; }
+#pp-root.pp-mh-glacier { --bx-bg: #fff; --bx-room: #ecf5f6; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #a6d3d8; --bx-b1: #74b6bf; --bx-b2: #a8d6dc; --bx-bt: #fff; --bx-tr: #4f9aa4; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #a8d6dc; --bx-h2: #74b6bf; --bx-sub: #555; }
+#pp-root.pp-mh-bean { --bx-bg: #fff; --bx-room: #f5eeee; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #d3aeae; --bx-b1: #bf8c8c; --bx-b2: #d9b3b3; --bx-bt: #fff; --bx-tr: #a86e6e; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #d9b3b3; --bx-h2: #bf8c8c; --bx-sub: #555; }
+#pp-root.pp-mh-smoke { --bx-bg: #fff; --bx-room: #f0f0f0; --bx-ink: #222; --bx-them: #fff; --bx-them-ink: #222; --bx-me: #fff; --bx-me-ink: #222; --bx-ring: #bdbdbd; --bx-b1: #8e8e93; --bx-b2: #b8b8bd; --bx-bt: #fff; --bx-tr: #7a7a80; --bx-time: #a6a6a6; --bx-field: #f5f5f5; --bx-icon: #222; --bx-plane: #9a9a9a; --bx-h1: #b8b8bd; --bx-h2: #8e8e93; --bx-sub: #555; }
+/* 夜间模式：不管选哪个颜色，聊天页都是纯黑，只留主色在 ARTIST 标、翻译、头像圈 */
+#pp-root.pp-dark[class*="pp-mh-"] { --bx-tr: #8e8e93; --bx-bg: #111112; --bx-room: #000; --bx-ink: #f2f2f2; --bx-them: #1c1c1e; --bx-them-ink: #f2f2f2; --bx-me: #1c1c1e; --bx-me-ink: #f2f2f2; --bx-field: #1c1c1e; --bx-icon: #f2f2f2; --bx-time: #6e6e72; --bx-plane: #8a8a8e; --bx-sub: #aaa; }
+#pp-root.pp-dark.pp-mh-white, #pp-root.pp-dark.pp-mh-smoke, #pp-root.pp-dark.pp-mh-black { --bx-ring: #55555a; --bx-b1: #e8e8e8; --bx-b2: #b8b8b8; --bx-bt: #111; --bx-tr: #8e8e93; --bx-h1: #e6e6e6; --bx-h2: #9a9a9a; }
+#pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-bb .pp-tr, #pp-root.pp-mh-black .pp-chatpage .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .12) !important; color: #8e8e93 !important; }
+#pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-cpanel, #pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-spanel, #pp-root.pp-dark[class*="pp-mh-"] .pp-chatpage .pp-gpanel { background: var(--bx-bg) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage:not(.pp-hasbg):not(.pp-dyn) { --pp-chatbg: var(--bx-room); background: var(--bx-room) !important; }
+/* 顶栏 */
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd { background: var(--bx-bg) !important; height: 52px; padding: 0 6px 0 6px; box-shadow: none !important; border: 0 !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd .pp-back, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd .pp-ib { color: var(--bx-icon) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-t { font-size: 17px; font-weight: 700; color: var(--bx-ink) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-chat-heart, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-chat-menu { display: none !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-search, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-more { display: inline-flex; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r { gap: 2px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-hd-r .pp-ib svg { width: 23px; height: 23px; stroke-width: 1.7; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub { display: flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 24px; margin-top: 0; background: var(--bx-bg); border-radius: 0 0 14px 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); position: relative; z-index: 2; color: var(--bx-ink); padding: 0; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-sub > * { position: relative; top: -5px; }
+#pp-root .pp-bx-sub i { font-style: italic; font-weight: 800; font-size: 14px; letter-spacing: 0; }
+#pp-root .pp-bx-sub b { font-weight: 700; font-size: 14px; }
+#pp-root .pp-bx-heart { display: inline-flex; width: 18px; height: 18px; }
+#pp-root .pp-bx-heart svg { width: 18px; height: 18px; }
+/* 消息 */
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg { gap: 8px; padding: 0 12px 0 8px; margin-bottom: 14px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg > .pp-av { width: 42px; height: 42px; border-radius: 50% !important; border: 2px solid var(--bx-ring); box-shadow: none; margin: 2px 0 0; font-size: 16px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg > .pp-av img { border-radius: 50%; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-mb { max-width: calc(92% - 58px); }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-mb { max-width: 72%; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--bx-ink) !important; margin: 1px 0 5px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-mn::before { content: 'ARTIST'; flex: none; display: inline-flex; align-items: center; height: 15px; padding: 0 6px; border-radius: 8px; background: linear-gradient(90deg, var(--bx-b1), var(--bx-b2)); color: var(--bx-bt); font-size: 8.5px; font-weight: 800; letter-spacing: .05em; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb::before { display: none !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb { font-size: 15px !important; font-weight: 400 !important; letter-spacing: 0 !important; line-height: 1.45 !important; box-shadow: none !important; padding: 9px 13px !important; min-height: 0; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-l .pp-bb { background: var(--bx-them) !important; color: var(--bx-them-ink) !important; border-radius: 4px 16px 16px 16px !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-msg.pp-r .pp-bb { background: var(--bx-me) !important; color: var(--bx-me-ink) !important; border-radius: 16px 4px 16px 16px !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bb .pp-tr { margin: 9px -13px 0 !important; padding: 9px 13px 0 !important; border-top: 1px dashed rgba(0, 0, 0, .12) !important; font-size: 15px !important; line-height: 1.45 !important; color: var(--bx-tr) !important; opacity: 1 !important; }
+#pp-root.pp-mh-black .pp-chatpage .pp-bb .pp-tr { border-top-color: rgba(255, 255, 255, .14) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-mrow { align-items: flex-end; gap: 6px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-mrow time { font-size: 11px; font-weight: 400; color: var(--bx-time) !important; padding-bottom: 1px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-rd { color: var(--bx-time) !important; }
+/* 底栏：输入框（里面笑脸）+ 纸飞机 */
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-chat-input { background: var(--bx-bg) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-bar { gap: 8px; padding: 9px 10px 9px 12px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-cplus, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-who, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-gift, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-v, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-reply, #pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-send { display: none !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-field { background: var(--bx-field) !important; border-radius: 22px; min-height: 42px; padding: 0 6px 0 16px; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-ci-field textarea.pp-ci-in { color: var(--bx-ink) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-smile { display: inline-flex; color: var(--bx-icon) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-smile svg { width: 25px !important; height: 25px !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-send { display: inline-flex; color: var(--bx-plane) !important; }
+#pp-root[class*="pp-mh-"] .pp-chatpage .pp-bx-send svg { width: 26px !important; height: 26px !important; stroke-width: 1.4; }
+#pp-root.pp-mh-black .pp-chatpage .pp-cpanel, #pp-root.pp-mh-black .pp-chatpage .pp-spanel, #pp-root.pp-mh-black .pp-chatpage .pp-gpanel { background: var(--bx-bg) !important; }
+/* 1.7.7 聊天里显示时间：可关 */
+#pp-root.pp-notime .pp-chatpage .pp-mrow time { display: none !important; }
+#pp-root .pp-mh-tcard { margin: 0 12px 12px; }
+/* 1.7.8 名字打码 */
+#pp-root .pp-dm-m.pp-dm-bar { background: #111 !important; color: transparent !important; border-radius: 3px; padding: 0 2px; }
+#pp-root .pp-dm-m.pp-dm-blur { filter: blur(5px); }
+#pp-root.pp-dm-av .pp-av { filter: blur(6px); }
+#pp-root .pp-dm-card { padding: 14px; }
+#pp-root .pp-dm-t { font-size: 15px; font-weight: 600; color: #222; margin-bottom: 10px; }
+#pp-root .pp-dm-sub { font-size: 12.5px; color: #999; margin-top: 8px; line-height: 1.5; }
+#pp-root .pp-dm-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+#pp-root .pp-dm-chip { border: 1px solid #e3e3e3; background: #fff; color: #333; border-radius: 15px; min-height: 30px; padding: 0 12px; font-size: 13.5px; }
+#pp-root .pp-dm-chip em { font-style: normal; font-size: 11px; color: #999; margin-left: 4px; }
+#pp-root .pp-dm-chip.pp-on { background: #222; border-color: #222; color: #fff; }
+#pp-root .pp-dm-chip.pp-on em { color: #bbb; }
+
+/* 1.8.8 选项很多（长按消息菜单）或横屏时，底部菜单不超出屏幕，可以上下滑；放得下时外观不变 */
+#pp-root .pp-sheet { max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }

@@ -45,14 +45,16 @@ function bindChatX(pg, c, h) {
     const reroll = () => once('reply:' + c.id, async () => {
         if (!rrOk(c)) return;
         const r = c.rr; r.vers[r.i] = jclone(c.log.slice(r.at));
-        const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
+        if (busy.has('chat:' + c.id)) { toast('正在生成聊天记录，等生成完再重回'); return; }   // 1.8.8
+        const keep = c.log; const tmp = c.log = c.log.slice(0, r.at), n0 = tmp.length; h.draw();
         const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');   // genReply 里已经按剧情时间盖好时间（可能插了新的时间条）
             if (!out.length) throw new Error('对方这次没有回应，保留原来的回复');
+            if (out.skipped && out.skipped.length) toast(`有消息的说话人写成了「${out.skipped.join('、')}」，不是对方，没有显示`);
             r.at = c.log.length - out.length;
             r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
-        } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
+        } catch (e) { toast(e.message); if (c.log === tmp) c.log = keep.concat(tmp.slice(n0)); c.rr = r; chatLast(c); }   // 1.8.8 失败恢复原来的回复，生成期间新发的消息也保留
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
     pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };

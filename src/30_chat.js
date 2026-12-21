@@ -96,20 +96,6 @@ function stampTimes(log) {
         return x;
     });
 }
-// 1.8.1 只在显示时补：还是没有时间的消息借前后最近一条的时间，实在没有就用现在的手机时间（不改聊天记录，不影响回复）
-function showTimes(log) {
-    const out = stampTimes(log);
-    let prev = ''; const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
-    let next = '', now = null;
-    for (let i = out.length - 1; i >= 0; i--) {
-        const x = out[i]; if (x.t !== 'msg') continue;
-        if (x.tm) { next = x.tm; continue; }
-        let tm = fill[i] || next;
-        if (!tm) { if (now == null) { try { now = msgHM() || ''; } catch (e) { now = ''; } } tm = now; }
-        if (tm) out[i] = { ...x, tm };
-    }
-    return out;
-}
 function openChat(c) {
     push((pg, entry) => {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c)) + lineTagHTML(c);
@@ -133,7 +119,7 @@ function openChat(c) {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
             const read = readOn(c);
-            body.innerHTML = intro() + showTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
+            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
             // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
@@ -179,6 +165,7 @@ function openChat(c) {
         load();
         // 1.6.4 空白剧情线：根据酒馆当前剧情生成这条线的聊天记录
         pg._lineGen = () => {
+            if (busy.has('reply:' + c.id)) { toast('对方正在回复，等回复完再生成'); return; }
             if (!stMsgs().length) return toast('酒馆当前聊天是空的，没有剧情可以参考');
             if (!lineBlankNow(c)) return toast('这条线已经有聊天记录了，可以用「继续生成聊天记录」');
             body.innerHTML = intro() + skeleton('chat');
@@ -189,18 +176,20 @@ function openChat(c) {
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
         // 最后一段是自动生成的记录时，仍可只重新生成最后一段（之前的记录保留）
-        const regen = more => once('chat:' + c.id, async () => {
+        const regen = more => { if (busy.has('reply:' + c.id)) { toast('对方正在回复，等回复完再生成'); return Promise.resolve(); } return regen0(more); };   // 1.8.8 回复和重新生成不同时进行
+        const regen0 = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
             const cut = more ? -1 : regenFrom(c);
             const keep = c.log;
             if (!more) c.log = keep.slice(0, cut);
+            const tmp = c.log, n0 = (tmp || []).length;
             const tip = el(`<div class="pp-gen-tip">${more ? '正在续写聊天记录…' : '正在重新生成最后一段…'}</div>`);
             if (more || c.log.length) { if (!more) draw(); body.appendChild(tip); } else body.innerHTML = intro() + skeleton('chat');
             scroller.scrollTop = scroller.scrollHeight;
             try {
                 if (!more && c.log.length) await genChat(c, true); else await genChat(c, more);
                 if (!more) toast(cut > 0 ? '已重新生成最后一段，之前的聊天记录都保留着' : '已重新生成');
-            } catch (e) { if (!more) c.log = keep; toast(e.message); }
+            } catch (e) { if (!more && c.log === tmp) c.log = keep.concat(tmp.slice(n0)); toast(e.message); }   // 1.8.8 失败恢复原来的记录，生成期间新发的消息也保留
             tip.remove(); draw(); refreshTab();
         });
         const clearLog = async () => {
@@ -287,11 +276,13 @@ function openChat(c) {
         };
         const askReply = async (hint, quiet) => {
             if (manual()) return;
+            if (busy.has('chat:' + c.id)) { toast('正在生成聊天记录，等生成完再让对方回复'); return; }   // 1.8.8 不和重新生成 / 续写同时进行
             if (isBlocked(c)) { draw(); return; }   // 1.4.0 黑名单：不再收到TA的消息
             const typing = el(!quiet && typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             let r = null;
             try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && (r.length || r.call) && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
             catch (e) { toast(e.message); }
+            if (r && r.skipped && r.skipped.length) toast(`有消息的说话人写成了「${r.skipped.join('、')}」，不是对方，没有显示`);   // 1.8.8 不静默丢掉
             typing.remove(); draw(); saveData();
             if (r && r.length) {
                 if (!isMuted(c) && viewingChat(c.id)) ppSnd('recv', c);

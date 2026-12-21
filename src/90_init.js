@@ -18,6 +18,8 @@ function addSettingsPanel() {
 function onCharChanged() {
     const ch = curChar(); const key = 'phone:' + (ch ? ch.key : '_none');
     if (key === DKEY) return;
+    try { flushData(); } catch (e) { /* ignore */ }   // 1.8.8 先把上一部手机没写完的改动写进去
+    try { llmAbortAll(); } catch (e) { /* ignore */ }  // 1.8.8 上一个角色还在进行的请求直接中止（结果本来也会丢弃）
     D = null; DKEY = '';
     if (root && !root.classList.contains('pp-hidden')) safeOpen();
 }
@@ -57,7 +59,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D };
+    window.PickPhone = { _theme: k => mhSet(k), open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D, _t: () => ({ parseJSON, sseParser, withTimeout, llm, llmJSON, llmCtl, KV, loadData, saveData, flushData, genChat, genReply, summarize, lineInit, lineSwitch, findChat, replyWho, dkey: () => DKEY, busy }) };   // _t：测试用（tests/t188.js）
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;

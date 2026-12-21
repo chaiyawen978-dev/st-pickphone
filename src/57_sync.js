@@ -128,6 +128,7 @@ function offPushSoon() {
 }
 async function genOffPush(tg, txt) {
     const ch = curChar() || { name: 'TA' };
+    const gs = new Map(tg.map(c => [c, lineGuard(c)]));   // 1.8.8 生成途中切换了剧情线的人：这批消息不写进新线
     const parts = tg.map(c => {
         const ai = aiSpeaker(c);
         const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, ai ? { noMe: true } : undefined) || langFallback();
@@ -151,6 +152,7 @@ ${LOG_FORMAT}`, 1400, modelOf(tg[0]));
     if (!Object.keys(segs).length && tg.length === 1) segs[tg[0].name] = String(t || '').split('\n');
     const out = [];
     tg.forEach(c => {
+        if (!gs.get(c)()) return;
         const k = Object.keys(segs).find(n => n === c.name || n.includes(c.name) || c.name.includes(n)); if (!k) return;
         const ai = aiSpeaker(c);
         let log = parseLog(segs[k].join('\n'), [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && (ai ? !x.me : x.me) && x.k !== 'voice' && x.k !== 'recall' && TAGK.indexOf(x.k) < 0);
