@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.7.9';
+const VERSION = '1.8.0';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.8.0', d: '2026-12-21', items: ['聊天里没有时间的消息（生成的记录没写几点）也补上时间，气泡旁边不再空着'] },
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
     { v: '1.7.8', d: '2026-12-21', items: ['新增「我的 → 名字打码」：点选要打码的人（机主、你、联系人），只有选中的才打码；可换成 char / user、A / B / C、方块、星号、保留首字、黑条、模糊；头像也能模糊。只改显示，聊天记录不变'] },
     { v: '1.7.7', d: '2026-12-21', items: ['美化页新增开关：聊天里显示时间（可关）'] },
@@ -2188,11 +2189,28 @@ function stickerFace(t) {
 // 给没有具体时间的消息补上小时间（按最近的 #时间 行）
 function stampTimes(log) {
     let base = null;
-    return log.map((x, i) => {
-        if (x.t === 'time') { const m = String(x.text).match(/(\d{1,2})[:：](\d{2})/); base = m ? { h: +m[1] + (/下午|晚上|晚/.test(x.text) && +m[1] < 12 ? 12 : 0), m: +m[2] } : null; return x; }
+    const out = log.map((x, i) => {
+        if (x.t === 'time') { base = hmOfLine(x.text); return x; }
         if (base && !x.tm) { const mm = base.m + Math.floor(i / 3); const h = (base.h + Math.floor(mm / 60)) % 24; return { ...x, tm: String(h).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }; }
         return x;
     });
+    // 1.8.0 还是没有时间的消息（生成的记录没写 #时间 行，或时间行没写几点）：借前后最近一条的时间，实在没有就用现在的手机时间
+    let prev = '';
+    const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
+    let next = '';
+    for (let i = out.length - 1; i >= 0; i--) {
+        const x = out[i]; if (x.t === 'time') continue;
+        if (x.t === 'msg' && x.tm) { next = x.tm; continue; }
+        if (x.t === 'msg') { let tm = fill[i] || next; if (!tm) { try { tm = msgHM(); } catch (e) { tm = ''; } } if (tm) out[i] = { ...x, tm }; }
+    }
+    return out;
+}
+// 时间行里的几点：21:30 / 9:05 / 晚上9点 / 9点半
+function hmOfLine(t) {
+    t = String(t || ''); let m = t.match(/(\d{1,2})[:：](\d{2})/), h, mi;
+    if (m) { h = +m[1]; mi = +m[2]; } else { m = t.match(/(\d{1,2})\s*[点時时](半|(\d{1,2})\s*分?)?/); if (!m) return null; h = +m[1]; mi = m[2] === '半' ? 30 : m[3] ? +m[3] : 0; }
+    if (/下午|晚上|傍晚|晚/.test(t) && h < 12) h += 12;
+    return { h: h % 24, m: mi % 60 };
 }
 function openChat(c) {
     push((pg, entry) => {
