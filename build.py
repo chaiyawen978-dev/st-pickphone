@@ -19,6 +19,14 @@ RESCUE = r'''var ppRescue = function (e) {
 };
 '''
 js = sorted(glob.glob(os.path.join(d, 'src', '*.js')))
+# 1.8.8 所有模块拼在同一个作用域里：同名的顶层函数 / 变量会互相覆盖或直接报错，构建前先查出来
+import re
+seen = {}
+for p in js:
+    for m in re.finditer(r'^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)', open(p, encoding='utf-8').read(), re.M):
+        n = m.group(1) or m.group(2)
+        if n in seen: raise SystemExit('重复定义：%s（%s 和 %s）' % (n, seen[n], os.path.basename(p)))
+        seen[n] = os.path.basename(p)
 with open(os.path.join(d, 'index.js'), 'w', encoding='utf-8') as f:
     f.write('// 捡手机 · SillyTavern 扩展（由 build.py 生成，改 src/ 里的文件）\n(function () {\n\'use strict\';\n' + RESCUE + 'try {\n')
     for p in js:

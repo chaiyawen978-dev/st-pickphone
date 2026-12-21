@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.7';
+const VERSION = '1.8.8';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
     { v: '1.8.7', d: '2026-12-21', items: ['强制回复：模型回了内容但格式不对、或者名字写错，也一律当成对方的回复显示出来，不再提示「对方没有回复」'] },
     { v: '1.8.6', d: '2026-12-21', items: ['「对方没有回复」的提示里也显示模型回了什么，方便找原因', '以后每次更新都会写进这里'] },
     { v: '1.8.5', d: '2026-12-21', items: ['美化：单独给某个人选过气泡皮肤的聊天，也换成美化的气泡（夜间黑、日间白），不再被皮肤盖住'] },
@@ -318,41 +319,101 @@ const saveSettings = () => {
 };
 
 /* ---------------- 存储（IndexedDB，失败退回 localStorage） ---------------- */
+// 1.8.8 存储可靠性：
+// - 分清「确实没有数据」和「读不出来（IndexedDB 卡住 / 超时）」：读不出来时这个 key 不再往 IndexedDB 写，免得空手机盖掉原来的记录
+// - IndexedDB 写失败才写 localStorage 备份，并记下时间（pp:ts:key）；带时间的备份比 IndexedDB 新，下次读时优先用它，IndexedDB 写成功后删掉
+// - 打开 IndexedDB 超时后不再整个会话放弃，过一会儿可以再试；写入也有超时，不会一直挂着
+// - 旧版留下的 localStorage 备份（没有时间）照旧：IndexedDB 有数据时以 IndexedDB 为准，不删除
 const KV = {
-    db: null, bad: false, mem: {},   // IndexedDB 不可用 / 卡住 → localStorage → 内存
-    open() {
+    db: null, bad: false, badAt: 0, hard: false, opening: null, mem: {}, trust: new Set(), untrusted: new Set(), warned: false,
+    open(ms) {
         if (this.db) return Promise.resolve(this.db);
-        if (this.bad) return Promise.reject(new Error('no idb'));
-        return new Promise((res, rej) => {
-            const fail = e => { this.bad = true; clearTimeout(to); rej(e || new Error('idb')); };
-            const to = setTimeout(() => fail(new Error('idb timeout')), 3000);
+        if (this.bad && (this.hard || Date.now() - this.badAt < 30000)) return Promise.reject(new Error('no idb'));
+        if (this.opening) return this.opening;
+        const p = new Promise((res, rej) => {
+            let done = false;
+            const fail = (e, hard) => { if (done) return; done = true; this.bad = true; this.badAt = Date.now(); if (hard) this.hard = true; clearTimeout(to); rej(e || new Error('idb')); };
+            const to = setTimeout(() => fail(new Error('idb timeout')), ms || 3000);
             try {
-                if (!window.indexedDB) return fail(new Error('no idb'));
+                if (!window.indexedDB) return fail(new Error('no idb'), true);
                 const r = indexedDB.open('st_pickphone', 1);
                 r.onupgradeneeded = () => r.result.createObjectStore('kv');
-                r.onsuccess = () => { clearTimeout(to); this.db = r.result; res(this.db); };
-                r.onerror = () => fail(r.error);
+                r.onsuccess = () => {
+                    const db = r.result; this.db = db; this.bad = false;
+                    try { db.onclose = () => { if (this.db === db) this.db = null; }; db.onversionchange = () => { try { db.close(); } catch (e) { /* ignore */ } if (this.db === db) this.db = null; }; } catch (e) { /* ignore */ }
+                    if (done) return; done = true; clearTimeout(to); res(db);   // 超时后才打开的：留着给下次用
+                };
+                r.onerror = () => fail(r.error, true);
                 r.onblocked = () => fail(new Error('idb blocked'));
-            } catch (e) { fail(e); }
+            } catch (e) { fail(e, true); }
         });
+        this.opening = p;
+        const clr = () => { if (this.opening === p) this.opening = null; };
+        p.then(clr, clr);
+        return p;
     },
-    async get(k) {
-        try {
-            const db = await this.open();
-            const v = await new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('idb slow')), 4000); const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { clearTimeout(to); res(q.result); }; q.onerror = () => { clearTimeout(to); rej(q.error); }; });
-            if (v === undefined) { try { const l = localStorage.getItem('pp:' + k); if (l) return JSON.parse(l); } catch (e2) { /* ignore */ } return this.mem[k]; }
-            return v;
-        } catch (e) { try { const v = localStorage.getItem('pp:' + k); if (v) return JSON.parse(v); } catch (e2) { /* ignore */ } return this.mem[k]; }
+    _idb(mode, fn, ms) {
+        // 数据库已打开时同步开始事务（页面被关掉 / 切后台时，事务要在这一刻就建好才写得进去）
+        const run = db => new Promise((res, rej) => {
+            const to = setTimeout(() => rej(new Error('idb slow')), ms || 4000);
+            let t; try { t = db.transaction('kv', mode); } catch (e) { clearTimeout(to); if (this.db === db) this.db = null; return rej(e); }
+            const q = fn(t.objectStore('kv'));
+            t.oncomplete = () => { clearTimeout(to); res(q ? q.result : undefined); };
+            t.onerror = t.onabort = () => { clearTimeout(to); rej(t.error || (q && q.error) || new Error('idb abort')); };
+        });
+        return this.db ? run(this.db) : this.open(ms > 4000 ? 8000 : 3000).then(run);
     },
+    _lsGet(k) { try { const l = localStorage.getItem('pp:' + k); if (l) return { v: JSON.parse(l), ts: +localStorage.getItem('pp:ts:' + k) || 0 }; } catch (e) { /* ignore */ } return null; },
+    _lsSet(k, v, stamp, quiet) {
+        try { localStorage.removeItem('pp:ts:' + k); } catch (e) { /* ignore */ }   // 先去掉时间：数据没写成功时不能让旧备份冒充新的
+        try { localStorage.setItem('pp:' + k, JSON.stringify(v)); if (stamp) localStorage.setItem('pp:ts:' + k, String(Date.now())); return true; }
+        catch (e) {
+            if (quiet) return false;
+            try { console.warn('[捡手机] 本地备份写入失败', e); } catch (x) { /* ignore */ }
+            if (!this.warned) { this.warned = true; try { if (typeof toast === 'function' && root) toast('浏览器存储空间不足，这次的改动可能没保存下来'); } catch (x) { /* ignore */ } }
+            return false;
+        }
+    },
+    // 页面被关掉 / 刷新时：IndexedDB 的事务可能来不及写完，同步留一份带时间的本地备份（只给读过 IndexedDB 的 key，太大的不留，免得占满 localStorage）
+    unloadCopy(k, json) {
+        if (!this.trust.has(k) || this.untrusted.has(k) || !json || json.length > 1500000) return;
+        try { localStorage.removeItem('pp:ts:' + k); localStorage.setItem('pp:' + k, json); localStorage.setItem('pp:ts:' + k, String(Date.now())); } catch (e) { /* 放不下就算了，IndexedDB 那份照常 */ }
+    },
+    // 读：{ ok, v }。ok=false = 读不出来（不知道原来有没有数据）
+    async read(k) {
+        const l = this._lsGet(k);
+        if (l && l.ts) { this.trust.add(k); this.untrusted.delete(k); return { ok: true, v: l.v, from: 'ls' }; }
+        for (const ms of [4000, 8000]) {
+            try {
+                const v = await this._idb('readonly', st => st.get(k), ms);
+                this.trust.add(k); this.untrusted.delete(k);
+                if (v !== undefined) return { ok: true, v };
+                if (l) return { ok: true, v: l.v, from: 'ls' };
+                return { ok: true, v: this.mem[k] };
+            } catch (e) {
+                if (this.hard || !window.indexedDB) break;
+                this.bad = false;   // 超时 / 卡住：再试一次（等得更久）
+            }
+        }
+        // IndexedDB 用不了：和以前一样用 localStorage / 内存；这次不往 IndexedDB 写这个 key
+        this.untrusted.add(k);
+        if (l) return { ok: true, v: l.v, from: 'ls' };
+        if (this.mem[k] !== undefined) return { ok: true, v: this.mem[k] };
+        if (this.hard || !window.indexedDB) return { ok: true, v: undefined };   // 根本没有 IndexedDB：本来就只存在 localStorage
+        return { ok: false, v: undefined };
+    },
+    async get(k) { return (await this.read(k)).v; },
     async set(k, v) {
+        if (this.untrusted.has(k)) { this.mem[k] = v; this._lsSet(k, v, false); return; }
         try {
-            const db = await this.open();
-            await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
-        } catch (e) { this.mem[k] = v; try { localStorage.setItem('pp:' + k, JSON.stringify(v)); } catch (e2) { /* ignore */ } }
+            await this._idb('readwrite', st => { st.put(v, k); return null; }, 8000);
+            delete this.mem[k];
+            try { if (localStorage.getItem('pp:ts:' + k)) { localStorage.removeItem('pp:' + k); localStorage.removeItem('pp:ts:' + k); } } catch (e) { /* ignore */ }
+        } catch (e) { this.mem[k] = v; this._lsSet(k, v, this.trust.has(k)); }
     },
     async del(k) {
-        try { const db = await this.open(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ }
-        delete this.mem[k]; try { localStorage.removeItem('pp:' + k); } catch (e) { /* ignore */ }
+        try { await this._idb('readwrite', st => { st.delete(k); return null; }, 8000); } catch (e) { /* ignore */ }
+        delete this.mem[k]; try { localStorage.removeItem('pp:' + k); localStorage.removeItem('pp:ts:' + k); } catch (e) { /* ignore */ }
     },
 };
 
@@ -777,19 +838,62 @@ async function quietly(fn) {
     try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
 }
 const LLM_TIMEOUT = 150000;
-function withTimeout(p, ms) {
-    let t; const to = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')), ms); });
+// 1.8.8 超时后真的中止请求（自定义 API 用 AbortController），不再在后台继续跑、占着连接
+function withTimeout(p, ms, onTimeout) {
+    let t; const to = new Promise((_, rej) => { t = setTimeout(() => { rej(new Error('生成超时（' + Math.round(ms / 1000) + ' 秒没有返回）。点重试；一直超时可在 我的→更多 换自定义 API 或调小每段消息数')); if (onTimeout) { try { onTimeout(); } catch (e) { /* ignore */ } } }, ms); });
     return Promise.race([p, to]).finally(() => clearTimeout(t));
 }
+// 1.8.8 正在进行的自定义 API 请求：切换角色 / 账号时一起中止（酒馆自带的生成没法中止，只丢弃结果）
+const llmCtl = new Set();
+function llmAbortAll() { const l = [...llmCtl]; llmCtl.clear(); l.forEach(c => { try { c.abort(); } catch (e) { /* ignore */ } }); }
 async function llm(system, user, maxTokens = 3000, ov) {
     // 1.6.3 生成途中切换了角色 / 账号：结果丢掉，不写进新手机的数据（以前会把旧角色的内容写进新手机）
     const k0 = typeof DKEY === 'string' ? DKEY : '';
-    const r = await withTimeout(llmInner(system, user, maxTokens, ov), LLM_TIMEOUT);
-    if (k0 && DKEY !== k0) throw new Error('已切换角色 / 账号，这次生成的内容已丢弃');
-    return r;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    if (ac) llmCtl.add(ac);
+    try {
+        const r = await withTimeout(llmInner(system, user, maxTokens, ov, ac ? ac.signal : null), (typeof window.__ppTimeout === 'number' && window.__ppTimeout > 0) ? window.__ppTimeout : LLM_TIMEOUT, () => { if (ac) { llmCtl.delete(ac); try { ac.abort(); } catch (e) { /* ignore */ } } });
+        if (k0 && DKEY !== k0) throw new Error('已切换角色 / 账号，这次生成的内容已丢弃');
+        return r;
+    } catch (e) {
+        if (k0 && DKEY !== k0) throw new Error('已切换角色 / 账号，这次生成的内容已丢弃');
+        if (e && e.name === 'AbortError') throw new Error('请求已取消');
+        throw e;
+    } finally { if (ac) llmCtl.delete(ac); }
+}
+// 1.8.8 SSE 流式解析：按行拼，跨数据块的行 / 事件、\r\n、多行 data、最后一段没有换行、[DONE]、出错事件都能处理
+function sseParser() {
+    let buf = '', acc = '', fin = false, err = '', pend = [];
+    const take = d => {
+        if (d === '[DONE]') { fin = true; return true; }
+        let j; try { j = JSON.parse(d); } catch (e) { return false; }
+        if (j && j.error) { const er = j.error; err = String((er && (er.message || er.type)) || (typeof er === 'string' ? er : JSON.stringify(er))); return true; }
+        const ch0 = j && Array.isArray(j.choices) ? j.choices[0] : null;
+        if (ch0) {
+            const dl = ch0.delta || {};
+            acc += (typeof dl.content === 'string' ? dl.content : '') || (typeof ch0.text === 'string' ? ch0.text : '') || (ch0.message && typeof ch0.message.content === 'string' ? ch0.message.content : '');
+        }
+        return true;
+    };
+    const flushEv = () => { if (pend.length) { const d = pend.join('\n'); pend = []; take(d); } };
+    const line = ln => {
+        if (fin) return;
+        const L = ln.replace(/\r$/, '');
+        if (!L.trim()) { flushEv(); return; }   // 空行 = 一个事件结束
+        if (!/^data:/.test(L)) return;          // event: / id: / retry: / 注释（: keep-alive）
+        const d = L.slice(5).replace(/^ /, '');
+        if (!pend.length && take(d.trim())) return;   // 常见：一行一个完整的 JSON
+        pend.push(d);
+        if (take(pend.join('\n').trim())) pend = [];
+    };
+    return {
+        push(text) { if (fin) return; buf += text; const ls = buf.split('\n'); buf = ls.pop(); ls.forEach(line); },
+        end(text) { if (text) buf += text; const ls = buf.split('\n'); buf = ''; ls.forEach(line); flushEv(); },
+        get text() { return acc; }, get done() { return fin; }, get error() { return err; },
+    };
 }
 // ov：某个人物单独选的模型 { mode: 'st' | 'custom', model }
-async function llmInner(system, user, maxTokens = 3000, ov) {
+async function llmInner(system, user, maxTokens = 3000, ov, signal) {
     system = withPreset(system);
     try { if (system.includes('【线下发生的事（酒馆剧情') && !String(user).includes(TAIL_MARK)) { const tl = storyTail(); if (tl) user = String(user) + '\n\n' + tl; } } catch (e) { /* ignore */ }   // 1.5.8 所有走 baseSystem 的生成都带上最新线下剧情
     if (typeof window.__ppMock === 'function') return cleanAI(await window.__ppMock(system, user, ov || null));
@@ -801,23 +905,35 @@ async function llmInner(system, user, maxTokens = 3000, ov) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
             body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: !!s.api.stream, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+            ...(signal ? { signal } : {}),
         });
-        if (!r.ok) throw new Error('API 返回 ' + r.status);
-        if (s.api.stream && r.body && r.body.getReader) {
-            const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '', acc = '';
-            for (;;) {
-                const { done, value } = await rd.read(); if (done) break;
-                buf += dec.decode(value, { stream: true });
-                const lines = buf.split('\n'); buf = lines.pop();
-                for (const ln of lines) {
-                    const L = ln.trim(); if (!L.startsWith('data:')) continue;
-                    const d = L.slice(5).trim(); if (!d || d === '[DONE]') continue;
-                    try { const j = JSON.parse(d); const ch0 = j.choices && j.choices[0]; acc += (ch0 && ((ch0.delta && ch0.delta.content) || ch0.text)) || ''; } catch (e) { /* ignore */ }
-                }
-            }
-            const out = cleanAI(acc); if (!out) throw new Error('API 没有返回内容'); return out;
+        if (!r.ok) {
+            let why = ''; try { const tx = await r.text(); try { const ej = JSON.parse(tx); why = (ej && ej.error && (ej.error.message || ej.error)) || ''; } catch (e) { why = tx; } } catch (e) { /* ignore */ }
+            throw new Error('API 返回 ' + r.status + (why ? '：' + clip(String(why).replace(/\s+/g, ' '), 120) : ''));
         }
-        const j = await r.json();
+        const ct = String((r.headers && r.headers.get && r.headers.get('content-type')) || '');
+        if (s.api.stream && r.body && r.body.getReader && !/application\/json/i.test(ct)) {
+            const rd = r.body.getReader(); const dec = new TextDecoder('utf-8'); const sp = sseParser();
+            try {
+                for (;;) {
+                    const { done, value } = await rd.read(); if (done) break;
+                    sp.push(dec.decode(value, { stream: true }));   // stream:true：半个中文字留在解码器里，等下一块
+                    if (sp.done) { try { rd.cancel(); } catch (e) { /* ignore */ } break; }
+                }
+            } catch (e) {
+                if (e && e.name === 'AbortError') throw e;
+                throw new Error('流式输出中断（' + ((e && e.message) || e) + '），已收到 ' + sp.text.length + ' 字，请重试');
+            }
+            sp.end(dec.decode());   // 1.8.8 解码器里剩下的字节 + 最后一段没有换行的数据
+            if (sp.error && !sp.text.trim()) throw new Error('API 报错：' + clip(sp.error, 120));
+            const out = cleanAI(sp.text); if (!out) throw new Error('API 没有返回内容'); return out;
+        }
+        // 非流式（或者开了流式但接口直接回了 JSON）
+        const raw = await r.text();
+        let j = null; try { j = JSON.parse(raw); } catch (e) { j = null; }
+        if (!j && /^\s*data:/m.test(raw)) { const sp = sseParser(); sp.end(raw); const o = cleanAI(sp.text); if (o) return o; if (sp.error) throw new Error('API 报错：' + clip(sp.error, 120)); }
+        if (!j) throw new Error('API 返回的不是 JSON：' + clip(String(raw).replace(/\s+/g, ' '), 80));
+        if (j.error && !(j.choices && j.choices.length)) throw new Error('API 报错：' + clip(String(j.error.message || j.error), 120));
         const out = cleanAI(j && j.choices && j.choices[0] && ((j.choices[0].message && j.choices[0].message.content) || j.choices[0].text));
         if (!out) throw new Error('API 没有返回内容');
         return out;
@@ -837,18 +953,52 @@ async function llmInner(system, user, maxTokens = 3000, ov) {
     if (!out) throw new Error('API 没有返回内容（请确认酒馆已连接 API）');
     return out;
 }
+// 1.8.8 从模型回复里找 JSON：先看 ```json 代码块，再按括号配对（认得字符串里的括号和转义）找出所有完整的 {…} / […]，
+// 取能解析的里面最大的那个；都不行再用原来的办法（第一个括号到最后一个括号）
+function jsonScan(t, st) {
+    const open = t[st], close = open === '{' ? '}' : ']'; const stack = [close]; let inS = false, esc = false;
+    for (let i = st + 1; i < t.length; i++) {
+        const ch = t[i];
+        if (inS) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; continue; }
+        if (ch === '"') inS = true;
+        else if (ch === '{') stack.push('}');
+        else if (ch === '[') stack.push(']');
+        else if (ch === '}' || ch === ']') { if (stack.pop() !== ch) return -1; if (!stack.length) return i; }
+    }
+    return -1;
+}
+function jsonTry(body) {
+    try { return { v: JSON.parse(body) }; } catch (e) {
+        try { return { v: JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')) }; } catch (e2) { return null; }
+    }
+}
 function parseJSON(t) {
-    t = String(t || '').replace(/```(json)?/gi, '');
-    const a = t.indexOf('{'), b = t.indexOf('[');
+    const src = String(t || '');
+    const isObj = v => v && typeof v === 'object';
+    const best = text => {
+        let pick = null, len = -1;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i]; if (ch !== '{' && ch !== '[') continue;
+            const en = jsonScan(text, i); if (en < 0) continue;
+            const r = jsonTry(text.slice(i, en + 1));
+            if (r && isObj(r.v) && en + 1 - i > len) { pick = r.v; len = en + 1 - i; }
+            i = en;   // 只看最外层：解析不了的整块也跳过，不拿里面的一小段充数
+        }
+        return pick;
+    };
+    const fences = [...src.matchAll(/```[ \t]*(?:json|JSON|javascript|js)?[ \t]*\r?\n?([\s\S]*?)```/g)].map(m => m[1]);
+    for (const f of fences) { const v = best(f); if (v) return v; }
+    const v = best(src.replace(/```(json)?/gi, '')); if (v) return v;
+    // 原来的办法（兜底）
+    const s2 = src.replace(/```(json)?/gi, '');
+    const a = s2.indexOf('{'), b = s2.indexOf('[');
     const st = a < 0 ? b : b < 0 ? a : Math.min(a, b);
     if (st < 0) return null;
-    const open = t[st], close = open === '{' ? '}' : ']';
-    const en = t.lastIndexOf(close);
+    const close = s2[st] === '{' ? '}' : ']';
+    const en = s2.lastIndexOf(close);
     if (en <= st) return null;
-    const body = t.slice(st, en + 1);
-    try { return JSON.parse(body); } catch (e) {
-        try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); } catch (e2) { return null; }
-    }
+    const r = jsonTry(s2.slice(st, en + 1));
+    return r && isObj(r.v) ? r.v : null;
 }
 async function llmJSON(system, user, maxTokens, ov) {
     let last = null;
@@ -858,8 +1008,11 @@ async function llmJSON(system, user, maxTokens, ov) {
         if (j) return j;
         last = t;
     }
-    console.warn('[捡手机] JSON 解析失败', last);
-    throw new Error('生成的内容格式不对，请重试');
+    console.warn('[捡手机] JSON 解析失败，模型原文：', last);
+    // 1.8.8 不再静默丢掉模型原文：报错里带上模型回了什么
+    const er = new Error('生成的内容格式不对，请重试。模型回的是：' + clip(String(last || '').replace(/\s+/g, ' ').trim(), 80));
+    er.raw = last;
+    throw er;
 }
 
 /* ---------------- 提示词 ---------------- */
@@ -1096,11 +1249,19 @@ function blankData(ch) {
         createdAt: Date.now(),
     };
 }
+// 1.8.8 同一个手机同时只读一次；读的途中换了角色就读新角色的；读不出来（存储卡住）不再当成空手机，免得空数据盖掉原来的记录
+const loadQ = new Map();
 async function loadData() {
     const ch = curChar();
     const key = 'phone:' + (ch ? ch.key : '_none');
     if (D && DKEY === key) return D;
-    let d = await KV.get(key);
+    let p = loadQ.get(key);
+    if (!p) { p = KV.read(key); loadQ.set(key, p); const clr = () => { if (loadQ.get(key) === p) loadQ.delete(key); }; p.then(clr, clr); }
+    const r = await p;
+    if (D && DKEY === key) return D;
+    { const c2 = curChar(); const k2 = 'phone:' + (c2 ? c2.key : '_none'); if (k2 !== key) return loadData(); }
+    if (!r.ok) throw new Error('读取手机数据超时（浏览器存储卡住了）。为了不用空白数据盖掉原来的聊天记录，这次没有打开手机，请稍后再试');
+    let d = r.v;
     if (!d || typeof d !== 'object') d = blankData(ch);
     const b = blankData(ch);
     for (const k in b) if (d[k] === undefined) d[k] = b[k];
@@ -1109,11 +1270,20 @@ async function loadData() {
     return D;
 }
 let saveT = 0;
-let saveP = null;
-function saveData() { clearTimeout(saveT); const d = D, k = DKEY; saveP = { d, k }; saveT = setTimeout(flushData, 250); }
+// 1.8.8 每个手机各自排队写：切换角色 / 账号时上一部手机还没写进去的改动不会被挤掉
+const saveQ = new Map();
+function saveData() { clearTimeout(saveT); if (D && DKEY) saveQ.set(DKEY, D); saveT = setTimeout(flushData, 250); }
 // 立刻写入（切到后台 / 页面被系统回收前，低内存 WebView 会直接重载页面）
-function flushData() { clearTimeout(saveT); const p = saveP; saveP = null; if (!p || !p.d || !p.k) return; let v; try { v = JSON.parse(JSON.stringify(p.d)); } catch (e) { return; } KV.set(p.k, v); }
-try { window.addEventListener('pagehide', flushData); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
+function flushData(unload) {
+    clearTimeout(saveT); const q = [...saveQ]; saveQ.clear();
+    for (const [k, d] of q) {
+        if (!k || !d) continue;
+        let js, v; try { js = JSON.stringify(d); v = JSON.parse(js); } catch (e) { try { console.warn('[捡手机] 数据无法保存', e); } catch (x) { /* ignore */ } continue; }
+        KV.set(k, v);
+        if (unload === true) KV.unloadCopy(k, js);
+    }
+}
+try { window.addEventListener('pagehide', () => flushData(true)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushData(); }); } catch (e) { /* ignore */ }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 function ownerName() { return (D && D.profile && D.profile.nick) || (curChar() || {}).name || 'TA'; }
 function ownerAvatar() { return (D && D.profile && D.profile.avatar) || (curChar() || {}).avatar || ''; }
@@ -1133,6 +1303,30 @@ function once(key, fn) {
     const p = (async () => { try { return await fn(); } finally { busy.delete(key); } })();
     busy.set(key, p);
     return p;
+}
+// 1.8.8 生成途中切换了剧情线 / 角色：结果不写进切过去的那条线
+function lineGuard(c) { const l0 = c ? c.line : undefined, k0 = DKEY; return () => !!c && DKEY === k0 && c.line === l0; }
+const LINE_GONE = '已切换剧情线，这次生成的内容已丢弃';
+// 1.8.8 私聊里说话人的归属：对方的名字 / 备注（你本人那条还有你的真名）= 对方；写成了别的联系人 = 不是对方（不显示，提示出来）；
+// 谁都对不上的名字（多半是模型把对方的名字写错了）= 对方
+function replyWho(c, who) {
+    const n = String(who || '').trim(); if (!c || c.group || !n) return 'unknown';
+    const al = [c.name, remarkOf(c)]; if (c.isUser) { try { al.push(userName(), realUserName()); } catch (e) { /* ignore */ } }
+    if (al.filter(Boolean).includes(n)) return 'them';
+    const others = [];
+    try { [...(D.contacts || []), ...(D.extra || [])].forEach(p => { if (p && p !== c && p.id !== c.id && !p.group) others.push(p.name, remarkOf(p)); }); } catch (e) { /* ignore */ }
+    if (!c.isUser) { try { others.push(realUserName()); } catch (e) { /* ignore */ } }
+    return others.filter(Boolean).includes(n) ? 'other' : 'unknown';
+}
+function replyAttr(c, log, skipped) {
+    if (!c || c.group) return log;
+    return log.filter(x => {
+        if (!x || x.t !== 'msg' || x.me) return true;
+        const w = replyWho(c, x.from);
+        if (w === 'other') { skipped.push(x.from); return false; }
+        if (w === 'unknown') x.from = c.name;
+        return true;
+    });
 }
 function normTime(t) { t = String(t || '').trim(); return t.length > 10 ? t.slice(0, 10) : t; }
 
@@ -1195,6 +1389,8 @@ function gActRule(c) { return c.group ? '' : `如果「${c.name}」在聊天里�
 function memLog(c) { return (c.log || []).slice(c.memCut || 0); }
 async function genChat(c, more) {
     const s = S(); const ch = curChar() || { name: 'TA' };
+    if (!Array.isArray(c.log)) c.log = [];
+    const g0 = lineGuard(c), log0 = c.log, n0 = c.log.length;   // 1.8.8 生成期间你新发的消息不丢
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
@@ -1203,13 +1399,17 @@ async function genChat(c, more) {
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
+    if (!g0()) throw new Error(LINE_GONE);
     let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+    const skipped = []; log = replyAttr(c, log, skipped);   // 1.8.8 私聊里写成别的联系人的消息不算对方的
+    if (skipped.length) { try { console.warn('[捡手机] 这些消息的说话人对不上，没有放进聊天：', skipped, t); } catch (e) { /* ignore */ } }
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
     if (log.filter(x => x.t === 'msg').length < 2) { try { console.warn('[捡手机] 生成聊天记录没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('没有生成出聊天记录，请重试。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
     { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
-    c.log = more && c.log ? [...c.log, ...log] : log;
+    const added = !more && Array.isArray(c.log) && c.log === log0 ? c.log.slice(n0) : [];   // 1.8.8 生成期间你新发的消息接在后面，不被整段替换掉
+    c.log = more && c.log ? [...c.log, ...log] : log.concat(added);
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
     if (!more) { delete c.memCut; delete c.sums; delete c.sumUpto; delete c.tsrc; }
     touchChat(c);
@@ -1220,6 +1420,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
 }
 async function genReply(c, text) {
     const ch = curChar() || { name: 'TA' };
+    const g0 = lineGuard(c);
     if (c.group && !gSpeakers(c).length) throw new Error('群里其他人都被禁言了，没人能说话');
     const win = !c.group && (D.longMem || {})[c.id] ? 100 : 30;
     const sumT = sumText(c);   // 记忆系统：之前的聊天总结；已经总结过的旧消息只留最后 10 条衔接
@@ -1237,22 +1438,33 @@ ${pc ? pc + '\n' : ''}${sumT ? `【之前的聊天总结（更早聊过的事，
 ${logToText(mlog, ch.name, c.name)}
 请写出${c.group ? `群成员（只能是这些人：${gSpeakers(c).join('、')}）` : '「' + c.name + '」'}接下来的回复，1-5 条，只写${c.group ? '群成员' : '对方'}的消息，不要写“我”的消息。
 ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr + '\n' : ''}${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 1200, modelOf(c));
+    if (!g0()) throw new Error(LINE_GONE);
     // 1.3.9 拍一拍等：角色可以选择不回应（[无回应]）
     const NR = /\[\s*无回应\s*\]/;
     const ga = gActStrip(t, c); t = ga.text;   // 1.5.9 群操作：建群 / 角色群主设管理员
     const noResp = NR.test(t);
-    let log = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && !x.me);
-    // 1.8.7 强制回复：模型回了内容却没按「名字：消息」写（或说话人写成了被当成“我”的名字），也照样当成对方的消息
-    if (!log.length && !noResp && String(t || '').trim() && !c.group) {
-        const all = parseLog(t, [], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && x.from !== '我' && x.from !== ownerName());
-        if (all.length) log = all.map(x => ({ ...x, from: c.name, me: false }));
-        else {
+    const full = parseLog(noResp ? String(t).split(/\r?\n/).filter(l => !NR.test(l)).join('\n') : t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
+    let log = full.filter(x => x.t === 'msg' && !x.me);
+    // 1.8.8 归属校验：私聊里写成别的联系人的消息不算对方的（不显示，但会提示）；名字写错的仍算对方
+    const skipped = []; log = replyAttr(c, log, skipped);
+    // 1.8.7 强制回复 → 1.8.8 只在能确认是对方时才强制：私聊里整段回复都没写说话人（也没有写成“我”的行）才当成对方的消息；
+    // 写成“我”/机主的行无法确认是谁说的，不再算到对方头上，报错里给出模型原文
+    let why = '';
+    if (!log.length && !noResp && !skipped.length && String(t || '').trim() && !c.group) {
+        const meN = full.filter(x => x.t === 'msg' && x.me).length;
+        const META = /^(好的|好，|嗯，以下|以下|下面是|下面|这是|这里是|注[:：意]|备注[:：]|说明[:：]|提示[:：]|（注|\(注|输出[:：]|回复如下|note\b|sure\b|here\b|ok[,，]|当然)/i;
+        const lines = String(t).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^#\s*时间/.test(l) && !/^[—\-=]{2,}/.test(l) && !NR.test(l) && !/^```/.test(l));
+        const NARW = /^(旁白|叙述|系统|narrator|动作|心理|内心|场景|环境)$/i;
+        const labOf = l => { const m = l.match(/^([^：:\[\]（）()]{1,18}?)\s*[：:]\s*(\S.*)?$/); return m && m[2] ? m[1].trim() : ''; };   // 「好的，以下是回复：」这种冒号后面没内容的是说明，不算说话人
+        const labeled = lines.filter(l => { const w = labOf(l); return w && !NARW.test(w); });
+        if (meN) why = '说话人写成了“我”，没法确认是谁说的';
+        else if (!labeled.length) {
             const nat = natParseOpt(c); const isNat = !!(nat && nat(c.name, false));
-            log = String(t).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^#\s*时间/.test(l) && !/^[—\-=]{2,}/.test(l) && !NR.test(l))
-                .map(l => stripNarr(l.replace(/^[^：:\[\]（）()]{1,18}?\s*[：:]\s*/, ''))).filter(Boolean).slice(0, 5)
+            log = lines.filter(l => !labOf(l) && !META.test(l) && !/[：:]$/.test(l)).map(l => stripNarr(l)).filter(Boolean).slice(0, 5)
                 .map(tx => { const x = { t: 'msg', from: c.name, me: false, k: 'text', text: tx }; if (isNat) { const sp = splitNat(tx); if (sp) { x.text = sp[0]; x.tr = sp[1]; } } return x; });
         }
     }
+    if (skipped.length) { try { console.warn('[捡手机] 这些回复的说话人对不上，没有显示：', skipped, t); } catch (e) { /* ignore */ } if (!log.length) why = `说话人写成了「${[...new Set(skipped)].join('、')}」，不是「${c.name}」`; }
     log = gFilter(c, log);
     log = applyTags(c, log);
     log.forEach(x => resolveQuote(x, c));
@@ -1262,7 +1474,7 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     if (ga.acts.length) { gActApply(c, ga.acts); if (!log.length) return []; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
-    if (!log.length) { try { console.warn('[捡手机] 对方回复没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('对方没有回复。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
+    if (!log.length) { try { console.warn('[捡手机] 对方回复没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } const er = new Error('对方没有回复' + (why ? '（' + why + '）' : '') + '。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 120)); er.raw = t; throw er; }
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
     c.log.push(...log);
@@ -1272,6 +1484,7 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     saveData();
     maybeSummarize(c);   // 后台总结，不阻塞聊天
     if (wantCall) log.call = true;
+    if (skipped.length) log.skipped = [...new Set(skipped)];
     return log;
 }
 // 模型写的 [引用:前几个字] → 找到聊天里对应的那条（优先“我”的消息，从新到旧）
@@ -1624,6 +1837,7 @@ async function summarize(c, force) {
     const { from, list, n } = sumPending(c);
     if (!n) { if (force) throw new Error('没有新的聊天可以总结'); return false; }
     SUM_BUSY.add(c.id);
+    const g0 = lineGuard(c);   // 1.8.8 总结途中切换了剧情线：这段总结属于原来那条线，不写进切过去的线
     try {
         const ch = curChar() || { name: 'TA' };
         const prev = (c.sums || []).map(x => x.text).join('\n');
@@ -1631,6 +1845,7 @@ async function summarize(c, force) {
             `下面是手机聊天 App 里「${ch.name}」（记录里的“我”）和${chatLabel(c)}的聊天记录。请只总结【新的聊天记录】，写成一段中文，150-400 字：发生过的事、约定和计划、提到的重要信息（时间、地点、人名、喜好）、彼此关系和情绪的变化。第三人称，按时间顺序，只写记录里有的，不要编造。${prev ? '【之前的聊天总结】只用来衔接，不要重复里面的内容。' : ''}
 ${prev ? `【之前的聊天总结】\n${clip(prev, 3000)}\n\n` : ''}【新的聊天记录】
 ${logToText(list, ch.name, c.name)}`, 900, modelOf(c));
+        if (!g0()) { if (force) throw new Error(LINE_GONE); return false; }
         const text = cleanAI(t).replace(/^(总结|聊天总结)[:：]\s*/, '').trim();
         if (!text) throw new Error('总结为空');
         sumsOf(c).push({ id: uid(), text: clip(text, 1500), n, at: Date.now() });
@@ -1638,6 +1853,7 @@ ${logToText(list, ch.name, c.name)}`, 900, modelOf(c));
         saveData();
         return true;
     } catch (e) {
+        if (!g0()) { if (force) throw e; return false; }
         c.sumFail = Date.now(); saveData();   // 失败了过一会儿再试，不影响聊天
         console.warn('[捡手机] 聊天总结失败', e);
         if (force) throw e;
@@ -1807,7 +2023,7 @@ function bindTapFallback() {
 }
 let tapSent = null;
 function setVH() { try { document.documentElement.style.setProperty('--pp-vh', (window.innerHeight * 0.01) + 'px'); } catch (e) { /* ignore */ } }
-function relogin() { D = null; DKEY = ''; toast('正在切换账号…'); open(); }
+function relogin() { try { flushData(); llmAbortAll(); } catch (e) { /* ignore */ } D = null; DKEY = ''; toast('正在切换账号…'); safeOpen(); }
 function setDark(on) { const s = S(); s.dark = !!on; saveSettings(); if (root) root.classList.toggle('pp-dark', s.dark); toast(s.dark ? '已切换到夜间模式' : '已切换到日间模式'); }
 function setMini(on) { const s = S(); s.mini = !!on; saveSettings(); fit(); if (!on && root) { root.focus({ preventScroll: true }); armBack(); } }
 function bindDrag(h) {
@@ -1893,7 +2109,7 @@ async function open(opt) {
     try { shadeApply(); } catch (er) { /* ignore */ }
     const lockP = opt && opt.lock === true && fresh && S().lock ? lockScreen() : null;
     const ch = curChar();
-    await loadData();
+    try { await loadData(); } catch (e) { try { close(); } catch (x) { /* ignore */ } throw e; }   // 1.8.8 读不出手机数据：关掉，不显示空白手机
     try { syncSoon('open'); moTick(); moSchedule(); } catch (e) { /* ignore */ }   // 1.4.3 打开手机时补上没同步的酒馆剧情
     try { await wiPreload(); } catch (e) { /* ignore */ }
     try { await stWarm(); } catch (e) { /* ignore */ }
@@ -2282,6 +2498,7 @@ function openChat(c) {
         load();
         // 1.6.4 空白剧情线：根据酒馆当前剧情生成这条线的聊天记录
         pg._lineGen = () => {
+            if (busy.has('reply:' + c.id)) { toast('对方正在回复，等回复完再生成'); return; }
             if (!stMsgs().length) return toast('酒馆当前聊天是空的，没有剧情可以参考');
             if (!lineBlankNow(c)) return toast('这条线已经有聊天记录了，可以用「继续生成聊天记录」');
             body.innerHTML = intro() + skeleton('chat');
@@ -2292,18 +2509,20 @@ function openChat(c) {
         const hb = pg.querySelector('.pp-chat-heart'); if (hb) hb.addEventListener('click', () => openIntimacy(personById(c.id) || c));
         // 1.4.7 重新生成聊天记录：让用户自己选——删除聊天记录（确认一次）/ 续写生成（不删任何记录，接着往后生成）；
         // 最后一段是自动生成的记录时，仍可只重新生成最后一段（之前的记录保留）
-        const regen = more => once('chat:' + c.id, async () => {
+        const regen = more => { if (busy.has('reply:' + c.id)) { toast('对方正在回复，等回复完再生成'); return Promise.resolve(); } return regen0(more); };   // 1.8.8 回复和重新生成不同时进行
+        const regen0 = more => once('chat:' + c.id, async () => {
             delete c.rr; if (pg._selExit && pg._sel) pg._selExit();
             const cut = more ? -1 : regenFrom(c);
             const keep = c.log;
             if (!more) c.log = keep.slice(0, cut);
+            const tmp = c.log, n0 = (tmp || []).length;
             const tip = el(`<div class="pp-gen-tip">${more ? '正在续写聊天记录…' : '正在重新生成最后一段…'}</div>`);
             if (more || c.log.length) { if (!more) draw(); body.appendChild(tip); } else body.innerHTML = intro() + skeleton('chat');
             scroller.scrollTop = scroller.scrollHeight;
             try {
                 if (!more && c.log.length) await genChat(c, true); else await genChat(c, more);
                 if (!more) toast(cut > 0 ? '已重新生成最后一段，之前的聊天记录都保留着' : '已重新生成');
-            } catch (e) { if (!more) c.log = keep; toast(e.message); }
+            } catch (e) { if (!more && c.log === tmp) c.log = keep.concat(tmp.slice(n0)); toast(e.message); }   // 1.8.8 失败恢复原来的记录，生成期间新发的消息也保留
             tip.remove(); draw(); refreshTab();
         });
         const clearLog = async () => {
@@ -2390,11 +2609,13 @@ function openChat(c) {
         };
         const askReply = async (hint, quiet) => {
             if (manual()) return;
+            if (busy.has('chat:' + c.id)) { toast('正在生成聊天记录，等生成完再让对方回复'); return; }   // 1.8.8 不和重新生成 / 续写同时进行
             if (isBlocked(c)) { draw(); return; }   // 1.4.0 黑名单：不再收到TA的消息
             const typing = el(!quiet && typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
             let r = null;
             try { r = await once('reply:' + c.id, () => genReply(c, hint)); if (r && r.length) rrSet(c, r); if (r && (r.length || r.call) && !c.group) setTimeout(() => maybeIncomingCall(c, !!r.call), 300); }
             catch (e) { toast(e.message); }
+            if (r && r.skipped && r.skipped.length) toast(`有消息的说话人写成了「${r.skipped.join('、')}」，不是对方，没有显示`);   // 1.8.8 不静默丢掉
             typing.remove(); draw(); saveData();
             if (r && r.length) {
                 if (!isMuted(c) && viewingChat(c.id)) ppSnd('recv', c);
@@ -2582,14 +2803,16 @@ function bindChatX(pg, c, h) {
     const reroll = () => once('reply:' + c.id, async () => {
         if (!rrOk(c)) return;
         const r = c.rr; r.vers[r.i] = jclone(c.log.slice(r.at));
-        const keep = c.log; c.log = c.log.slice(0, r.at); h.draw();
+        if (busy.has('chat:' + c.id)) { toast('正在生成聊天记录，等生成完再重回'); return; }   // 1.8.8
+        const keep = c.log; const tmp = c.log = c.log.slice(0, r.at), n0 = tmp.length; h.draw();
         const typing = el(typingOn(c) ? `<div class="pp-typing">对方正在输入…</div>` : '<div class="pp-typing pp-typing-off"></div>'); body.appendChild(typing); scroller.scrollTop = scroller.scrollHeight;
         try {
             const out = await genReply(c, '');   // genReply 里已经按剧情时间盖好时间（可能插了新的时间条）
             if (!out.length) throw new Error('对方这次没有回应，保留原来的回复');
+            if (out.skipped && out.skipped.length) toast(`有消息的说话人写成了「${out.skipped.join('、')}」，不是对方，没有显示`);
             r.at = c.log.length - out.length;
             r.vers.push(jclone(out)); r.i = r.vers.length - 1; c.rr = r;
-        } catch (e) { toast(e.message); c.log = keep; c.rr = r; chatLast(c); }
+        } catch (e) { toast(e.message); if (c.log === tmp) c.log = keep.concat(tmp.slice(n0)); c.rr = r; chatLast(c); }   // 1.8.8 失败恢复原来的回复，生成期间新发的消息也保留
         typing.remove(); saveData(); h.draw(); refreshTab();
     });
     pg._reroll = () => { if (!rrOk(c)) { toast('对方回复后才能重回'); return; } reroll(); };
@@ -6725,6 +6948,7 @@ function offPushSoon() {
 }
 async function genOffPush(tg, txt) {
     const ch = curChar() || { name: 'TA' };
+    const gs = new Map(tg.map(c => [c, lineGuard(c)]));   // 1.8.8 生成途中切换了剧情线的人：这批消息不写进新线
     const parts = tg.map(c => {
         const ai = aiSpeaker(c);
         const pc = personCtx(c), rr = replyRules(c), nr = natRule(c, ai ? { noMe: true } : undefined) || langFallback();
@@ -6748,6 +6972,7 @@ ${LOG_FORMAT}`, 1400, modelOf(tg[0]));
     if (!Object.keys(segs).length && tg.length === 1) segs[tg[0].name] = String(t || '').split('\n');
     const out = [];
     tg.forEach(c => {
+        if (!gs.get(c)()) return;
         const k = Object.keys(segs).find(n => n === c.name || n.includes(c.name) || c.name.includes(n)); if (!k) return;
         const ai = aiSpeaker(c);
         let log = parseLog(segs[k].join('\n'), [ch.name], { soft: isStory(c), nat: natParseOpt(c) }).filter(x => x.t === 'msg' && (ai ? !x.me : x.me) && x.k !== 'voice' && x.k !== 'recall' && TAGK.indexOf(x.k) < 0);
@@ -7704,7 +7929,7 @@ async function festRun() {
     const pool = D.contacts.filter(c => aiSpeaker(c) && !isBlocked(c) && !st.ids.includes(c.id) && (c.log || []).length);
     const tg = pool.filter(c => fest.length || ownerB || bdayToday(c.id)).sort((a, b) => (bdayToday(b.id) - bdayToday(a.id)) || (intimOf(b.id) - intimOf(a.id))).slice(0, 3);
     if (!tg.length) return;
-    festRunning = true; const key = DKEY;
+    festRunning = true; const key = DKEY; const gs = new Map(tg.map(c => [c, lineGuard(c)]));
     try {
         const ch = curChar() || { name: 'TA' };
         const pseudo = { group: true, name: '', members: tg.map(c => c.name) };
@@ -7719,6 +7944,7 @@ ${(() => { const n = storyNote(); return n ? n + '\n' : ''; })()}${nr ? nr + '\n
         let got = 0;
         for (const c of tg) {
             const mine = log.filter(x => x.from === c.name).slice(0, 2);
+            if (!gs.get(c)()) continue;   // 1.8.8 途中切换了剧情线：不写进新线，下次再发
             st.ids.push(c.id);
             if (!mine.length) continue;
             const tm = phoneStamp(c);
@@ -8076,6 +8302,8 @@ function addSettingsPanel() {
 function onCharChanged() {
     const ch = curChar(); const key = 'phone:' + (ch ? ch.key : '_none');
     if (key === DKEY) return;
+    try { flushData(); } catch (e) { /* ignore */ }   // 1.8.8 先把上一部手机没写完的改动写进去
+    try { llmAbortAll(); } catch (e) { /* ignore */ }  // 1.8.8 上一个角色还在进行的请求直接中止（结果本来也会丢弃）
     D = null; DKEY = '';
     if (root && !root.classList.contains('pp-hidden')) safeOpen();
 }
@@ -8115,7 +8343,7 @@ let pollT = 0;
 function pollChar() { if (pollT) return; pollT = setInterval(() => { try { if (ppHooked) { clearInterval(pollT); pollT = 0; return; } hookST(); onCharChanged(); syncSoon('poll'); } catch (e) { /* ignore */ } }, 3000); }   // 1.4.3 没有酒馆事件时也定时对一下剧情（只比对文字，不调用 API）
 function init() {
     if (ppInited) return; ppInited = true;
-    window.PickPhone = { _theme: k => mhSet(k), open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D };
+    window.PickPhone = { _theme: k => mhSet(k), open: safeOpen, close, version: VERSION, base: PP_BASE, importST: importSTOpen, _parse: parseLog, _strip: stripNarr, _wi: (cn, x) => ({ t: wiText(cn, x), hits: wiLast.hits }), _preset: () => ({ name: presetName(), items: presetItems(), text: presetText() }), _story: () => storyBlock(), _wiLoad: b => wiEntries(b, true), _D: () => D, _t: () => ({ parseJSON, sseParser, withTimeout, llm, llmJSON, llmCtl, KV, loadData, saveData, flushData, genChat, genReply, summarize, lineInit, lineSwitch, findChat, replyWho, dkey: () => DKEY, busy }) };   // _t：测试用（tests/t188.js）
     try { S(); } catch (e) { ppErr('读取设置', e); }
     ppUI();
     let tries = 0;
