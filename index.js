@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.7.9';
+const VERSION = '1.8.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
@@ -1199,7 +1199,7 @@ ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr +
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
-    if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
+    if (log.filter(x => x.t === 'msg').length < 2) { try { console.warn('[捡手机] 生成聊天记录没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('没有生成出聊天记录，请重试。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
     { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
