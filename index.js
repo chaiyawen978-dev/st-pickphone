@@ -41,9 +41,16 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.8.6', d: '2026-12-21', items: ['「对方没有回复」的提示里也显示模型回了什么，方便找原因', '以后每次更新都会写进这里'] },
+    { v: '1.8.5', d: '2026-12-21', items: ['美化：单独给某个人选过气泡皮肤的聊天，也换成美化的气泡（夜间黑、日间白），不再被皮肤盖住'] },
+    { v: '1.8.4', d: '2026-12-21', items: ['生成聊天记录失败时，提示里显示模型回了什么'] },
+    { v: '1.8.3', d: '2026-12-21', items: ['回到 1.7.9 的代码（撤掉 1.8.0 到 1.8.2 的改动）'] },
+    { v: '1.8.2', d: '2026-12-21', items: ['继续生成聊天记录：没解析出来会自动再试一次（已在 1.8.3 撤回）'] },
+    { v: '1.8.1', d: '2026-12-21', items: ['补时间只在显示时做（已在 1.8.3 撤回）'] },
+    { v: '1.8.0', d: '2026-12-21', items: ['聊天里没有时间的消息也补上时间（已在 1.8.3 撤回）'] },
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
     { v: '1.7.8', d: '2026-12-21', items: ['新增「我的 → 名字打码」：点选要打码的人（机主、你、联系人），只有选中的才打码；可换成 char / user、A / B / C、方块、星号、保留首字、黑条、模糊；头像也能模糊。只改显示，聊天记录不变'] },
     { v: '1.7.7', d: '2026-12-21', items: ['美化页新增开关：聊天里显示时间（可关）'] },
@@ -1243,7 +1250,7 @@ ${qRule}${gActRule(c)}${evtRules(c)}${c.group ? '' : callPromptRule(c)}${rr ? rr
     if (ga.acts.length) { gActApply(c, ga.acts); if (!log.length) return []; }
     if (!log.length && wantCall) { const r0 = []; r0.call = true; return r0; }   // 只发了 [语音通话]：直接来电
     if (!log.length && (noResp || (lastMe && lastMe.me && lastMe.k === 'pat'))) return [];   // 不理你：不出消息、不报错
-    if (!log.length) throw new Error('对方没有回复');
+    if (!log.length) { try { console.warn('[捡手机] 对方回复没解析出消息，模型原文：', t); } catch (e) { /* ignore */ } throw new Error('对方没有回复。模型回的是：' + clip(String(t || '').replace(/\s+/g, ' ').trim(), 80)); }
     const tm = phoneStamp(c);   // 以酒馆最新剧情时间为准，不比上一条早
     log.forEach(x => { x.tm = tm; });
     c.log.push(...log);
