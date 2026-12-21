@@ -41,12 +41,9 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.8.2';
+const VERSION = '1.7.9';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
-    { v: '1.8.2', d: '2026-12-21', items: ['继续生成聊天记录：没解析出来会自动再试一次；还不行就在提示里显示模型回了什么'] },
-    { v: '1.8.1', d: '2026-12-21', items: ['修复 1.8.0 后对方不回复：补时间只在显示时做，不再影响发消息和回复'] },
-    { v: '1.8.0', d: '2026-12-21', items: ['聊天里没有时间的消息（生成的记录没写几点）也补上时间，气泡旁边不再空着'] },
     { v: '1.7.9', d: '2026-12-21', items: ['美化：气泡最宽收窄到和 bubble 原版一样，长句正常换行，不再横着撑满'] },
     { v: '1.7.8', d: '2026-12-21', items: ['新增「我的 → 名字打码」：点选要打码的人（机主、你、联系人），只有选中的才打码；可换成 char / user、A / B / C、方块、星号、保留首字、黑条、模糊；头像也能模糊。只改显示，聊天记录不变'] },
     { v: '1.7.7', d: '2026-12-21', items: ['美化页新增开关：聊天里显示时间（可关）'] },
@@ -1193,23 +1190,16 @@ async function genChat(c, more) {
     const mlog = memLog(c);
     const prev = more && mlog.length ? `\n已有的聊天记录（接着往后写，时间继续向后推进，不要重复）：\n${logToText(mlog.slice(-24), ch.name, c.name)}\n` : '';
     const pc = personCtx(c), rr = replyRules(c), nr = natRule(c) || langFallback();
-    const ask = () => llm(baseSystem(c), `写出${chatTarget(c)}
+    const t = await llm(baseSystem(c), `写出${chatTarget(c)}
 这是手机里的线上聊天记录${more ? '的后续' : ''}，共约 ${s.nMsgs} 条消息，可以跨越几天，用 #时间 行分隔不同时段。${c.group ? '群里大家说话风格各不相同，会@人、接梗、刷屏。' : ''}
 ${pc ? pc + '\n' : ''}${rr ? rr + '\n' : ''}${c.last && !more ? `最后一条消息大致是：${c.last}\n` : ''}${prev}
 可以适当穿插图片、表情包、红包、转账、撤回，但以文字消息为主；不要发语音。
 ${(() => { const n = storyNote(true); return n ? n + '\n' : ''; })()}${nr ? nr + '\n' : ''}${LOG_FORMAT}`, 3500, modelOf(c));
-    // 1.8.2 没解析出消息就自动再要一次；接着写时有 1 条也算
-    let t = '', log = [];
-    for (let k = 0; k < 2; k++) {
-        t = await ask();
-        log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
-        if (log.filter(x => x.t === 'msg').length >= (more ? 1 : 2)) break;
-        try { console.warn('[捡手机] 生成聊天记录没解析出消息，原文：', t); } catch (e) { /* ignore */ }
-    }
+    let log = parseLog(t, [ch.name], { soft: isStory(c), nat: natParseOpt(c) });
     if (!c.group && !csOf(c).emoji) log = log.filter(x => !(x.t === 'msg' && !x.me && x.k === 'sticker'));
     if (c.group && more) log = gFilter(c, log);
     { const keep = c.log; c.log = more && keep ? keep : []; log = applyTags(c, log); c.log = keep; }
-    if (log.filter(x => x.t === 'msg').length < (more ? 1 : 2)) throw new Error('没有生成出聊天记录，请重试' + (String(t || '').trim() ? '（模型回的是：' + clip(String(t).replace(/\s+/g, ' ').trim(), 60) + '）' : '（模型回了空白，检查 API / 额度）'));
+    if (log.filter(x => x.t === 'msg').length < 2) throw new Error('没有生成出聊天记录，请重试');
     { const gb = c.gb = (c.gb || 0) + 1; log.forEach(x => { x.g = gb; }); }   // 1.4.3 标记「自动生成的聊天记录」：重新生成时只换这一段，你发过的消息和之前的记录都保留
     c.log = more && c.log ? [...c.log, ...log] : log;
     c.log.forEach(x => { if (x.qRaw) resolveQuote(x, c); });
@@ -2204,20 +2194,6 @@ function stampTimes(log) {
         return x;
     });
 }
-// 1.8.1 只在显示时补：还是没有时间的消息借前后最近一条的时间，实在没有就用现在的手机时间（不改聊天记录，不影响回复）
-function showTimes(log) {
-    const out = stampTimes(log);
-    let prev = ''; const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
-    let next = '', now = null;
-    for (let i = out.length - 1; i >= 0; i--) {
-        const x = out[i]; if (x.t !== 'msg') continue;
-        if (x.tm) { next = x.tm; continue; }
-        let tm = fill[i] || next;
-        if (!tm) { if (now == null) { try { now = msgHM() || ''; } catch (e) { now = ''; } } tm = now; }
-        if (tm) out[i] = { ...x, tm };
-    }
-    return out;
-}
 function openChat(c) {
     push((pg, entry) => {
         const title = c.group ? `${esc(c.name)}(${(c.members || []).length + 1})` : esc(dn(c)) + lineTagHTML(c);
@@ -2241,7 +2217,7 @@ function openChat(c) {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
             const read = readOn(c);
-            body.innerHTML = intro() + showTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
+            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
             // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
