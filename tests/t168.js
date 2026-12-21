@@ -5,7 +5,7 @@ const { launch, ok } = require('./h140');
   await H.open();
   await p.evaluate(() => { const c0 = window.__c0; const L = {}; c0.eventTypes = { MESSAGE_RECEIVED: 'message_received', GENERATION_STARTED: 'generation_started', GENERATION_ENDED: 'generation_ended', CHAT_CHANGED: 'chat_id_changed' }; c0.eventSource = { on: (k, f) => { (L[k] = L[k] || []).push(f); }, emit: (k, ...a) => (L[k] || []).forEach(f => f(...a)) }; window.__emit = (k, ...a) => c0.eventSource.emit(c0.eventTypes[k], ...a); window.__hooked = () => !!(L.message_received && L.message_received.length); });
   await p.waitForFunction(() => window.__hooked(), null, { timeout: 8000 });
-  ok(await p.evaluate(() => window.PickPhone.version === '1.6.8'), '版本 1.6.8');
+  ok(await p.evaluate(() => window.PickPhone.version === '1.7.0'), '版本 1.6.8');
   const uname = await p.evaluate(() => window.PickPhone._D().contacts.find(c => c.isUser).name);
   await p.evaluate(un => { window.__offN = 0; window.__fail = 1; const m = window.__ppMock; window.__ppMock = async (s, u, o) => { if (/【线上线下剧情同步】/.test(u)) { window.__offN++; window.__offU = u; await new Promise(r => setTimeout(r, 300)); if (window.__fail > 0) { window.__fail--; throw new Error('网络错误'); } return `=== ${un} ===\n我：刚才走得急，到家了吗`; } window.__lastSys = s; window.__lastU = u; return m(s, u, o); }; }, uname);
   await p.evaluate(() => window.__emit('MESSAGE_RECEIVED', 1)); await p.waitForTimeout(1200);

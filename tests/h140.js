@@ -25,7 +25,8 @@ const setup = () => {
   };
 };
 async function launch() {
-  const b = await chromium.launch();
+  const exe = process.env.PP_CHROME || (fs.existsSync('/home/sandbox/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell') ? '/home/sandbox/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell' : undefined);
+  const b = await chromium.launch(exe ? { executablePath: exe } : {});
   const ctxx = await b.newContext({ viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true, userAgent: UA });
   const p = await ctxx.newPage(); p.setDefaultTimeout(8000);
   const errs = [], cerr = [];
