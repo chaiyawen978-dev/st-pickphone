@@ -90,28 +90,25 @@ function stickerFace(t) {
 // 给没有具体时间的消息补上小时间（按最近的 #时间 行）
 function stampTimes(log) {
     let base = null;
-    const out = log.map((x, i) => {
-        if (x.t === 'time') { base = hmOfLine(x.text); return x; }
+    return log.map((x, i) => {
+        if (x.t === 'time') { const m = String(x.text).match(/(\d{1,2})[:：](\d{2})/); base = m ? { h: +m[1] + (/下午|晚上|晚/.test(x.text) && +m[1] < 12 ? 12 : 0), m: +m[2] } : null; return x; }
         if (base && !x.tm) { const mm = base.m + Math.floor(i / 3); const h = (base.h + Math.floor(mm / 60)) % 24; return { ...x, tm: String(h).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }; }
         return x;
     });
-    // 1.8.0 还是没有时间的消息（生成的记录没写 #时间 行，或时间行没写几点）：借前后最近一条的时间，实在没有就用现在的手机时间
-    let prev = '';
-    const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
-    let next = '';
+}
+// 1.8.1 只在显示时补：还是没有时间的消息借前后最近一条的时间，实在没有就用现在的手机时间（不改聊天记录，不影响回复）
+function showTimes(log) {
+    const out = stampTimes(log);
+    let prev = ''; const fill = out.map(x => { if (x.t === 'msg' && x.tm) prev = x.tm; return prev; });
+    let next = '', now = null;
     for (let i = out.length - 1; i >= 0; i--) {
-        const x = out[i]; if (x.t === 'time') continue;
-        if (x.t === 'msg' && x.tm) { next = x.tm; continue; }
-        if (x.t === 'msg') { let tm = fill[i] || next; if (!tm) { try { tm = msgHM(); } catch (e) { tm = ''; } } if (tm) out[i] = { ...x, tm }; }
+        const x = out[i]; if (x.t !== 'msg') continue;
+        if (x.tm) { next = x.tm; continue; }
+        let tm = fill[i] || next;
+        if (!tm) { if (now == null) { try { now = msgHM() || ''; } catch (e) { now = ''; } } tm = now; }
+        if (tm) out[i] = { ...x, tm };
     }
     return out;
-}
-// 时间行里的几点：21:30 / 9:05 / 晚上9点 / 9点半
-function hmOfLine(t) {
-    t = String(t || ''); let m = t.match(/(\d{1,2})[:：](\d{2})/), h, mi;
-    if (m) { h = +m[1]; mi = +m[2]; } else { m = t.match(/(\d{1,2})\s*[点時时](半|(\d{1,2})\s*分?)?/); if (!m) return null; h = +m[1]; mi = m[2] === '半' ? 30 : m[3] ? +m[3] : 0; }
-    if (/下午|晚上|傍晚|晚/.test(t) && h < 12) h += 12;
-    return { h: h % 24, m: mi % 60 };
 }
 function openChat(c) {
     push((pg, entry) => {
@@ -136,7 +133,7 @@ function openChat(c) {
             const sel = pg._sel, st = scroller.scrollTop;
             const lg = c.log || []; let readTo = -1; for (let j = lg.length - 1; j >= 0; j--) { if (lg[j].t === 'msg' && !lg[j].me) { readTo = j; break; } }
             const read = readOn(c);
-            body.innerHTML = intro() + stampTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
+            body.innerHTML = intro() + showTimes(lg).map((x, i) => markMsg(bubbleHTML(x, c, { myAv: D.showMyAvatar, i, readTo, read }), i, sel)).join('') + (lineBlankNow(c) ? `<div class="pp-line-empty"><b>「${esc((curLine(c) || {}).name || '')}」是新的剧情线</b><span>这里还没有聊天记录，直接发消息从头开始；也可以按酒馆当前剧情生成这条线的聊天记录。</span><button type="button" class="pp-ypill pp-line-gen">根据酒馆生成聊天记录</button></div>` : '') + rrBarHTML(c) + (isBlocked(c) ? '<div class="pp-tsep pp-blk-tip">你已把对方加入黑名单，不会再收到TA的消息 <span class="pp-unblk" role="button">移出黑名单</span></div>' : '');
             scroller.scrollTop = sel ? st : scroller.scrollHeight;
             drawPins();
             // 1.5.3 外语行漏了中文翻译：一次批量补译后重画
