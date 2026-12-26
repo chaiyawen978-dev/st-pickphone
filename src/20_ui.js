@@ -75,13 +75,15 @@ function avatarHTML(p, cls = '') {
     p = p || {};
     const name = p.name || '?';
     if (p.group) return groupAvatar(p, cls);
-    const src = p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || '');
+    const src = p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || npcAvOf(name));
     if (src) return `<span class="pp-av ${cls}"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('pp-av-txt');this.parentNode.style.background='${colorOf(name)}';this.parentNode.textContent='${esc(initialOf(name))}'"></span>`;
     return `<span class="pp-av pp-av-txt ${cls}" style="background:${colorOf(name)}">${esc(initialOf(name))}</span>`;
 }
+function npcAvOf(n) { return (typeof D !== 'undefined' && D && D.npcAv && D.npcAv[n]) || ''; }
 function groupAvatar(g, cls) {
+    if (g.avatar) return `<span class="pp-av ${cls}"><img src="${esc(g.avatar)}" alt=""></span>`;
     const ms = (g.members || []).slice(0, 4);
-    return `<span class="pp-av pp-av-grid pp-n${ms.length} ${cls}">${ms.map(n => { const p = personByName(n); const src = p && (p.owner ? ownerAvatar() : p.isUser ? curUser().avatar : p.avatar); return src ? `<i><img src="${esc(src)}" alt=""></i>` : `<i style="background:${colorOf(n)}">${esc(initialOf(n))}</i>`; }).join('')}</span>`;
+    return `<span class="pp-av pp-av-grid pp-n${ms.length} ${cls}">${ms.map(n => { const p = personByName(n); const src = p && (p.owner ? ownerAvatar() : p.isUser ? curUser().avatar : p.avatar); const s2 = src || npcAvOf(n); return s2 ? `<i><img src="${esc(s2)}" alt=""></i>` : `<i style="background:${colorOf(n)}">${esc(initialOf(n))}</i>`; }).join('')}</span>`;
 }
 function personForName(n) { return personByName(n) || { name: n }; }
 

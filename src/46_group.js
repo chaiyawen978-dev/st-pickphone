@@ -241,7 +241,7 @@ function openGroupSettings(g, onChange) {
             const SHOW = 5;
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list"><button type="button" class="pp-set-link pp-gs-all-m">群成员<span class="pp-set-v">共${keys.length}人 · 查看全部</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-gs-ms">${keys.slice(0, SHOW).map(k => gMemberRowHTML(g, k)).join('')}</div>${mine === 'owner' ? `<button type="button" class="pp-gs-m pp-gs-inv"><i class="pp-gs-plus">${I.plus}</i><span class="pp-gs-n"><b>邀请成员</b></span></button>` : ''}</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-adm">群管理 · 设置管理员<span class="pp-set-v">${g.admins.length ? g.admins.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><label class="pp-set-link pp-gs-gav">群头像<span class="pp-set-v">${avatarHTML(g, 'pp-av28')}</span><input type="file" accept="image/*" hidden><span class="pp-chev">${I.chevR}</span></label>${g.avatar ? '<button type="button" class="pp-set-link pp-gs-gav0">恢复默认群头像<span class="pp-chev">' + I.chevR + '</span></button>' : ''}<button type="button" class="pp-set-link pp-gs-mav">成员头像<span class="pp-set-v">给群里的人换头像</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-adm">群管理 · 设置管理员<span class="pp-set-v">${g.admins.length ? g.admins.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
 <div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
@@ -254,6 +254,9 @@ function openGroupSettings(g, onChange) {
             const ban = pg.querySelector('.pp-gs-ban'); if (ban) ban.addEventListener('click', () => openGroupBan(g, after));
             pg.querySelector('.pp-gs-dnd').addEventListener('change', e => { setFlag('dnd', g, e.target.checked); toast(e.target.checked ? '已开启消息免打扰' : '已关闭消息免打扰'); refreshTab(); });
             pg.querySelector('.pp-gs-notice').addEventListener('click', () => editNotice(g, after));
+            const gav = pg.querySelector('.pp-gs-gav input'); if (gav) gav.addEventListener('change', () => readImg(gav.files[0], 240).then(d => { g.avatar = d; saveData(); toast('群头像已更换'); draw(); }).catch(() => toast('图片读取失败')));
+            const gav0 = pg.querySelector('.pp-gs-gav0'); if (gav0) gav0.addEventListener('click', () => { delete g.avatar; saveData(); draw(); });
+            pg.querySelector('.pp-gs-mav').addEventListener('click', () => openMemberAvatars(g, draw));
         };
         const after = () => { if (pg.isConnected) draw(); refreshTab(); if (onChange) onChange(); };
         draw();
@@ -311,5 +314,25 @@ function gActApply(c, acts) {
                 gCreate(a.gname, ms, who); toast(`${dnName(who)} 创建了群聊「${clip(a.gname, 16)}」`);
             }
         } catch (e) { console.warn('[捡手机] 群操作', e); }
+    });
+}
+
+/* 换头像：群成员 / NPC（只有名字的人也能换） */
+function setAvatarFor(name, d) {
+    const p = personByName(name);
+    if (p && !p.owner && !p.isUser && p.id) { if (d) p.avatar = d; else delete p.avatar; }
+    D.npcAv = D.npcAv || {}; if (d) D.npcAv[name] = d; else delete D.npcAv[name];
+    saveData();
+}
+function openMemberAvatars(g, after) {
+    push((pg, entry) => {
+        pg.classList.add('pp-gray'); entry.onPop = () => { if (after) try { after(); } catch (e) { /* ignore */ } };
+        const draw = () => {
+            const ks = gKeysSorted(g).filter(k => k !== GME);
+            pg.innerHTML = `${header('成员头像')}<div class="pp-scroll"><div class="pp-set-card pp-gs-list">${ks.map(k => { const p = personForName(gName(k)); const fixed = p.owner || p.isUser; return `<div class="pp-gs-m pp-mav-row">${avatarHTML(p, 'pp-av38')}<span class="pp-gs-n"><b>${esc(gName(k))}</b></span>${fixed ? '<small class="pp-gs-mu">在「我」里改</small>' : `<label class="pp-pill">换头像<input type="file" accept="image/*" hidden data-n="${esc(gName(k))}"></label>${(p.avatar || npcAvOf(gName(k))) ? `<button type="button" class="pp-pill pp-mav-rm" data-n="${esc(gName(k))}">默认</button>` : ''}`}</div>`; }).join('')}</div><small class="pp-acct-tip">只有名字的路人 / NPC 也能换，聊天、群聊、朋友圈里都会用这个头像。</small></div>`;
+            pg.querySelectorAll('input[data-n]').forEach(i => i.addEventListener('change', () => readImg(i.files[0], 240).then(d => { setAvatarFor(i.dataset.n, d); toast('已更换'); draw(); }).catch(() => toast('图片读取失败'))));
+            pg.querySelectorAll('.pp-mav-rm').forEach(b => b.addEventListener('click', () => { setAvatarFor(b.dataset.n, ''); draw(); }));
+        };
+        draw();
     });
 }
