@@ -901,12 +901,25 @@ async function llmInner(system, user, maxTokens = 3000, ov, signal) {
     const s = ov && ov.mode ? { ...s0, api: { ...s0.api, mode: ov.mode, model: ov.model || s0.api.model } } : s0;
     if (s.api.mode === 'custom') {
         if (!s.api.url || !s.api.model) throw new Error('自定义 API 还没填好（地址和模型）');
-        const r = await fetch(apiBase(s.api.url) + '/chat/completions', {
+        // 1.8.9 中转拦浏览器直连（403 / 401 / 跨域连不上）时，自动改走酒馆自己的连接（酒馆正文能出，这条就能出）
+        const viaST = async why => {
+            if (s.api.fallback === false) throw new Error(why);
+            if (!fbWarned) { fbWarned = true; try { window.toastr && window.toastr.info('自定义 API ' + why.replace(/^API /, '') + '，已改用酒馆当前连接生成', '捡手机', { timeOut: 4000 }); } catch (e) { /* ignore */ } }
+            return stGen(system, user, maxTokens);
+        };
+        let r;
+        try {
+            r = await fetch(apiBase(s.api.url) + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...(s.api.key ? { Authorization: 'Bearer ' + s.api.key } : {}) },
             body: JSON.stringify({ model: s.api.model, temperature: s.api.temp, max_tokens: maxTokens, stream: !!s.api.stream, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
             ...(signal ? { signal } : {}),
-        });
+            });
+        } catch (e) {
+            if (e && e.name === 'AbortError') throw e;
+            return viaST('连不上（多半是中转不让浏览器直连）');
+        }
+        if (r.status === 401 || r.status === 403) { try { await r.text(); } catch (e) { /* ignore */ } return viaST('API 返回 ' + r.status); }
         if (!r.ok) {
             let why = ''; try { const tx = await r.text(); try { const ej = JSON.parse(tx); why = (ej && ej.error && (ej.error.message || ej.error)) || ''; } catch (e) { why = tx; } } catch (e) { /* ignore */ }
             throw new Error('API 返回 ' + r.status + (why ? '：' + clip(String(why).replace(/\s+/g, ' '), 120) : ''));
@@ -938,12 +951,26 @@ async function llmInner(system, user, maxTokens = 3000, ov, signal) {
         if (!out) throw new Error('API 没有返回内容');
         return out;
     }
+    return stGen(system, user, maxTokens);
+}
+let fbWarned = false;
+// 酒馆当前连接生成。1.8.9：generateRaw 被中转拒（403 等）时，再用 generateQuietPrompt 走一次——它和正文一样带完整的聊天格式，正文能出这条就能出
+async function stGen(system, user, maxTokens) {
     const c = ctx();
     let out = '';
+    const quietGen = () => { const q = system + '\n\n' + user; return quietly(() => c.generateQuietPrompt.length === 0
+        ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
+        : c.generateQuietPrompt(q, false, true)); };
     if (typeof c.generateRaw === 'function') {
-        out = cleanAI(await quietly(() => c.generateRaw.length === 0
-            ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
-            : c.generateRaw(user, null, false, false, system, maxTokens)));
+        try {
+            out = cleanAI(await quietly(() => c.generateRaw.length === 0
+                ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
+                : c.generateRaw(user, null, false, false, system, maxTokens)));
+        } catch (e) {
+            if (typeof c.generateQuietPrompt !== 'function') throw e;
+            out = cleanAI(await quietGen());
+        }
+        if (!out && typeof c.generateQuietPrompt === 'function') out = cleanAI(await quietGen());
     } else if (typeof c.generateQuietPrompt === 'function') {
         const q = system + '\n\n' + user;
         out = cleanAI(await quietly(() => c.generateQuietPrompt.length === 0
