@@ -41,10 +41,11 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.9.4', d: '2026-12-27', items: ['新增「少思考」（设置 → 聊天，默认开启）：手机聊天不再带预设里的思维链 / 思考条目，走酒馆连接时把推理强度临时调到最低，生成完自动改回；正文不受影响'] },
+    { v: '1.9.5', d: '2026-12-27', items: ['群聊设置 → 群头像：可以上传自己的图片当群头像，也能恢复默认拼图', '群聊设置 → 成员头像：给群里每个人换头像，只有名字的路人 / NPC 也能换，聊天、群聊、朋友圈里都会用这个头像'] },
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
     { v: '1.8.7', d: '2026-12-21', items: ['强制回复：模型回了内容但格式不对、或者名字写错，也一律当成对方的回复显示出来，不再提示「对方没有回复」'] },
     { v: '1.8.6', d: '2026-12-21', items: ['「对方没有回复」的提示里也显示模型回了什么，方便找原因', '以后每次更新都会写进这里'] },
@@ -2002,13 +2003,15 @@ function avatarHTML(p, cls = '') {
     p = p || {};
     const name = p.name || '?';
     if (p.group) return groupAvatar(p, cls);
-    const src = p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || '');
+    const src = p.owner ? ownerAvatar() : p.isUser ? (curUser().avatar || '') : (p.avatar || npcAvOf(name));
     if (src) return `<span class="pp-av ${cls}"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('pp-av-txt');this.parentNode.style.background='${colorOf(name)}';this.parentNode.textContent='${esc(initialOf(name))}'"></span>`;
     return `<span class="pp-av pp-av-txt ${cls}" style="background:${colorOf(name)}">${esc(initialOf(name))}</span>`;
 }
+function npcAvOf(n) { return (typeof D !== 'undefined' && D && D.npcAv && D.npcAv[n]) || ''; }
 function groupAvatar(g, cls) {
+    if (g.avatar) return `<span class="pp-av ${cls}"><img src="${esc(g.avatar)}" alt=""></span>`;
     const ms = (g.members || []).slice(0, 4);
-    return `<span class="pp-av pp-av-grid pp-n${ms.length} ${cls}">${ms.map(n => { const p = personByName(n); const src = p && (p.owner ? ownerAvatar() : p.isUser ? curUser().avatar : p.avatar); return src ? `<i><img src="${esc(src)}" alt=""></i>` : `<i style="background:${colorOf(n)}">${esc(initialOf(n))}</i>`; }).join('')}</span>`;
+    return `<span class="pp-av pp-av-grid pp-n${ms.length} ${cls}">${ms.map(n => { const p = personByName(n); const src = p && (p.owner ? ownerAvatar() : p.isUser ? curUser().avatar : p.avatar); const s2 = src || npcAvOf(n); return s2 ? `<i><img src="${esc(s2)}" alt=""></i>` : `<i style="background:${colorOf(n)}">${esc(initialOf(n))}</i>`; }).join('')}</span>`;
 }
 function personForName(n) { return personByName(n) || { name: n }; }
 
@@ -5189,7 +5192,7 @@ function openGroupSettings(g, onChange) {
             const SHOW = 5;
             pg.innerHTML = `${header(`群聊信息(${keys.length})`)}<div class="pp-scroll pp-gs">
 <div class="pp-set-card pp-gs-list"><button type="button" class="pp-set-link pp-gs-all-m">群成员<span class="pp-set-v">共${keys.length}人 · 查看全部</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-gs-ms">${keys.slice(0, SHOW).map(k => gMemberRowHTML(g, k)).join('')}</div>${mine === 'owner' ? `<button type="button" class="pp-gs-m pp-gs-inv"><i class="pp-gs-plus">${I.plus}</i><span class="pp-gs-n"><b>邀请成员</b></span></button>` : ''}</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-adm">群管理 · 设置管理员<span class="pp-set-v">${g.admins.length ? g.admins.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>群聊名称</span><em>${esc(g.name)}</em></div><label class="pp-set-link pp-gs-gav">群头像<span class="pp-set-v">${avatarHTML(g, 'pp-av28')}</span><input type="file" accept="image/*" hidden><span class="pp-chev">${I.chevR}</span></label>${g.avatar ? '<button type="button" class="pp-set-link pp-gs-gav0">恢复默认群头像<span class="pp-chev">' + I.chevR + '</span></button>' : ''}<button type="button" class="pp-set-link pp-gs-mav">成员头像<span class="pp-set-v">给群里的人换头像</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-notice">群公告<span class="pp-set-v">${esc(gNotice(g) ? clip(gNotice(g).text, 14) : '未设置')}</span><span class="pp-chev">${I.chevR}</span></button>${mine === 'owner' ? `<button type="button" class="pp-set-link pp-gs-adm">群管理 · 设置管理员<span class="pp-set-v">${g.admins.length ? g.admins.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-gs-ban">群黑名单<span class="pp-set-v">${g.ban.length ? g.ban.length + '人' : '无'}</span><span class="pp-chev">${I.chevR}</span></button>` : ''}<div class="pp-set-row"><span>全员禁言</span><label class="pp-switch ${mine === 'member' ? 'pp-dis' : ''}"><input type="checkbox" class="pp-gs-all" ${g.muteAll ? 'checked' : ''} ${mine === 'member' ? 'disabled' : ''}><i></i></label></div><small class="pp-acct-tip pp-gs-role">${roleTxt}</small></div>
 <div class="pp-set-card"><div class="pp-set-row"><span>已读回执<small class="pp-set-sub">你发的消息下面显示「N人已读」</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-read" ${readOn(g) ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>消息免打扰<small class="pp-set-sub">收到消息不响铃、不弹通知</small></span><label class="pp-switch"><input type="checkbox" class="pp-gs-dnd" ${isMuted(g) ? 'checked' : ''}><i></i></label></div></div>
 </div>`;
             bindBack(pg);
@@ -5202,6 +5205,9 @@ function openGroupSettings(g, onChange) {
             const ban = pg.querySelector('.pp-gs-ban'); if (ban) ban.addEventListener('click', () => openGroupBan(g, after));
             pg.querySelector('.pp-gs-dnd').addEventListener('change', e => { setFlag('dnd', g, e.target.checked); toast(e.target.checked ? '已开启消息免打扰' : '已关闭消息免打扰'); refreshTab(); });
             pg.querySelector('.pp-gs-notice').addEventListener('click', () => editNotice(g, after));
+            const gav = pg.querySelector('.pp-gs-gav input'); if (gav) gav.addEventListener('change', () => readImg(gav.files[0], 240).then(d => { g.avatar = d; saveData(); toast('群头像已更换'); draw(); }).catch(() => toast('图片读取失败')));
+            const gav0 = pg.querySelector('.pp-gs-gav0'); if (gav0) gav0.addEventListener('click', () => { delete g.avatar; saveData(); draw(); });
+            pg.querySelector('.pp-gs-mav').addEventListener('click', () => openMemberAvatars(g, draw));
         };
         const after = () => { if (pg.isConnected) draw(); refreshTab(); if (onChange) onChange(); };
         draw();
@@ -5259,6 +5265,26 @@ function gActApply(c, acts) {
                 gCreate(a.gname, ms, who); toast(`${dnName(who)} 创建了群聊「${clip(a.gname, 16)}」`);
             }
         } catch (e) { console.warn('[捡手机] 群操作', e); }
+    });
+}
+
+/* 换头像：群成员 / NPC（只有名字的人也能换） */
+function setAvatarFor(name, d) {
+    const p = personByName(name);
+    if (p && !p.owner && !p.isUser && p.id) { if (d) p.avatar = d; else delete p.avatar; }
+    D.npcAv = D.npcAv || {}; if (d) D.npcAv[name] = d; else delete D.npcAv[name];
+    saveData();
+}
+function openMemberAvatars(g, after) {
+    push((pg, entry) => {
+        pg.classList.add('pp-gray'); entry.onPop = () => { if (after) try { after(); } catch (e) { /* ignore */ } };
+        const draw = () => {
+            const ks = gKeysSorted(g).filter(k => k !== GME);
+            pg.innerHTML = `${header('成员头像')}<div class="pp-scroll"><div class="pp-set-card pp-gs-list">${ks.map(k => { const p = personForName(gName(k)); const fixed = p.owner || p.isUser; return `<div class="pp-gs-m pp-mav-row">${avatarHTML(p, 'pp-av38')}<span class="pp-gs-n"><b>${esc(gName(k))}</b></span>${fixed ? '<small class="pp-gs-mu">在「我」里改</small>' : `<label class="pp-pill">换头像<input type="file" accept="image/*" hidden data-n="${esc(gName(k))}"></label>${(p.avatar || npcAvOf(gName(k))) ? `<button type="button" class="pp-pill pp-mav-rm" data-n="${esc(gName(k))}">默认</button>` : ''}`}</div>`; }).join('')}</div><small class="pp-acct-tip">只有名字的路人 / NPC 也能换，聊天、群聊、朋友圈里都会用这个头像。</small></div>`;
+            pg.querySelectorAll('input[data-n]').forEach(i => i.addEventListener('change', () => readImg(i.files[0], 240).then(d => { setAvatarFor(i.dataset.n, d); toast('已更换'); draw(); }).catch(() => toast('图片读取失败'))));
+            pg.querySelectorAll('.pp-mav-rm').forEach(b => b.addEventListener('click', () => { setAvatarFor(b.dataset.n, ''); draw(); }));
+        };
+        draw();
     });
 }
 
