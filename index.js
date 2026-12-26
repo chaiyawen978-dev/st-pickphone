@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
@@ -832,9 +832,12 @@ async function fetchModels(url, key) {
     const arr = pick(j);
     return [...new Set(arr.map(m => typeof m === 'string' ? m : m && (m.id || m.name || m.model)).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))].sort((a, b) => a.localeCompare(b));
 }
+// 1.9.1 酒馆弹的报错不直接弹出来，但记下来：生成失败时告诉用户真正的原因
+let quietErrs = [];
 async function quietly(fn) {
     const t = window.toastr; let saved = null;
-    if (t) { saved = { error: t.error, warning: t.warning }; t.error = function () { return null; }; t.warning = function () { return null; }; }
+    const keep = (m, ti) => { try { const x = [ti, m].filter(Boolean).map(v => String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).join('：'); if (x) quietErrs.push(x); } catch (e) { /* ignore */ } return null; };
+    if (t) { saved = { error: t.error, warning: t.warning }; t.error = keep; t.warning = keep; }
     try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
 }
 const LLM_TIMEOUT = 150000;
@@ -962,27 +965,31 @@ let fbWarned = false;
 // 酒馆当前连接生成。1.8.9：generateRaw 被中转拒（403 等）时，再用 generateQuietPrompt 走一次——它和正文一样带完整的聊天格式，正文能出这条就能出
 async function stGen(system, user, maxTokens) {
     const c = ctx();
-    let out = '';
+    quietErrs = [];
+    let out = '', raw = '', err1 = '';
+    const rawText = v => (v && typeof v === 'object') ? String(v.text || v.content || '') : String(v || '');
+    const take = v => { const r = rawText(v); if (r.trim()) raw = r; return cleanAI(r); };
     const quietGen = () => { const q = system + '\n\n' + user; return quietly(() => c.generateQuietPrompt.length === 0
         ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
         : c.generateQuietPrompt(q, false, true)); };
+    const hasQ = typeof c.generateQuietPrompt === 'function';
     if (typeof c.generateRaw === 'function') {
         try {
-            out = cleanAI(await quietly(() => c.generateRaw.length === 0
+            out = take(await quietly(() => c.generateRaw.length === 0
                 ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
                 : c.generateRaw(user, null, false, false, system, maxTokens)));
-        } catch (e) {
-            if (typeof c.generateQuietPrompt !== 'function') throw e;
-            out = cleanAI(await quietGen());
-        }
-        if (!out && typeof c.generateQuietPrompt === 'function') out = cleanAI(await quietGen());
-    } else if (typeof c.generateQuietPrompt === 'function') {
-        const q = system + '\n\n' + user;
-        out = cleanAI(await quietly(() => c.generateQuietPrompt.length === 0
-            ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
-            : c.generateQuietPrompt(q, false, true)));
+        } catch (e) { err1 = String((e && e.message) || e || ''); if (!hasQ) throw e; }
+        // generateRaw 被拒或回了空白：按正文的格式再发一次
+        if (!out && hasQ) { try { out = take(await quietGen()); } catch (e) { if (!err1) err1 = String((e && e.message) || e || ''); } }
+    } else if (hasQ) {
+        try { out = take(await quietGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
     } else throw new Error('当前酒馆不支持后台生成：请在「我的 → 更多 → 账号管理」里改用「自定义 API」');
-    if (!out) throw new Error('API 没有返回内容（请确认酒馆已连接 API）');
+    if (!out) {
+        const why = [...new Set([err1, ...quietErrs].filter(Boolean))].join('；');
+        if (why) throw new Error('酒馆生成失败：' + clip(why, 160));
+        if (raw.trim()) throw new Error('模型回了内容，但全是思考 / 状态栏，没有正文。可以在 我的→更多 把「使用酒馆预设」关掉再试。开头是：' + clip(raw.replace(/\s+/g, ' '), 60));
+        throw new Error('模型回了空白。多半是回复长度不够被思考占满，或中转没返回正文；可以把酒馆的回复长度调大、关掉推理，或在 我的→更多 换自定义 API');
+    }
     return out;
 }
 // 1.8.8 从模型回复里找 JSON：先看 ```json 代码块，再按括号配对（认得字符串里的括号和转义）找出所有完整的 {…} / […]，
