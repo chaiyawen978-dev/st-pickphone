@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.2';
+const VERSION = '1.9.3';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
@@ -836,7 +836,7 @@ async function fetchModels(url, key) {
 let quietErrs = [];
 async function quietly(fn) {
     const t = window.toastr; let saved = null;
-    const keep = (m, ti) => { try { const x = [ti, m].filter(Boolean).map(v => String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).join('：'); if (x) quietErrs.push(x); } catch (e) { /* ignore */ } return null; };
+    const keep = (m, ti) => { try { const x = [ti, m].filter(Boolean).map(v => String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).join('：'); if (x && !/extension version|git handshake|credential helper|更新|update/i.test(x)) quietErrs.push(x); } catch (e) { /* ignore */ } return null; };
     if (t) { saved = { error: t.error, warning: t.warning }; t.error = keep; t.warning = keep; }
     try { return await fn(); } finally { if (t && saved) { t.error = saved.error; t.warning = saved.warning; } }
 }
@@ -973,6 +973,8 @@ async function stGen(system, user, maxTokens) {
         ? c.generateQuietPrompt({ quietPrompt: q, responseLength: maxTokens, removeReasoning: true, skipWIAN: true })
         : c.generateQuietPrompt(q, false, true)); };
     const hasQ = typeof c.generateQuietPrompt === 'function';
+    // 1.9.3 回复长度不比酒馆正文的小：思考型模型会先把长度用在思考上，给少了就只剩思考、没有正文（No message generated）
+    try { const api = (document.getElementById('main_api') || {}).value || c.mainApi || 'openai'; const el = document.getElementById(api === 'openai' ? 'openai_max_tokens' : 'amount_gen'); const mine = Number(el && el.value) || Number(api === 'openai' ? (c.chatCompletionSettings || {}).openai_max_tokens : 0) || 0; if (mine > maxTokens) maxTokens = mine; } catch (e) { /* ignore */ }
     if (typeof c.generateRaw === 'function') {
         try {
             out = take(await quietly(() => c.generateRaw.length === 0
@@ -984,6 +986,7 @@ async function stGen(system, user, maxTokens) {
         try { out = take(await quietGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
     } else throw new Error('当前酒馆不支持后台生成：请在「我的 → 更多 → 账号管理」里改用「自定义 API」');
     if (!out) {
+        if (/no message generated/i.test(err1)) throw new Error('模型只顾着思考、没写出正文（回复长度被思考用完了）。把酒馆的「回复长度」调大一些，或者关掉推理 / 思考再试');
         const why = [...new Set([err1, ...quietErrs].filter(Boolean))].join('；');
         if (why) throw new Error('酒馆生成失败：' + clip(why, 160));
         if (raw.trim()) throw new Error('模型回了内容，但全是思考 / 状态栏，没有正文。可以在 我的→更多 把「使用酒馆预设」关掉再试。开头是：' + clip(raw.replace(/\s+/g, ' '), 60));
