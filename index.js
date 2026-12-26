@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.3';
+const VERSION = '1.9.4';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.9.4', d: '2026-12-27', items: ['新增「少思考」（设置 → 聊天，默认开启）：手机聊天不再带预设里的思维链 / 思考条目，走酒馆连接时把推理强度临时调到最低，生成完自动改回；正文不受影响'] },
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
     { v: '1.8.7', d: '2026-12-21', items: ['强制回复：模型回了内容但格式不对、或者名字写错，也一律当成对方的回复显示出来，不再提示「对方没有回复」'] },
     { v: '1.8.6', d: '2026-12-21', items: ['「对方没有回复」的提示里也显示模型回了什么，方便找原因', '以后每次更新都会写进这里'] },
@@ -782,6 +783,8 @@ function cleanAI(t) {
     t = t.replace(/<([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5-]*)[^>]*>[\s\S]*?<\/\1>/g, (m, n) => /think|reason|cot|status|state|状态|思|panel|面板|summary|总结|update|var|小剧场/i.test(n) ? '' : m);
     return t.trim();
 }
+const PP_THINK_RE = /思维链|思考|cot|chain.?of.?thought|think|reason/i;
+function lessThink() { try { return S().lessThink !== false; } catch (e) { return true; } }   // 1.9.4
 const PP_SKIP_RE = /思维链|思考|cot|chain.?of.?thought|think|reason|状态栏|状态|status|state|面板|小剧场|总结|summary|变量|var/i;
 // 1.4.5 预设：显示当前用的是哪个预设，条目可单独开关（只发开着的条目）
 function presetName() { try { const st = ctx().chatCompletionSettings || {}; return String(st.preset_settings_openai || st.preset_name || '') || '当前预设'; } catch (e) { return '当前预设'; } }
@@ -797,7 +800,8 @@ function presetItems() {
             const p = prompts.find(x => x.identifier === o.identifier);
             if (!p || p.marker || !p.content || !String(p.content).trim()) continue;
             const skip = PP_SKIP_RE.test(p.name || '') || PP_SKIP_RE.test(p.identifier || '');
-            const def = !!o.enabled;   // 1.5.2 酒馆里开着的条目默认开（思维链/状态栏类也不再自动关，输出里的思考和状态栏仍会被删掉）
+            const think = PP_THINK_RE.test(p.name || '') || PP_THINK_RE.test(p.identifier || '');
+            const def = !!o.enabled && !(think && lessThink());   // 1.9.4 少思考：思维链 / 思考类条目默认不带（手动开了的照样带）   // 1.5.2 酒馆里开着的条目默认开（思维链/状态栏类也不再自动关，输出里的思考和状态栏仍会被删掉）
             out.push({ id: p.identifier, name: p.name || p.identifier, content: String(p.content), stOn: !!o.enabled, skip, on: typeof ov[p.identifier] === 'boolean' ? ov[p.identifier] : def });
         }
         return out;
@@ -818,7 +822,7 @@ function withPreset(system) {
     if (!S().api.preset) return system;
     let p = presetText(); if (!p) return system;
     if (fastOn() && p.length > 3000) p = p.slice(0, 3000) + '…';   // 1.6.8 快速生成：预设最多 3000 字
-    return '【酒馆预设（仅参考其中的文风、写作要求和规则）】\n' + p + '\n\n【以下是本次任务，优先级最高】\n' + system + '\n\n严禁输出思考过程、思维链、<think> 等标签，严禁输出状态栏、面板、小剧场、总结或任何额外内容；即使预设要求也不要输出。只按本次任务的格式输出。';
+    return '【酒馆预设（仅参考其中的文风、写作要求和规则）】\n' + p + '\n\n【以下是本次任务，优先级最高】\n' + system + (lessThink() ? '\n\n这是手机聊天，直接写回复，不用先思考或打草稿。' : '') + '\n\n严禁输出思考过程、思维链、<think> 等标签，严禁输出状态栏、面板、小剧场、总结或任何额外内容；即使预设要求也不要输出。只按本次任务的格式输出。';
 }
 function apiBase(u) { u = String(u || '').trim().replace(/\/+$/, ''); u = u.replace(/\/chat\/completions$/, ''); if (!/\/v\d+$/.test(u) && !/\/v\d+\//.test(u + '/')) u += '/v1'; return u; }
 async function fetchModels(url, key) {
@@ -962,6 +966,16 @@ async function llmInner(system, user, maxTokens = 3000, ov, signal) {
     return stGen(system, user, maxTokens);
 }
 let fbWarned = false;
+// 1.9.4 酒馆连接的推理强度临时改成最低，几个请求同时跑时等最后一个结束再改回原值
+let rlN = 0, rlKeep = null;
+function reasonLow(c) {
+    try {
+        const st = c.chatCompletionSettings; if (!st || typeof st.reasoning_effort !== 'string') return null;
+        if (rlN++ === 0) { rlKeep = st.reasoning_effort; st.reasoning_effort = 'min'; }
+        let done = false;
+        return () => { if (done) return; done = true; if (--rlN <= 0) { rlN = 0; if (rlKeep !== null && st.reasoning_effort === 'min') st.reasoning_effort = rlKeep; rlKeep = null; } };
+    } catch (e) { return null; }
+}
 // 酒馆当前连接生成。1.8.9：generateRaw 被中转拒（403 等）时，再用 generateQuietPrompt 走一次——它和正文一样带完整的聊天格式，正文能出这条就能出
 async function stGen(system, user, maxTokens) {
     const c = ctx();
@@ -976,11 +990,13 @@ async function stGen(system, user, maxTokens) {
     // 1.9.3 回复长度不比酒馆正文的小：思考型模型会先把长度用在思考上，给少了就只剩思考、没有正文（No message generated）
     try { const api = (document.getElementById('main_api') || {}).value || c.mainApi || 'openai'; const el = document.getElementById(api === 'openai' ? 'openai_max_tokens' : 'amount_gen'); const mine = Number(el && el.value) || Number(api === 'openai' ? (c.chatCompletionSettings || {}).openai_max_tokens : 0) || 0; if (mine > maxTokens) maxTokens = mine; } catch (e) { /* ignore */ }
     if (typeof c.generateRaw === 'function') {
+        const lowR = lessThink() ? reasonLow(c) : null;   // 1.9.4 少思考：推理强度临时调到最低
         try {
             out = take(await quietly(() => c.generateRaw.length === 0
                 ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
                 : c.generateRaw(user, null, false, false, system, maxTokens)));
         } catch (e) { err1 = String((e && e.message) || e || ''); }
+        finally { if (lowR) lowR(); }
         // 1.9.2 不再用 generateQuietPrompt 补发：它要等酒馆空闲、几个请求一起时会一直卡住
     } else if (hasQ) {
         try { out = take(await quietGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
@@ -7333,7 +7349,7 @@ ${tzCardHTML()}
 <div class="pp-set-h">记忆系统</div>
 ${memCardHTML()}
 <div class="pp-set-h">聊天</div>
-<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>线上线下剧情同步</span><label class="pp-switch"><input type="checkbox" class="pp-offs-t" ${s.offSync !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>快速生成（精简发给模型的内容）</span><label class="pp-switch"><input type="checkbox" class="pp-fast-t" ${s.fast !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
+<div class="pp-set-card"><div class="pp-set-row"><span>消息提示音</span><label class="pp-switch"><input type="checkbox" class="pp-snd-t" ${s.sound !== false ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-tone-go">提示音音色<span class="pp-set-v">${esc(toneName(gTone()))}</span><span class="pp-chev">${I.chevR}</span></button><div class="pp-set-row"><span>线上线下剧情同步</span><label class="pp-switch"><input type="checkbox" class="pp-offs-t" ${s.offSync !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>快速生成（精简发给模型的内容）</span><label class="pp-switch"><input type="checkbox" class="pp-fast-t" ${s.fast !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>少思考（手机聊天出得更快）</span><label class="pp-switch"><input type="checkbox" class="pp-lt-t" ${s.lessThink !== false ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>通知栏</span><label class="pp-switch"><input type="checkbox" class="pp-shade-t" ${shadeOff() ? '' : 'checked'}><i></i></label></div><div class="pp-set-row"><span>通知栏同一人的消息合并显示</span><label class="pp-switch"><input type="checkbox" class="pp-ngrp-t" ${s.notifGroup ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-hs-go">消息弹窗样式<span class="pp-set-v">${esc(hsName(gHs()))}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-pat-sfx">拍一拍后缀<span class="pp-set-v">${esc(s.patSuffix || '未设置')}</span><span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-look-go">字体与气泡（大小 / 圆角 / 间距）<span class="pp-chev">${I.chevR}</span></button></div>
 <div class="pp-set-h">其他</div>
 <div class="pp-set-card"><button type="button" class="pp-set-link pp-mh-go">美化<span class="pp-set-v">${esc(mhName())}</span></button></div>
 <div class="pp-set-card"><div class="pp-set-row"><span>夜间模式<small class="pp-set-sub">双指双击屏幕 / 长按顶部标题也能切换</small></span><label class="pp-switch"><input type="checkbox" class="pp-dark-t" ${s.dark ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>小窗模式（边玩酒馆边看）</span><label class="pp-switch"><input type="checkbox" class="pp-mini-t" ${s.mini ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>锁屏</span><label class="pp-switch"><input type="checkbox" class="pp-lock-t" ${s.lock ? 'checked' : ''}><i></i></label></div><div class="pp-set-row"><span>开屏动画</span><label class="pp-switch"><input type="checkbox" class="pp-splash-t" ${s.splash ? 'checked' : ''}><i></i></label></div><button type="button" class="pp-set-link pp-p6-th">主题商店<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-p6-fav">收藏夹<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-p6-ach">成就<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-cl-show">更新记录<span class="pp-chev">${I.chevR}</span></button><button type="button" class="pp-set-link pp-red pp-close-phone">放下手机</button></div>
@@ -7434,6 +7450,7 @@ ${memCardHTML()}
             if (!r) return; s.patSuffix = clip(r.v || '', 12).replace(/…$/, ''); saveSettings(); pg.querySelector('.pp-pat-sfx .pp-set-v').textContent = s.patSuffix || '未设置'; toast('已保存');
         });
         pg.querySelector('.pp-bi-t').addEventListener('change', e => { s.bi = e.target.checked; saveSettings(); if (s.bi) natBoot(); toast(s.bi ? '已开启双语翻译：外国角色会用母语聊天，附中文翻译' : '已关闭双语翻译：所有人都说中文'); });
+        pg.querySelector('.pp-lt-t').addEventListener('change', e => { s.lessThink = e.target.checked; saveSettings(); toast(s.lessThink ? '已开启少思考：不带思维链条目，推理调到最低' : '已关闭少思考：按预设和酒馆设置思考'); });
         pg.querySelector('.pp-fast-t').addEventListener('change', e => { s.fast = e.target.checked; saveSettings(); toast(s.fast ? '已开启快速生成：只带最近的剧情，世界书和预设精简' : '已关闭快速生成：和以前一样全部带上'); });
         pg.querySelector('.pp-offs-t').addEventListener('change', e => { s.offSync = e.target.checked; saveSettings(); toast(s.offSync ? '已开启：线下有新剧情时，打开手机自动推送新消息' : '已关闭线上线下剧情同步'); if (s.offSync) { try { syncSoon('open'); } catch (er) { /* ignore */ } } });
         pg.querySelector('.pp-shade-t').addEventListener('change', e => { setShadeOff(!e.target.checked); toast(shadeOff() ? '通知栏已隐藏，无法下拉打开' : '通知栏已开启'); });
