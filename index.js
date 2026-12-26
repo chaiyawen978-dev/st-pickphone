@@ -41,7 +41,7 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.1';
+const VERSION = '1.9.2';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
@@ -978,9 +978,8 @@ async function stGen(system, user, maxTokens) {
             out = take(await quietly(() => c.generateRaw.length === 0
                 ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
                 : c.generateRaw(user, null, false, false, system, maxTokens)));
-        } catch (e) { err1 = String((e && e.message) || e || ''); if (!hasQ) throw e; }
-        // generateRaw 被拒或回了空白：按正文的格式再发一次
-        if (!out && hasQ) { try { out = take(await quietGen()); } catch (e) { if (!err1) err1 = String((e && e.message) || e || ''); } }
+        } catch (e) { err1 = String((e && e.message) || e || ''); }
+        // 1.9.2 不再用 generateQuietPrompt 补发：它要等酒馆空闲、几个请求一起时会一直卡住
     } else if (hasQ) {
         try { out = take(await quietGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
     } else throw new Error('当前酒馆不支持后台生成：请在「我的 → 更多 → 账号管理」里改用「自定义 API」');
