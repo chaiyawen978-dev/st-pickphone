@@ -77,6 +77,11 @@ function openPerson(id) {
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
+        // 1.9.6 点头像换头像
+        const pdTop = pg.querySelector('.pp-pd-top'); const avFi = document.createElement('input'); avFi.type = 'file'; avFi.accept = 'image/*'; avFi.hidden = true; pg.appendChild(avFi);
+        const setAv = v => { if (isOwnerP(p)) { D.profile = D.profile || {}; D.profile.avatar = v; } else if (p.isUser) D.userAv = v; else p.avatar = v; saveData(); pg._redraw(); refreshTab(); stack.forEach(e => { if (e.el !== pg && e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
+        avFi.addEventListener('change', () => { const f = avFi.files[0]; avFi.value = ''; if (f) readImg(f, 320).then(d => { setAv(d); toast('头像已更换', true); }).catch(() => toast('图片读取失败')); });
+        pdTop.addEventListener('click', e => { if (!e.target.closest('.pp-pd-top > .pp-av')) return; actionSheet([{ label: '从相册选一张', fn: () => avFi.click() }, { label: '恢复默认头像', fn: () => { setAv(''); toast('已恢复默认', true); } }]); });
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
         pg.querySelector('.pp-pd-menu').addEventListener('click', () => actionSheet([

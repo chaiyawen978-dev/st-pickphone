@@ -41,9 +41,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.5';
+const VERSION = '1.9.6';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.9.6', d: '2027-01-01', items: ['修复：开着「少思考」时报错 level "min" not supported——推理强度改成临时调到「低」，你酒馆里本来就是极低 / 低的不再改；中转还是不认就自动按酒馆原设置重发', '换头像：人物主页点头像就能换（手机主人、你自己、联系人都行），也能恢复默认'] },
     { v: '1.9.4', d: '2026-12-27', items: ['新增「少思考」（设置 → 聊天，默认开启）：手机聊天不再带预设里的思维链 / 思考条目，走酒馆连接时把推理强度临时调到最低，生成完自动改回；正文不受影响'] },
     { v: '1.9.5', d: '2026-12-27', items: ['群聊设置 → 群头像：可以上传自己的图片当群头像，也能恢复默认拼图', '群聊设置 → 成员头像：给群里每个人换头像，只有名字的路人 / NPC 也能换，聊天、群聊、朋友圈里都会用这个头像'] },
     { v: '1.8.8', d: '2026-12-22', items: ['稳定性修复，不改界面、不动已有数据：', '存储：读手机数据卡住（IndexedDB 超时）时不再当成空手机，避免空数据把原来的聊天记录盖掉；IndexedDB 写失败时的本地备份会记下时间，下次打开以较新的为准；切换角色 / 账号时上一部手机没写完的改动不再丢失', '请求：自定义 API 超时后真正中止请求，不再在后台继续跑；切换角色 / 账号时正在进行的请求一起中止', '流式输出：最后一段没有换行、中文被切在两个数据块之间、[DONE] 之后的内容、接口报错事件都能正确处理，不再丢最后几个字', 'JSON：模型在 JSON 前后加了说明文字、用 ```json 包起来、字符串里带括号时也能正确取出；格式不对时报错里显示模型回了什么', '回复归属：私聊里模型把消息写成别的联系人时，不再算成对方说的（会提示）；写成“我”的消息不再强行当成对方的回复，报错里给出模型原文；名字写错的仍算对方', '重新生成 / 重回失败时，生成期间你新发的消息不再丢；回复和重新生成不会同时进行；总结、线下同步、节日问候生成途中切换剧情线，结果不再写进别的剧情线', '长按消息菜单选项太多或横屏时，菜单可以滑动，不再超出屏幕'] },
@@ -513,7 +514,9 @@ function realUser() {
     let avatar = '';
     const sp0 = selPersona();
     const f = (sp0 && sp0.key) || (personaMod && personaMod.user_avatar);
-    if (f) avatar = `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}`;
+    let ua = ''; try { ua = (D && D.userAv) || ''; } catch (e) { /* ignore */ }   // 1.9.6 在手机里给「我」换的头像
+    if (ua) avatar = ua;
+    else if (f) avatar = `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}`;
     else {
         const img = document.querySelector('#chat .mes[is_user="true"] .avatar img');
         if (img && img.getAttribute('src')) avatar = img.getAttribute('src');
@@ -968,13 +971,15 @@ async function llmInner(system, user, maxTokens = 3000, ov, signal) {
 }
 let fbWarned = false;
 // 1.9.4 酒馆连接的推理强度临时改成最低，几个请求同时跑时等最后一个结束再改回原值
-let rlN = 0, rlKeep = null;
+let rlN = 0, rlKeep = null, rlOff = false;   // 1.9.6 rlOff：这次运行里中转不认降低的推理强度，就不再改
 function reasonLow(c) {
     try {
-        const st = c.chatCompletionSettings; if (!st || typeof st.reasoning_effort !== 'string') return null;
-        if (rlN++ === 0) { rlKeep = st.reasoning_effort; st.reasoning_effort = 'min'; }
+        const st = c.chatCompletionSettings; if (rlOff || !st || typeof st.reasoning_effort !== 'string') return null;
+        // 1.9.6 改成「低」：「极低」(min) 很多中转 / 后端不认，会报 level "min" not supported；原来就是极低或低的不动
+        if (['min', 'low'].includes(st.reasoning_effort) && rlN === 0) return null;
+        if (rlN++ === 0) { rlKeep = st.reasoning_effort; st.reasoning_effort = 'low'; }
         let done = false;
-        return () => { if (done) return; done = true; if (--rlN <= 0) { rlN = 0; if (rlKeep !== null && st.reasoning_effort === 'min') st.reasoning_effort = rlKeep; rlKeep = null; } };
+        return () => { if (done) return; done = true; if (--rlN <= 0) { rlN = 0; if (rlKeep !== null && st.reasoning_effort === 'low') st.reasoning_effort = rlKeep; rlKeep = null; } };
     } catch (e) { return null; }
 }
 // 酒馆当前连接生成。1.8.9：generateRaw 被中转拒（403 等）时，再用 generateQuietPrompt 走一次——它和正文一样带完整的聊天格式，正文能出这条就能出
@@ -991,13 +996,17 @@ async function stGen(system, user, maxTokens) {
     // 1.9.3 回复长度不比酒馆正文的小：思考型模型会先把长度用在思考上，给少了就只剩思考、没有正文（No message generated）
     try { const api = (document.getElementById('main_api') || {}).value || c.mainApi || 'openai'; const el = document.getElementById(api === 'openai' ? 'openai_max_tokens' : 'amount_gen'); const mine = Number(el && el.value) || Number(api === 'openai' ? (c.chatCompletionSettings || {}).openai_max_tokens : 0) || 0; if (mine > maxTokens) maxTokens = mine; } catch (e) { /* ignore */ }
     if (typeof c.generateRaw === 'function') {
-        const lowR = lessThink() ? reasonLow(c) : null;   // 1.9.4 少思考：推理强度临时调到最低
-        try {
-            out = take(await quietly(() => c.generateRaw.length === 0
-                ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
-                : c.generateRaw(user, null, false, false, system, maxTokens)));
-        } catch (e) { err1 = String((e && e.message) || e || ''); }
+        const rawGen = () => quietly(() => c.generateRaw.length === 0
+            ? c.generateRaw({ prompt: user, systemPrompt: system, responseLength: maxTokens, trimNames: false })
+            : c.generateRaw(user, null, false, false, system, maxTokens));
+        const lowR = lessThink() ? reasonLow(c) : null;   // 1.9.4 少思考：推理强度临时调低
+        try { out = take(await rawGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
         finally { if (lowR) lowR(); }
+        // 1.9.6 中转不认这个推理强度（level / effort not supported）：按酒馆原设置再发一次，这次运行里不再改
+        if (!out && /level|effort|reasoning/i.test(err1) && /not supported|invalid|unsupported|validation/i.test(err1)) {
+            rlOff = true; err1 = ''; quietErrs = [];
+            try { out = take(await rawGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
+        }
         // 1.9.2 不再用 generateQuietPrompt 补发：它要等酒馆空闲、几个请求一起时会一直卡住
     } else if (hasQ) {
         try { out = take(await quietGen()); } catch (e) { err1 = String((e && e.message) || e || ''); }
@@ -4032,6 +4041,11 @@ function openPerson(id) {
         pg.querySelectorAll('.pp-pd-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.k; pg.querySelectorAll('.pp-pd-tab').forEach(x => x.classList.toggle('pp-on', x === b)); draw(); }));
         pg.querySelector('.pp-heart').addEventListener('click', () => openIntimacy(p));
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
+        // 1.9.6 点头像换头像
+        const pdTop = pg.querySelector('.pp-pd-top'); const avFi = document.createElement('input'); avFi.type = 'file'; avFi.accept = 'image/*'; avFi.hidden = true; pg.appendChild(avFi);
+        const setAv = v => { if (isOwnerP(p)) { D.profile = D.profile || {}; D.profile.avatar = v; } else if (p.isUser) D.userAv = v; else p.avatar = v; saveData(); pg._redraw(); refreshTab(); stack.forEach(e => { if (e.el !== pg && e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
+        avFi.addEventListener('change', () => { const f = avFi.files[0]; avFi.value = ''; if (f) readImg(f, 320).then(d => { setAv(d); toast('头像已更换', true); }).catch(() => toast('图片读取失败')); });
+        pdTop.addEventListener('click', e => { if (!e.target.closest('.pp-pd-top > .pp-av')) return; actionSheet([{ label: '从相册选一张', fn: () => avFi.click() }, { label: '恢复默认头像', fn: () => { setAv(''); toast('已恢复默认', true); } }]); });
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));
         pg.querySelector('.pp-pd-share').addEventListener('click', () => shareSheet('分享文本', `${p.name}\n${p.owner ? clip((curChar() || {}).desc, 200) : [p.relation, p.intro].filter(Boolean).join('，')}`));
         pg.querySelector('.pp-pd-menu').addEventListener('click', () => actionSheet([
