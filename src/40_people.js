@@ -79,7 +79,11 @@ function openPerson(id) {
         pg._redraw = () => { const n = pg.querySelector('.pp-pd-n'); if (n) n.innerHTML = esc(p.owner ? ownerName() : p.name) + genderBadge(p.owner ? '' : p.gender); const h = pg.querySelector('.pp-heart-i span'); if (h) h.textContent = intimOf(p.id); const av = pg.querySelector('.pp-pd-top .pp-av'); if (av) av.outerHTML = avatarHTML(p.owner ? personById('owner') : p, 'pp-av88'); };
         // 1.9.6 点头像换头像
         const pdTop = pg.querySelector('.pp-pd-top'); const avFi = document.createElement('input'); avFi.type = 'file'; avFi.accept = 'image/*'; avFi.hidden = true; pg.appendChild(avFi);
-        const setAv = v => { if (isOwnerP(p)) { D.profile = D.profile || {}; D.profile.avatar = v; } else if (p.isUser) D.userAv = v; else p.avatar = v; saveData(); pg._redraw(); refreshTab(); stack.forEach(e => { if (e.el !== pg && e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
+        const setAv = v => {
+            const ua = isUserAcct(); const isSTChar = ua ? !!p.isUser : isOwnerP(p); const isMe = ua ? isOwnerP(p) : !!p.isUser;
+            if (isSTChar) { const ch = rawChar(); setAvOv('char', ch ? (ch.avatar || ch.name) : '_', v); if (isOwnerP(p) && D.profile) D.profile.avatar = ''; }
+            else if (isMe) { const u = realUser(); setAvOv('user', u.key || u.name, v); if (isOwnerP(p) && D.profile) D.profile.avatar = ''; }
+            else p.avatar = v; saveData(); pg._redraw(); refreshTab(); stack.forEach(e => { if (e.el !== pg && e.el._refresh) try { e.el._refresh(); } catch (er) { /* ignore */ } }); };
         avFi.addEventListener('change', () => { const f = avFi.files[0]; avFi.value = ''; if (f) readImg(f, 320).then(d => { setAv(d); toast('头像已更换', true); }).catch(() => toast('图片读取失败')); });
         pdTop.addEventListener('click', e => { if (!e.target.closest('.pp-pd-top > .pp-av')) return; actionSheet([{ label: '从相册选一张', fn: () => avFi.click() }, { label: '恢复默认头像', fn: () => { setAv(''); toast('已恢复默认', true); } }]); });
         pg.querySelector('.pp-cp-id').addEventListener('click', () => copyText(pg.querySelector('.pp-pd-id').textContent.replace(/[^\d]/g, '')));

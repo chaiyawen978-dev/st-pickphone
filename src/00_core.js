@@ -21,9 +21,10 @@ function ppErr(where, e) {
     try { alert(msg); } catch (x) { /* ignore */ }
 }
 /* ---------------- 基础 ---------------- */
-const VERSION = '1.9.6';
+const VERSION = '1.9.7';
 const MODULE = 'st_pickphone';
 const CHANGELOG = [ // 每个版本一条，最新的在最前；改版本号时在最前面加一条
+    { v: '1.9.7', d: '2027-01-01', items: ['修复：在角色主页点头像换的是用户头像——现在点谁的主页就换谁的，角色换角色、你换你自己，登谁的号都一样'] },
     { v: '1.9.6', d: '2027-01-01', items: ['修复：开着「少思考」时报错 level "min" not supported——推理强度改成临时调到「低」，你酒馆里本来就是极低 / 低的不再改；中转还是不认就自动按酒馆原设置重发', '换头像：人物主页点头像就能换（手机主人、你自己、联系人都行），也能恢复默认'] },
     { v: '1.9.4', d: '2026-12-27', items: ['新增「少思考」（设置 → 聊天，默认开启）：手机聊天不再带预设里的思维链 / 思考条目，走酒馆连接时把推理强度临时调到最低，生成完自动改回；正文不受影响'] },
     { v: '1.9.5', d: '2026-12-27', items: ['群聊设置 → 群头像：可以上传自己的图片当群头像，也能恢复默认拼图', '群聊设置 → 成员头像：给群里每个人换头像，只有名字的路人 / NPC 也能换，聊天、群聊、朋友圈里都会用这个头像'] },
@@ -464,6 +465,9 @@ function realUserName() { const p = selPersona(); return (p && p.name) || ctx().
 function userName() { if (isUserAcct()) { const ch = rawChar(); return (ch && ch.name) || 'TA'; } return realUserName(); }
 function sub(t, cn) { return String(t || '').replace(/\{\{char\}\}/gi, cn || 'TA').replace(/\{\{user\}\}/gi, realUserName()); }
 function clip(t, n) { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
+// 1.9.7 换头像按「是谁」存：酒馆角色按角色卡、用户按人设，登谁的号都一样
+function avOv(kind, key) { try { return localStorage.getItem('pp-av-' + kind + '-' + key) || ''; } catch (e) { return ''; } }
+function setAvOv(kind, key, v) { try { if (v) localStorage.setItem('pp-av-' + kind + '-' + key, v); else localStorage.removeItem('pp-av-' + kind + '-' + key); } catch (e) { toast('头像太大，存不下'); } }
 function curChar() {
     if (isUserAcct()) {
         const ch = charCard(); const u = realUser();
@@ -476,7 +480,7 @@ function charCard() {
     if (!ch) return null;
     const name = ch.name || 'TA';
     const d = ch.data || {};
-    const avatar = ch.avatar && ch.avatar !== 'none' ? `${stUrl('thumbnail')}?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
+    const avatar = avOv('char', ch.avatar || name) || (ch.avatar && ch.avatar !== 'none' ? `${stUrl('thumbnail')}?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '');
     const book = (d.character_book && Array.isArray(d.character_book.entries)) ? d.character_book.entries.filter(e => e && e.enabled !== false && e.content).map(e => sub(e.content, name)) : [];
     return {
         key: ch.avatar || name, name, avatar,
@@ -494,7 +498,7 @@ function realUser() {
     let avatar = '';
     const sp0 = selPersona();
     const f = (sp0 && sp0.key) || (personaMod && personaMod.user_avatar);
-    let ua = ''; try { ua = (D && D.userAv) || ''; } catch (e) { /* ignore */ }   // 1.9.6 在手机里给「我」换的头像
+    const ua = avOv('user', f || realUserName());   // 1.9.7 在手机里给用户本人换的头像
     if (ua) avatar = ua;
     else if (f) avatar = `${stUrl('thumbnail')}?type=persona&file=${encodeURIComponent(f)}`;
     else {
